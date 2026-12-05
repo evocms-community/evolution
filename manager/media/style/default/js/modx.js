@@ -1553,8 +1553,10 @@
                             modx.tabs.selected = this.tab;
                         }
                     } else {
-                        if (this.action !== this.oldAction) {
+                        var currentAction = parseInt(this.tab.dataset.action) || 0;
+                        if (this.action && currentAction && this.action !== currentAction) {
                             this.page.firstElementChild.src = this.url;
+                            this.tab.dataset.action = this.action;
                         }
                         this.show();
                         if (~this.closeActions.indexOf(this.action)) {
@@ -1599,6 +1601,7 @@
                     this.tab = d.createElement('h2');
                     this.tab.id = 'evo-tab-' + this.uid;
                     this.tab.className = 'tab selected';
+                    this.tab.dataset.action = this.action;
                     this.icon = '';
                     if (!/<i/.test(this.title)) {
                         this.icon = '<i class="' + modx.setTypeIcon(this.action) + '"></i>';
@@ -1661,6 +1664,7 @@
                             }
                             this.page.id = 'evo-tab-page-' + this.uid;
                             this.tab.id = 'evo-tab-' + this.uid;
+                            this.tab.dataset.action = this.action;
                             this.tab.classList.remove('changed');
                             this.show();
                             modx.main.onload(e);
@@ -1710,6 +1714,9 @@
                         this.page.parentNode.removeChild(this.page);
                         this.row.removeChild(this.tab);
                         modx.tabs.selected.show();
+                        setTimeout(function () {
+                            modx.tree.restoreTree();
+                        }, 150);
                     }
                     modx.main.stopWork();
                 },
