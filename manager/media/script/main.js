@@ -458,7 +458,7 @@ if (typeof window.addEventListener !== 'undefined') {
     };
 }
 
-window.addEventListener('unload', function () {
+window.addEventListener('pagehide', function () {
     clearTimeout(timerForUnload);
 });
 

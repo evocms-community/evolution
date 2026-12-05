@@ -52,7 +52,7 @@
       // Trigger unlock when leaving window
       var form_save = false;
 
-      window.addEventListener('unload', unlockThisElement, false);
+      window.addEventListener('pagehide', unlockThisElement, false);
 
       function unlockThisElement()
       {
