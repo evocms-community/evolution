@@ -76,6 +76,20 @@ class TransAlias {
     }
 
     /**
+     * Get the site charset.
+     *
+     * @return string
+     */
+    function getCharset()
+    {
+        global $modx;
+        if (isset($modx) && !empty($modx->config['modx_charset'])) {
+            return $modx->config['modx_charset'];
+        }
+        return 'UTF-8';
+    }
+
+    /**
      * Convert hexadecimal entities to their actual character.
      *
      * @param array $matches matches array from preg_replace_callback
@@ -83,7 +97,7 @@ class TransAlias {
      */
     function convert_hex_entity($matches)
     {
-        return chr(hexdec($matches[1]));
+        return html_entity_decode($matches[0], ENT_QUOTES | ENT_HTML5, $this->getCharset());
     }
 
     /**
@@ -93,7 +107,7 @@ class TransAlias {
      * @return string converted entity
      */
     function convert_numeric_entity($matches) {
-        return chr($matches[1]);
+        return html_entity_decode($matches[0], ENT_QUOTES | ENT_HTML5, $this->getCharset());
     }
 
     /**
@@ -167,6 +181,9 @@ class TransAlias {
      * @return string alias
      */
     function stripAlias($alias,$char_restrict,$word_separator) {
+        // Whitespace entities should become a regular space instead of leaking into the alias
+        $alias = preg_replace('/&(?:nbsp|ensp|emsp|thinsp|#0*160|#x0*a0);/i', ' ', $alias);
+
         // Convert all named HTML entities to numeric entities
         $alias = preg_replace_callback('/&([a-zA-Z][a-zA-Z0-9]{1,7});/', array($this,'convert_entity'), $alias);
         
@@ -175,13 +192,19 @@ class TransAlias {
         $alias = preg_replace_callback('/&#([0-9]{1,7});/', array($this, 'convert_numeric_entity'), $alias);
 
         if (class_exists('Normalizer')) {
-            $alias = Normalizer::normalize($alias);
+            $normalized = Normalizer::normalize($alias);
+            if ($normalized !== false) {
+                $alias = $normalized;
+            }
         }
 
         if (!empty($this->_useTable)) {
             $alias = strtr($alias, $this->_tables[$this->_useTable]);
         }
 
+        if (strcasecmp($this->getCharset(), 'UTF-8') === 0) {
+            $alias = preg_replace('/\p{Zs}+/u', ' ', $alias); // normalize unicode whitespace (incl. NBSP) to space
+        }
         $alias = strip_tags($alias); // strip HTML
         if($char_restrict=='lowercase alphanumeric') {
             $alias = preg_replace('/[^\.%A-Za-z0-9 _-]/', '', $alias); // strip non-alphanumeric characters
