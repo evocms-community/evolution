@@ -25,6 +25,7 @@ $BINDINGS = array (
 function ProcessTVCommand($value, $name = '', $docid = '', $src='docform', $tvsArray = array()) {
     $modx = evolutionCMS();
     $docid = (int)$docid > 0 ? (int)$docid : $modx->documentIdentifier;
+    $value = $value ?? '';
     $nvalue = trim($value);
     if (substr($nvalue, 0, 1) != '@')
         return $value;
@@ -174,10 +175,10 @@ function parseTvValues($param, $tvsArray)
 		foreach ($matches[0] as $i=>$match) {
 			if(isset($tvsArray[ $matches[1][$i] ])) {
 				if(is_array($tvsArray[ $matches[1][$i] ])) {
-					$value = $tvsArray[$matches[1][$i]]['value'];
-					$value = $value === '' ? $tvsArray[$matches[1][$i]]['default_text'] : $value;
+					$value = $tvsArray[$matches[1][$i]]['value'] ?? '';
+					$value = $value === '' ? ($tvsArray[$matches[1][$i]]['default_text'] ?? '') : $value;
 				} else {
-					$value = $tvsArray[ $matches[1][$i] ];
+					$value = $tvsArray[ $matches[1][$i] ] ?? '';
 				}
 				$param = str_replace($match, $value, $param);
 			}

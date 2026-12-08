@@ -4971,7 +4971,7 @@ class DocumentParser
             }
 
             $rs = $this->db->select(
-                "{$fields}, IF(tvc.value != '', tvc.value, tv.default_text) as value",
+                "{$fields}, IFNULL(IF(tvc.value != '', tvc.value, tv.default_text), '') as value",
                 $this->getFullTableName('site_tmplvars') . ' tv ' .
                         'INNER JOIN ' . $this->getFullTableName('site_tmplvar_templates') . ' tvtpl ON tvtpl.tmplvarid = tv.id ' .
                         'LEFT JOIN ' . $this->getFullTableName('site_tmplvar_contentvalues') . " tvc ON tvc.tmplvarid = tv.id AND tvc.contentid = '" . $docid . "'",
