@@ -3179,6 +3179,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
                         el.remove();
                         " . $fnc . "
                     }
+                    window.__alertQuitRedirect = " . ($url !== '' && $url !== '#' ? 'true' : 'false') . ";
                     window.setTimeout(__alertQuit, 100);
                 </script>
             </head>
