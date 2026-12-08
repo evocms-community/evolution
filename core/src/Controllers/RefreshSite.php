@@ -40,6 +40,7 @@ class RefreshSite extends AbstractController implements ManagerTheme\PageControl
 
         ob_start();
             $this->managerTheme->getCore()->clearCache('full', true);
+            $this->managerTheme->getCore()->clearViewCache();
             $this->parameters['cache_log'] = ob_get_contents();
         ob_end_clean();
 

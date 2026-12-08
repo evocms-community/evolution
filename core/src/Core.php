@@ -4216,13 +4216,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         $cache_dir = $this->bootstrapPath();
 
         /*$this['command.view.clear']->handle();*/
-        $path = $this['config']['view.compiled'];
-        if ($path) {
-            foreach ($this['files']->glob("{$path}/*") as $view) {
-                $this['files']->delete($view);
-            }
-        }
-
         if (is_array($type)) {
             foreach ($type as $_) {
                 $this->clearCache($_, $report);
@@ -4236,25 +4229,36 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $key = ($this->getConfig('cache_type') == 2) ? $this->makePageCacheKey($type) : $type;
             $file_name = "docid_" . $key . "_*.pageCache.php";
             $cache_path = $cache_dir . $file_name;
-            $files = glob($cache_path);
+            $files = $this['files']->glob($cache_path);
             $files[] = $cache_dir . "docid_" . $key . ".pageCache.php";
             foreach ($files as $file) {
-                if (!is_file($file)) {
-                    continue;
+                if ($this['files']->isFile($file)) {
+                    $this['files']->delete($file);
                 }
-                unlink($file);
             }
         } else {
-            $files = glob($cache_dir . '*');
+            $files = $this['files']->glob($cache_dir . '*');
             foreach ($files as $file) {
                 $name = basename($file);
                 if (strpos($name, '.pageCache.php') === false) {
                     continue;
                 }
-                if (!is_file($file)) {
-                    continue;
+                if ($this['files']->isFile($file)) {
+                    $this['files']->delete($file);
                 }
-                unlink($file);
+            }
+        }
+    }
+    
+    public function clearViewCache()
+    {
+        $path = $this['config']['view.compiled'];
+
+        if ($path) {
+            foreach ($this['files']->glob($path . '/*') as $view) {
+                if ($this['files']->isFile($view)) {
+                    $this['files']->delete($view);
+                }
             }
         }
     }
