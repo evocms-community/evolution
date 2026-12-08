@@ -22,6 +22,7 @@ function getTVDisplayFormat($name, $value, $format, $paramstring = "", $tvtype =
 
     // process any TV commands in value
 	$docid = (int)$docid > 0 ? (int)$docid : $modx->documentIdentifier;
+	$value = $value ?? '';
 	$value = ProcessTVCommand($value, $name, $docid);
 
 	$params = array();
@@ -366,6 +367,7 @@ function parseInput($src, $delim = "||", $type = "string", $columns = true) { //
 		return ($type == "array") ? $rows : implode($delim, $rows);
 	} else {
 		// must be a text
+		$src = $src ?? '';
 		if($type == "array") {
 			return explode($delim, $src);
 		} else {
