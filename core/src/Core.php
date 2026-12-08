@@ -6306,7 +6306,14 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             return end($results);
         }
 
-        // default behavior: strip invalid characters and replace spaces with dashes.
+        // default behavior: decode HTML entities, strip invalid characters and replace spaces with dashes.
+        $charset = $this->getConfig('modx_charset', 'UTF-8');
+        // whitespace entities should become a regular space instead of leaking into the alias
+        $alias = preg_replace('/&(?:nbsp|ensp|emsp|thinsp|#0*160|#x0*a0);/i', ' ', $alias);
+        $alias = html_entity_decode($alias, ENT_QUOTES | ENT_HTML5, $charset); // decode &amp;, &lt;, etc.
+        if (strcasecmp($charset, 'UTF-8') === 0) {
+            $alias = preg_replace('/\p{Zs}+/u', ' ', $alias); // normalize unicode whitespace (incl. NBSP) to space
+        }
         $alias = strip_tags($alias); // strip HTML
         $alias = preg_replace('/[^\.A-Za-z0-9 _-]/', '', $alias); // strip non-alphanumeric characters
         $alias = preg_replace('/\s+/', '-', $alias); // convert white-space to dash
