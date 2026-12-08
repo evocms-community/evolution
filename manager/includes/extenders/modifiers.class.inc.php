@@ -676,7 +676,7 @@ class MODIFIERS {
             case 'strftime':
             case 'date':
             case 'dateformat':
-                if(empty($opt)) $opt = $modx->toDateFormat(null, 'formatOnly');
+                if(empty($opt)) $opt = $modx->toDateFormat(0, 'formatOnly');
                 if(!preg_match('@^[0-9]+$@',$value)) $value = strtotime($value);
                 return date($opt,0+$value);
             case 'time':

@@ -4659,7 +4659,7 @@ class DocumentParser
      */
     public function toDateFormat($timestamp = 0, $mode = '')
     {
-        $timestamp = trim($timestamp);
+        $timestamp = trim((string)$timestamp);
         if ($mode !== 'formatOnly' && empty($timestamp)) {
             return '';
         }
