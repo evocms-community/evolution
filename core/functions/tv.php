@@ -16,6 +16,7 @@ if (!function_exists('ProcessTVCommand')) {
         if (!$docid) {
             $docid = $modx->documentIdentifier;
         }
+        $value = $value ?? '';
         $nvalue = trim($value);
         if (strpos($nvalue, '@') !== 0) {
             return $value;
@@ -196,13 +197,13 @@ if (!function_exists('parseTvValues')) {
                 continue;
             }
             if (is_array($tvsArray[$matches[1][$i]])) {
-                if ($tvsArray[$matches[1][$i]]['value'] === '') {
-                    $value = $tvsArray[$matches[1][$i]]['default_text'];
+                if (($tvsArray[$matches[1][$i]]['value'] ?? '') === '') {
+                    $value = $tvsArray[$matches[1][$i]]['default_text'] ?? '';
                 } else {
                     $value = $tvsArray[$matches[1][$i]]['value'];
                 }
             } else {
-                $value = $tvsArray[$matches[1][$i]];
+                $value = $tvsArray[$matches[1][$i]] ?? '';
             }
             $param = str_replace($match, $value, $param);
         }
@@ -232,6 +233,7 @@ if (!function_exists('getTVDisplayFormat')) {
         if (!$docid) {
             $docid = $modx->documentIdentifier;
         }
+        $value = $value ?? '';
         $value = ProcessTVCommand($value, $name, $docid);
 
         $params = array();
@@ -607,6 +609,7 @@ if (!function_exists('parseInput')) {
         }
 
 // must be a text
+        $src = $src ?? '';
         if ($type === 'array') {
             return explode($delim, $src);
         }
