@@ -70,6 +70,7 @@ if (! function_exists('ProcessTVCommand')) {
     {
         $modx = evolutionCMS();
         $docid = (int)$docid > 0 ? (int)$docid : $modx->documentIdentifier;
+        $value = $value ?? '';
         $nvalue = is_array($value) ? $value : trim($value);
         if (is_array($nvalue) || substr($nvalue, 0, 1) != '@') {
             return $value;
@@ -240,10 +241,10 @@ if (! function_exists('parseTvValues')) {
             foreach ($matches[0] as $i => $match) {
                 if (isset($tvsArray[$matches[1][$i]])) {
                     if (is_array($tvsArray[$matches[1][$i]])) {
-                        $value = $tvsArray[$matches[1][$i]]['value'];
-                        $value = $value === '' ? $tvsArray[$matches[1][$i]]['default_text'] : $value;
+                        $value = $tvsArray[$matches[1][$i]]['value'] ?? '';
+                        $value = $value === '' ? ($tvsArray[$matches[1][$i]]['default_text'] ?? '') : $value;
                     } else {
-                        $value = $tvsArray[$matches[1][$i]];
+                        $value = $tvsArray[$matches[1][$i]] ?? '';
                     }
                     $param = str_replace($match, $value, $param);
                 }
@@ -273,6 +274,7 @@ if (! function_exists('getTVDisplayFormat')) {
 
         // process any TV commands in value
         $docid = (int)$docid > 0 ? (int)$docid : $modx->documentIdentifier;
+        $value = $value ?? '';
         $value = ProcessTVCommand($value, $name, $docid);
 
         $params = array();
@@ -643,6 +645,7 @@ if (! function_exists('parseInput')) {
             return ($type == "array") ? $rows : implode($delim, $rows);
         } else {
             // must be a text
+            $src = $src ?? '';
             if ($type == "array") {
                 return explode($delim, $src);
             } else {
