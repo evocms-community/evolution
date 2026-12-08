@@ -221,7 +221,7 @@ switch ($input['mode']) {
         }
 
         // check if the email address already exists
-        if ($modx->config['allow_multiple_emails'] != 1) {
+        if ($modx->getConfig('allow_multiple_emails') != 1) {
             $rs = $modx->db->select('count(internalKey)', $tbl_web_user_attributes,
                 "email='{$esc_email}' AND internalKey!='{$id}'");
             $limit = $modx->db->getValue($rs);
