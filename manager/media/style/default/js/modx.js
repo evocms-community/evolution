@@ -1638,15 +1638,13 @@
                             history.go(1);
                         };
                         modx.alert(message);
-                        modx.getLockedElements(modx.getActionFromUrl(this.url), modx.main.getQueryVariable('id', this.url), function (data) {
-                            if (!!data || ~s.closeActions.indexOf(modx.getActionFromUrl(s.url))) {
-                                s.page.close();
-                                modx.tree.restoreTree();
-                            } else {
-                                w.main.location.href = modx.MODX_MANAGER_URL + s.url;
-                                w.history.replaceState(null, d.title, modx.getActionFromUrl(s.url, 2) ? modx.MODX_MANAGER_URL : '#' + s.url);
-                            }
-                        });
+                        if (!w.main.__alertQuitRedirect) {
+                            // Without an explicit redirect webAlertAndQuit() calls history.back(),
+                            // which keeps loading the same page again (for example "access denied").
+                            // Close the tab instead of reloading it endlessly.
+                            s.page.close();
+                            modx.tree.restoreTree();
+                        }
                     } else {
                         if (modx.getActionFromUrl(this.url, 2) || (~this.saveAndCloseActions.indexOf(modx.getActionFromUrl(this.url)) && parseInt(modx.main.getQueryVariable('r', this.url)))) {
                             this.close(e);
