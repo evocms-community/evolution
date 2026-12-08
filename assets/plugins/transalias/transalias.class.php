@@ -118,7 +118,7 @@ class TransAlias {
      * @return mixed value of TV in current POST operation or false if TV not found in POST
      */
     function getTVValue($tv) {
-        global $modx;
+        $modx = evo();
         $additionalEncodings = array('-' => '%2D', '.' => '%2E', '_' => '%5F');
         $tvname = str_replace(array_keys($additionalEncodings), array_values($additionalEncodings), rawurlencode($tv));
         if(array_key_exists('tv'.$tvname, $_POST)) {

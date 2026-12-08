@@ -13,14 +13,19 @@ if (!function_exists('evolutionCMS')) {
             define('MODX_CLASS', '\DocumentParser');
         }
 
-        global $modx;
+        static $modx = null;
         if ($modx === null) {
-            try {
-                $obj = new ReflectionClass(MODX_CLASS);
-                $modx = $obj->newInstanceWithoutConstructor()->getInstance();
-            } catch (ReflectionException $exception) {
-                echo $exception->getMessage();
-                exit($exception->getCode());
+            if (isset($GLOBALS['modx']) && is_object($GLOBALS['modx'])) {
+                $modx = $GLOBALS['modx'];
+            } else {
+                try {
+                    $obj = new ReflectionClass(MODX_CLASS);
+                    $modx = $obj->newInstanceWithoutConstructor()->getInstance();
+                    $GLOBALS['modx'] = $modx;
+                } catch (ReflectionException $exception) {
+                    echo $exception->getMessage();
+                    exit($exception->getCode());
+                }
             }
         }
 
