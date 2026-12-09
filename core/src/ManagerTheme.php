@@ -202,26 +202,31 @@ class ManagerTheme implements ManagerThemeInterface
         }
     }
 
+    public static function availableLanguages(): array
+    {
+        $languages = [];
+        foreach (['lang', 'custom/lang'] as $path) {
+            foreach (glob(EVO_CORE_PATH . $path . '/*/global.php') ?: [] as $file) {
+                $locale = basename(dirname($file));
+                $languages[$locale] = $locale;
+            }
+        }
+        ksort($languages);
+        return $languages;
+    }
+
     protected function loadLang($lang = 'en')
     {
-        $_lang = [];
-
-        include EVO_CORE_PATH . 'lang/en/global.php';
-
-        // now include_once different language file as english
-        if (empty($lang) || !file_exists(EVO_CORE_PATH . 'lang/' . $lang . '/global.php')) {
-            $lang = 'en'; // if not set, get the english language file.
-        }
-
-        // $length_eng_lang = count($_lang);
-        //// Not used for now, required for difference-check with other languages than english (i.e. inside installer)
-
-        if ($lang !== 'en' && file_exists(EVO_CORE_PATH . 'lang/' . $lang . '/global.php')) {
-            include EVO_CORE_PATH . 'lang/' . $lang . '/global.php';
+        $loader = $this->core['translation.loader'];
+        $_lang = $loader->load('en', 'global');
+        if (is_string($lang) && $lang !== 'en' && isset(self::availableLanguages()[$lang])) {
+            $_lang = array_replace_recursive($_lang, $loader->load($lang, 'global'));
+        } else {
+            $lang = 'en';
         }
 
         foreach ($_lang as $k => $v) {
-            if (strpos($v, '[+') !== false) {
+            if (is_string($v) && strpos($v, '[+') !== false) {
                 $_lang[$k] = str_replace(
                     ['[+MGR_DIR+]'],
                     [MGR_DIR],

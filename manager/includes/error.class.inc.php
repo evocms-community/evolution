@@ -8,6 +8,6 @@
 class errorHandler extends EvolutionCMS\Legacy\ErrorHandler {
     public function include_lang($context = 'common')
     {
-        parent::includeLang($context);
+        return parent::includeLang($context);
     }
 }

@@ -16,10 +16,10 @@ $str = '';
 $emptyCache = false;
 
 switch (true) {
-    case ($action == 'get' && preg_match('/^[A-z0-9_-]+$/',
-            $lang) && file_exists(EVO_CORE_PATH . 'lang/' . $lang . '/global.php')): {
-        include EVO_CORE_PATH . 'lang/' . $lang . '/global.php';
-        $str = isset($key, $_lang, $_lang[$key]) ? $_lang[$key] : "";
+    case ($action == 'get' && is_string($lang) && is_string($key) && isset(\EvolutionCMS\ManagerTheme::availableLanguages()[$lang])): {
+        $loader = $modx['translation.loader'];
+        $line = $loader->load($lang, 'global')[$key] ?? $loader->load('en', 'global')[$key] ?? '';
+        $str = is_string($line) ? $line : '';
         break;
     }
     case ($action == 'setsetting' && !empty($key) && !empty($value)): {

@@ -113,17 +113,7 @@ class SystemSettings extends AbstractController implements ManagerTheme\PageCont
      */
     protected function parameterLang(): array
     {
-        $lang_keys_select = [];
-        $dir = dir(EVO_CORE_PATH . 'lang');
-        while ($file = $dir->read()) {
-            if (is_dir(EVO_CORE_PATH . 'lang/' . $file) && ($file != '.' && $file != '..')) {
-                $lang_keys_select[$file] = $file;
-            }
-        }
-        $dir->close();
-        ksort($lang_keys_select);
-        
-        return $lang_keys_select;
+        return \EvolutionCMS\ManagerTheme::availableLanguages();
     }
 
     /**

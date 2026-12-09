@@ -54,11 +54,10 @@ $data['rb_base_dir'] = str_replace('[(base_path)]', MODX_BASE_PATH, $data['rb_ba
 
 if (isset($data) && count($data) > 0) {
     if (isset($data['manager_language'])) {
-        $lang_path = EVO_CORE_PATH . 'lang/' . $data['manager_language'] . '/global.php';
-        if (is_file($lang_path)) {
-            include $lang_path;
-            $data['lang_code'] = $data['manager_language'];
-        }
+        $languages = \EvolutionCMS\ManagerTheme::availableLanguages();
+        $language = $data['manager_language'];
+        $data['manager_language'] = is_string($language) && isset($languages[$language]) ? $language : 'en';
+        $data['lang_code'] = $data['manager_language'];
     }
     $data['sys_files_checksum'] = $modx->getManagerApi()->getSystemChecksum($data['check_files_onlogin']);
     foreach ($data as $k => $v) {
@@ -89,14 +88,6 @@ if (isset($data) && count($data) > 0) {
             case 'filemanager_path':
                 $v = trim($v);
                 $v = rtrim($v, '/') . '/';
-                break;
-            case 'manager_language':
-                $langDir = realpath(EVO_CORE_PATH . 'lang/' . $v);
-                $langFile = realpath(EVO_CORE_PATH . 'lang/' . $v . '/global.php');
-                $langFileDir = dirname($langFile);
-                if ($langDir !== $langFileDir || !file_exists($langFile)) {
-                    $v = 'en';
-                }
                 break;
             case 'smtppw':
                 if ($v !== '********************' && $v !== '') {

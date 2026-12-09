@@ -63,25 +63,29 @@ class ErrorHandler
     public function includeLang($context = 'common')
     {
         $modx = evolutionCMS();
-        $_lang = array();
-
         $context = trim($context, '/');
-        if (strpos($context, '..') !== false) {
-            return $_lang;
-        }
-
         if ($context === 'common') {
-            $lang_path = EVO_CORE_PATH . 'lang/';
-        } else {
-            $lang_path = EVO_CORE_PATH . 'lang/{$context}/';
+            return $modx['ManagerTheme']->getLexicon();
         }
-        include_once($lang_path . 'en/global.php');
-        $manager_language = $modx->getConfig('manager_language');
-        if (is_file($lang_path.$manager_language."/global.php")) {
-            include_once($lang_path.$manager_language."/global.php");
+        if ($context !== 'errormsg') {
+            return [];
         }
 
-        return is_array($_lang) ? $_lang : array();
+        $lang = $modx->getConfig('manager_language', 'en');
+        $locales = ['en'];
+        if (is_string($lang) && $lang !== 'en' && isset(\EvolutionCMS\ManagerTheme::availableLanguages()[$lang])) {
+            $locales[] = $lang;
+        }
+
+        $_lang = [];
+        foreach ($locales as $locale) {
+            $file = MODX_MANAGER_PATH . 'includes/lang/errormsg/' . $locale . '.inc.php';
+            if (is_file($file)) {
+                include $file;
+            }
+            $_lang = array_replace($_lang, $modx['translation.loader']->load($locale, 'errormsg'));
+        }
+        return $_lang;
     }
 
     /**
@@ -114,10 +118,10 @@ class ErrorHandler
         <html>
         <head>
             <title>Evolution CMS :: Error</title>
-            <meta http-equiv="Content-Type" content="text/html; charset=<?php echo $modx_manager_charset; ?>">
+            <meta http-equiv="Content-Type" content="text/html; charset=<?= htmlspecialchars(evo()->getConfig('modx_charset', 'UTF-8')) ?>">
             <script>
                 function showError() {
-                    alert("<?php echo $this->errormessage; ?>");
+                    alert(<?= json_encode($this->errormessage, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?>);
                     history.back(-1);
                 }
 
