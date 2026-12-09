@@ -3,16 +3,10 @@
 use EvolutionCMS\ServiceProvider;
 use EvolutionCMS\ManagerTheme;
 use EvolutionCMS\Interfaces\ManagerThemeInterface;
+use Illuminate\Contracts\Support\DeferrableProvider;
 
-class ManagerThemeServiceProvider extends ServiceProvider
+class ManagerThemeServiceProvider extends ServiceProvider implements DeferrableProvider
 {
-    /**
-     * Indicates if loading of the provider is deferred.
-     *
-     * @var bool
-     */
-    protected $defer = true;
-
     protected $namespace = 'manager';
 
     /**
@@ -46,6 +40,6 @@ class ManagerThemeServiceProvider extends ServiceProvider
      */
     public function provides()
     {
-        return ['ManagerTheme'];
+        return ['ManagerTheme', ManagerThemeInterface::class, ManagerTheme::class];
     }
 }

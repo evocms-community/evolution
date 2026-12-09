@@ -482,19 +482,20 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
     /**
      * Resolve the given type from the container.
      *
-     * (Overriding Container::make)
+     * Load deferred providers for both make() and PSR-11 get().
      *
      * @param string $abstract
      * @param array $parameters
+     * @param bool $raiseEvents
      * @return mixed
      */
-    public function make($abstract, array $parameters = [])
+    protected function resolve($abstract, $parameters = [], $raiseEvents = true)
     {
         $abstract = $this->getAlias($abstract);
         if (isset($this->deferredServices[$abstract]) && !isset($this->instances[$abstract])) {
             $this->loadDeferredProvider($abstract);
         }
-        return parent::make($abstract, $parameters);
+        return parent::resolve($abstract, $parameters, $raiseEvents);
     }
 
     /**
