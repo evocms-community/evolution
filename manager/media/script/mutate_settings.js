@@ -59,6 +59,7 @@ function confirmLangChange(el, lkey, elupd){
     }
     if(proceed) {
         $.post('index.php?a=118', {
+            _token: el.form.elements._token.value,
             action: 'get',
             lang: lang !== '' ? lang : lang_default,
             key: lkey
