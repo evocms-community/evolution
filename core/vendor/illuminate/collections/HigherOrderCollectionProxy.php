@@ -3,33 +3,30 @@
 namespace Illuminate\Support;
 
 /**
- * @template TMethod of string
- * @template TValue
- * @template TCollection of \Illuminate\Support\Enumerable<array-key, TValue>
- *
- * @mixin TValue
+ * @mixin \Illuminate\Support\Enumerable
  */
 class HigherOrderCollectionProxy
 {
     /**
      * The collection being operated on.
      *
-     * @var TCollection
+     * @var \Illuminate\Support\Enumerable
      */
     protected $collection;
 
     /**
      * The method being proxied.
      *
-     * @var TMethod
+     * @var string
      */
     protected $method;
 
     /**
      * Create a new proxy instance.
      *
-     * @param  TCollection  $collection
-     * @param  TMethod  $method
+     * @param  \Illuminate\Support\Enumerable  $collection
+     * @param  string  $method
+     * @return void
      */
     public function __construct(Enumerable $collection, $method)
     {
@@ -60,9 +57,7 @@ class HigherOrderCollectionProxy
     public function __call($method, $parameters)
     {
         return $this->collection->{$this->method}(function ($value) use ($method, $parameters) {
-            return is_string($value)
-                ? $value::{$method}(...$parameters)
-                : $value->{$method}(...$parameters);
+            return $value->{$method}(...$parameters);
         });
     }
 }

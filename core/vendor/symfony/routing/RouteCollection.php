@@ -32,22 +32,22 @@ class RouteCollection implements \IteratorAggregate, \Countable
     /**
      * @var array<string, Route>
      */
-    private array $routes = [];
+    private $routes = [];
 
     /**
      * @var array<string, Alias>
      */
-    private array $aliases = [];
+    private $aliases = [];
 
     /**
      * @var array<string, ResourceInterface>
      */
-    private array $resources = [];
+    private $resources = [];
 
     /**
      * @var array<string, int>
      */
-    private array $priorities = [];
+    private $priorities = [];
 
     public function __clone()
     {
@@ -69,26 +69,37 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * @return \ArrayIterator<string, Route>
      */
-    public function getIterator(): \ArrayIterator
+    #[\ReturnTypeWillChange]
+    public function getIterator()
     {
         return new \ArrayIterator($this->all());
     }
 
     /**
      * Gets the number of Routes in this collection.
+     *
+     * @return int
      */
-    public function count(): int
+    #[\ReturnTypeWillChange]
+    public function count()
     {
         return \count($this->routes);
     }
 
-    public function add(string $name, Route $route, int $priority = 0): void
+    /**
+     * @param int $priority
+     */
+    public function add(string $name, Route $route/* , int $priority = 0 */)
     {
+        if (\func_num_args() < 3 && __CLASS__ !== static::class && __CLASS__ !== (new \ReflectionMethod($this, __FUNCTION__))->getDeclaringClass()->getName() && !$this instanceof \PHPUnit\Framework\MockObject\MockObject && !$this instanceof \Prophecy\Prophecy\ProphecySubjectInterface && !$this instanceof \Mockery\MockInterface) {
+            trigger_deprecation('symfony/routing', '5.1', 'The "%s()" method will have a new "int $priority = 0" argument in version 6.0, not defining it is deprecated.', __METHOD__);
+        }
+
         unset($this->routes[$name], $this->priorities[$name], $this->aliases[$name]);
 
         $this->routes[$name] = $route;
 
-        if ($priority) {
+        if ($priority = 3 <= \func_num_args() ? func_get_arg(2) : 0) {
             $this->priorities[$name] = $priority;
         }
     }
@@ -98,11 +109,14 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * @return array<string, Route>
      */
-    public function all(): array
+    public function all()
     {
         if ($this->priorities) {
             $priorities = $this->priorities;
-            uksort($this->routes, static fn ($n1, $n2) => ($priorities[$n2] ?? 0) <=> ($priorities[$n1] ?? 0));
+            $keysOrder = array_flip(array_keys($this->routes));
+            uksort($this->routes, static function ($n1, $n2) use ($priorities, $keysOrder) {
+                return (($priorities[$n2] ?? 0) <=> ($priorities[$n1] ?? 0)) ?: ($keysOrder[$n1] <=> $keysOrder[$n2]);
+            });
         }
 
         return $this->routes;
@@ -110,12 +124,14 @@ class RouteCollection implements \IteratorAggregate, \Countable
 
     /**
      * Gets a route by name.
+     *
+     * @return Route|null
      */
-    public function get(string $name): ?Route
+    public function get(string $name)
     {
         $visited = [];
         while (null !== $alias = $this->aliases[$name] ?? null) {
-            if (false !== $searchKey = array_search($name, $visited, true)) {
+            if (false !== $searchKey = array_search($name, $visited)) {
                 $visited[] = $name;
 
                 throw new RouteCircularReferenceException($name, \array_slice($visited, $searchKey));
@@ -139,7 +155,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * @param string|string[] $name The route name or an array of route names
      */
-    public function remove(string|array $name): void
+    public function remove($name)
     {
         $routes = [];
         foreach ((array) $name as $n) {
@@ -165,7 +181,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      * Adds a route collection at the end of the current set by appending all
      * routes of the added collection.
      */
-    public function addCollection(self $collection): void
+    public function addCollection(self $collection)
     {
         // we need to remove all routes with the same names first because just replacing them
         // would not place the new route at the end of the merged array
@@ -192,7 +208,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
     /**
      * Adds a prefix to the path of all child routes.
      */
-    public function addPrefix(string $prefix, array $defaults = [], array $requirements = []): void
+    public function addPrefix(string $prefix, array $defaults = [], array $requirements = [])
     {
         $prefix = trim(trim($prefix), '/');
 
@@ -210,7 +226,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
     /**
      * Adds a prefix to the name of all the routes within in the collection.
      */
-    public function addNamePrefix(string $prefix): void
+    public function addNamePrefix(string $prefix)
     {
         $prefixedRoutes = [];
         $prefixedPriorities = [];
@@ -227,13 +243,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
         }
 
         foreach ($this->aliases as $name => $alias) {
-            $targetId = $alias->getId();
-
-            if (isset($this->routes[$targetId]) || isset($this->aliases[$targetId])) {
-                $targetId = $prefix.$targetId;
-            }
-
-            $prefixedAliases[$prefix.$name] = $alias->withId($targetId);
+            $prefixedAliases[$prefix.$name] = $alias->withId($prefix.$alias->getId());
         }
 
         $this->routes = $prefixedRoutes;
@@ -244,7 +254,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
     /**
      * Sets the host pattern on all routes.
      */
-    public function setHost(?string $pattern, array $defaults = [], array $requirements = []): void
+    public function setHost(?string $pattern, array $defaults = [], array $requirements = [])
     {
         foreach ($this->routes as $route) {
             $route->setHost($pattern);
@@ -258,20 +268,10 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * Existing conditions will be overridden.
      */
-    public function setCondition(?string $condition): void
+    public function setCondition(?string $condition)
     {
         foreach ($this->routes as $route) {
             $route->setCondition($condition);
-        }
-    }
-
-    /**
-     * Adds a condition to all routes, combined with their existing one using "and".
-     */
-    public function addCondition(string $condition): void
-    {
-        foreach ($this->routes as $route) {
-            $route->addCondition($condition);
         }
     }
 
@@ -280,7 +280,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * An existing default value under the same name in a route will be overridden.
      */
-    public function addDefaults(array $defaults): void
+    public function addDefaults(array $defaults)
     {
         if ($defaults) {
             foreach ($this->routes as $route) {
@@ -294,7 +294,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * An existing requirement under the same name in a route will be overridden.
      */
-    public function addRequirements(array $requirements): void
+    public function addRequirements(array $requirements)
     {
         if ($requirements) {
             foreach ($this->routes as $route) {
@@ -308,7 +308,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * An existing option value under the same name in a route will be overridden.
      */
-    public function addOptions(array $options): void
+    public function addOptions(array $options)
     {
         if ($options) {
             foreach ($this->routes as $route) {
@@ -322,7 +322,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * @param string|string[] $schemes The scheme or an array of schemes
      */
-    public function setSchemes(string|array $schemes): void
+    public function setSchemes($schemes)
     {
         foreach ($this->routes as $route) {
             $route->setSchemes($schemes);
@@ -334,7 +334,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * @param string|string[] $methods The method or an array of methods
      */
-    public function setMethods(string|array $methods): void
+    public function setMethods($methods)
     {
         foreach ($this->routes as $route) {
             $route->setMethods($methods);
@@ -346,7 +346,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      *
      * @return ResourceInterface[]
      */
-    public function getResources(): array
+    public function getResources()
     {
         return array_values($this->resources);
     }
@@ -355,7 +355,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
      * Adds a resource for this collection. If the resource already exists
      * it is not added.
      */
-    public function addResource(ResourceInterface $resource): void
+    public function addResource(ResourceInterface $resource)
     {
         $key = (string) $resource;
 
@@ -375,7 +375,7 @@ class RouteCollection implements \IteratorAggregate, \Countable
     public function addAlias(string $name, string $alias): Alias
     {
         if ($name === $alias) {
-            throw new InvalidArgumentException(\sprintf('Route alias "%s" can not reference itself.', $name));
+            throw new InvalidArgumentException(sprintf('Route alias "%s" can not reference itself.', $name));
         }
 
         unset($this->routes[$name], $this->priorities[$name]);

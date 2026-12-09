@@ -5,29 +5,19 @@ namespace Illuminate\Database\Eloquent;
 use Illuminate\Contracts\Queue\QueueableCollection;
 use Illuminate\Contracts\Queue\QueueableEntity;
 use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection as BaseCollection;
+use Illuminate\Support\Str;
 use LogicException;
 
-/**
- * @template TKey of array-key
- * @template TModel of \Illuminate\Database\Eloquent\Model
- *
- * @extends \Illuminate\Support\Collection<TKey, TModel>
- */
 class Collection extends BaseCollection implements QueueableCollection
 {
-    use InteractsWithDictionary;
-
     /**
      * Find a model in the collection by key.
      *
-     * @template TFindDefault
-     *
      * @param  mixed  $key
-     * @param  TFindDefault  $default
-     * @return ($key is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? static : TModel|TFindDefault)
+     * @param  mixed  $default
+     * @return \Illuminate\Database\Eloquent\Model|static|null
      */
     public function find($key, $default = null)
     {
@@ -47,50 +37,15 @@ class Collection extends BaseCollection implements QueueableCollection
             return $this->whereIn($this->first()->getKeyName(), $key);
         }
 
-        return Arr::first($this->items, fn ($model) => $model->getKey() == $key, $default);
-    }
-
-    /**
-     * Find a model in the collection by key or throw an exception.
-     *
-     * @param  mixed  $key
-     * @return TModel
-     *
-     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
-     */
-    public function findOrFail($key)
-    {
-        $result = $this->find($key);
-
-        if ($key instanceof Model) {
-            $key = $key->getKey();
-        }
-
-        $key = $key instanceof Arrayable ? $key->toArray() : $key;
-
-        if (is_array($key) && count($result) === count(array_unique($key))) {
-            return $result;
-        } elseif (! is_array($key) && ! is_null($result)) {
-            return $result;
-        }
-
-        $exception = new ModelNotFoundException;
-
-        if (! $model = head($this->items)) {
-            throw $exception;
-        }
-
-        $ids = is_array($key) ? array_diff($key, $result->modelKeys()) : $key;
-
-        $exception->setModel($model::class, $ids);
-
-        throw $exception;
+        return Arr::first($this->items, function ($model) use ($key) {
+            return $model->getKey() == $key;
+        }, $default);
     }
 
     /**
      * Load a set of relationships onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @return $this
      */
     public function load($relations)
@@ -111,9 +66,9 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of aggregations over relationship's column onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @param  string  $column
-     * @param  string|null  $function
+     * @param  string  $function
      * @return $this
      */
     public function loadAggregate($relations, $column, $function = null)
@@ -148,7 +103,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship counts onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @return $this
      */
     public function loadCount($relations)
@@ -159,7 +114,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's max column values onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @param  string  $column
      * @return $this
      */
@@ -171,7 +126,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's min column values onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @param  string  $column
      * @return $this
      */
@@ -183,7 +138,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's column summations onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @param  string  $column
      * @return $this
      */
@@ -195,7 +150,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's average column values onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @param  string  $column
      * @return $this
      */
@@ -207,7 +162,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of related existences onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @return $this
      */
     public function loadExists($relations)
@@ -218,7 +173,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationships onto the collection if they are not already eager loaded.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>|string  $relations
+     * @param  array|string  $relations
      * @return $this
      */
     public function loadMissing($relations)
@@ -227,66 +182,38 @@ class Collection extends BaseCollection implements QueueableCollection
             $relations = func_get_args();
         }
 
-        if ($this->isNotEmpty() && ! empty($relations)) {
-            $query = $this->first()->newQueryWithoutRelationships()->with($relations);
-
-            foreach ($query->getEagerLoads() as $key => $value) {
-                $segments = explode('.', explode(':', $key)[0]);
-
-                if (str_contains($key, ':')) {
-                    $segments[count($segments) - 1] .= ':'.explode(':', $key)[1];
-                }
-
-                $path = [];
-
-                foreach ($segments as $segment) {
-                    $path[] = [$segment => $segment];
-                }
-
-                if (is_callable($value)) {
-                    $path[count($segments) - 1][array_last($segments)] = $value;
-                }
-
-                $this->loadMissingRelation($this, $path);
+        foreach ($relations as $key => $value) {
+            if (is_numeric($key)) {
+                $key = $value;
             }
+
+            $segments = explode('.', explode(':', $key)[0]);
+
+            if (Str::contains($key, ':')) {
+                $segments[count($segments) - 1] .= ':'.explode(':', $key)[1];
+            }
+
+            $path = [];
+
+            foreach ($segments as $segment) {
+                $path[] = [$segment => $segment];
+            }
+
+            if (is_callable($value)) {
+                $path[count($segments) - 1][end($segments)] = $value;
+            }
+
+            $this->loadMissingRelation($this, $path);
         }
 
         return $this;
     }
 
     /**
-     * Load a relationship path for models of the given type if it is not already eager loaded.
-     *
-     * @param  array<int, array<string, class-string>>  $tuples
-     * @return void
-     */
-    public function loadMissingRelationshipChain(array $tuples)
-    {
-        [$relation, $class] = array_shift($tuples);
-
-        $this->filter(function ($model) use ($relation, $class) {
-            return ! is_null($model) &&
-                $model::class === $class &&
-                ! $model->relationLoaded($relation);
-        })->load($relation);
-
-        if (empty($tuples)) {
-            return;
-        }
-
-        $models = $this->pluck($relation)->whereNotNull();
-
-        if ($models->first() instanceof BaseCollection) {
-            $models = $models->collapse();
-        }
-
-        (new static($models))->loadMissingRelationshipChain($tuples);
-    }
-
-    /**
      * Load a relationship path if it is not already eager loaded.
      *
-     * @param  \Illuminate\Database\Eloquent\Collection<int, TModel>  $models
+     * @param  \Illuminate\Database\Eloquent\Collection  $models
+     * @param  array  $path
      * @return void
      */
     protected function loadMissingRelation(self $models, array $path)
@@ -299,38 +226,40 @@ class Collection extends BaseCollection implements QueueableCollection
             $relation = reset($relation);
         }
 
-        $models->filter(fn ($model) => ! is_null($model) && ! $model->relationLoaded($name))->load($relation);
+        $models->filter(function ($model) use ($name) {
+            return ! is_null($model) && ! $model->relationLoaded($name);
+        })->load($relation);
 
         if (empty($path)) {
             return;
         }
 
-        $models = $models->pluck($name)->filter();
+        $models = $models->pluck($name)->whereNotNull();
 
         if ($models->first() instanceof BaseCollection) {
             $models = $models->collapse();
         }
 
-        $models->groupBy(fn ($model) => $model::class)->each(
-            fn ($models) => $this->loadMissingRelation(new static($models), $path)
-        );
+        $this->loadMissingRelation(new static($models), $path);
     }
 
     /**
      * Load a set of relationships onto the mixed relationship collection.
      *
      * @param  string  $relation
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>  $relations
+     * @param  array  $relations
      * @return $this
      */
     public function loadMorph($relation, $relations)
     {
         $this->pluck($relation)
             ->filter()
-            ->groupBy(fn ($model) => $model::class)
-            ->each(fn ($models, $className) => static::make($models)->load(
-                $relations[$className] ?? $relations[$models->first()->getMorphClass()] ?? []
-            ));
+            ->groupBy(function ($model) {
+                return get_class($model);
+            })
+            ->each(function ($models, $className) use ($relations) {
+                static::make($models)->load($relations[$className] ?? []);
+            });
 
         return $this;
     }
@@ -339,17 +268,19 @@ class Collection extends BaseCollection implements QueueableCollection
      * Load a set of relationship counts onto the mixed relationship collection.
      *
      * @param  string  $relation
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|string>  $relations
+     * @param  array  $relations
      * @return $this
      */
     public function loadMorphCount($relation, $relations)
     {
         $this->pluck($relation)
             ->filter()
-            ->groupBy(fn ($model) => $model::class)
-            ->each(fn ($models, $className) => static::make($models)->loadCount(
-                $relations[$className] ?? $relations[$models->first()->getMorphClass()] ?? []
-            ));
+            ->groupBy(function ($model) {
+                return get_class($model);
+            })
+            ->each(function ($models, $className) use ($relations) {
+                static::make($models)->loadCount($relations[$className] ?? []);
+            });
 
         return $this;
     }
@@ -357,7 +288,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Determine if a key exists in the collection.
      *
-     * @param  (callable(TModel, TKey): bool)|TModel|string|int  $key
+     * @param  mixed  $key
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return bool
@@ -369,39 +300,32 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         if ($key instanceof Model) {
-            return parent::contains(fn ($model) => $model->is($key));
+            return parent::contains(function ($model) use ($key) {
+                return $model->is($key);
+            });
         }
 
-        return parent::contains(fn ($model) => $model->getKey() == $key);
-    }
-
-    /**
-     * Determine if a key does not exist in the collection.
-     *
-     * @param  (callable(TModel, TKey): bool)|TModel|string|int  $key
-     * @param  mixed  $operator
-     * @param  mixed  $value
-     * @return bool
-     */
-    public function doesntContain($key, $operator = null, $value = null)
-    {
-        return ! $this->contains(...func_get_args());
+        return parent::contains(function ($model) use ($key) {
+            return $model->getKey() == $key;
+        });
     }
 
     /**
      * Get the array of primary keys.
      *
-     * @return array<int, array-key>
+     * @return array
      */
     public function modelKeys()
     {
-        return array_map(fn ($model) => $model->getKey(), $this->items);
+        return array_map(function ($model) {
+            return $model->getKey();
+        }, $this->items);
     }
 
     /**
      * Merge the collection with the given items.
      *
-     * @param  iterable<array-key, TModel>  $items
+     * @param  \ArrayAccess|array  $items
      * @return static
      */
     public function merge($items)
@@ -409,11 +333,7 @@ class Collection extends BaseCollection implements QueueableCollection
         $dictionary = $this->getDictionary();
 
         foreach ($items as $item) {
-            $key = $this->getDictionaryKey($item->getKey());
-
-            if ($key !== null) {
-                $dictionary[$key] = $item;
-            }
+            $dictionary[$item->getKey()] = $item;
         }
 
         return new static(array_values($dictionary));
@@ -422,16 +342,16 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Run a map over each of the items.
      *
-     * @template TMapValue
-     *
-     * @param  callable(TModel, TKey): TMapValue  $callback
-     * @return \Illuminate\Support\Collection<TKey, TMapValue>|static<TKey, TMapValue>
+     * @param  callable  $callback
+     * @return \Illuminate\Support\Collection|static
      */
     public function map(callable $callback)
     {
         $result = parent::map($callback);
 
-        return $result->contains(fn ($item) => ! $item instanceof Model) ? $result->toBase() : $result;
+        return $result->contains(function ($item) {
+            return ! $item instanceof Model;
+        }) ? $result->toBase() : $result;
     }
 
     /**
@@ -439,23 +359,22 @@ class Collection extends BaseCollection implements QueueableCollection
      *
      * The callback should return an associative array with a single key / value pair.
      *
-     * @template TMapWithKeysKey of array-key
-     * @template TMapWithKeysValue
-     *
-     * @param  callable(TModel, TKey): array<TMapWithKeysKey, TMapWithKeysValue>  $callback
-     * @return \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue>|static<TMapWithKeysKey, TMapWithKeysValue>
+     * @param  callable  $callback
+     * @return \Illuminate\Support\Collection|static
      */
     public function mapWithKeys(callable $callback)
     {
         $result = parent::mapWithKeys($callback);
 
-        return $result->contains(fn ($item) => ! $item instanceof Model) ? $result->toBase() : $result;
+        return $result->contains(function ($item) {
+            return ! $item instanceof Model;
+        }) ? $result->toBase() : $result;
     }
 
     /**
      * Reload a fresh model instance from the database for all the entities.
      *
-     * @param  array<array-key, string>|string  $with
+     * @param  array|string  $with
      * @return static
      */
     public function fresh($with = [])
@@ -472,14 +391,18 @@ class Collection extends BaseCollection implements QueueableCollection
             ->get()
             ->getDictionary();
 
-        return $this->filter(fn ($model) => $model->exists && isset($freshModels[$model->getKey()]))
-            ->map(fn ($model) => $freshModels[$model->getKey()]);
+        return $this->filter(function ($model) use ($freshModels) {
+            return $model->exists && isset($freshModels[$model->getKey()]);
+        })
+        ->map(function ($model) use ($freshModels) {
+            return $freshModels[$model->getKey()];
+        });
     }
 
     /**
      * Diff the collection with the given items.
      *
-     * @param  iterable<array-key, TModel>  $items
+     * @param  \ArrayAccess|array  $items
      * @return static
      */
     public function diff($items)
@@ -489,9 +412,7 @@ class Collection extends BaseCollection implements QueueableCollection
         $dictionary = $this->getDictionary($items);
 
         foreach ($this->items as $item) {
-            $key = $this->getDictionaryKey($item->getKey());
-
-            if ($key === null || ! isset($dictionary[$key])) {
+            if (! isset($dictionary[$item->getKey()])) {
                 $diff->add($item);
             }
         }
@@ -502,7 +423,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Intersect the collection with the given items.
      *
-     * @param  iterable<array-key, TModel>  $items
+     * @param  \ArrayAccess|array  $items
      * @return static
      */
     public function intersect($items)
@@ -516,9 +437,7 @@ class Collection extends BaseCollection implements QueueableCollection
         $dictionary = $this->getDictionary($items);
 
         foreach ($this->items as $item) {
-            $key = $this->getDictionaryKey($item->getKey());
-
-            if ($key !== null && isset($dictionary[$key])) {
+            if (isset($dictionary[$item->getKey()])) {
                 $intersect->add($item);
             }
         }
@@ -529,7 +448,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Return only unique items from the collection.
      *
-     * @param  (callable(TModel, TKey): mixed)|string|null  $key
+     * @param  string|callable|null  $key
      * @param  bool  $strict
      * @return static
      */
@@ -545,7 +464,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Returns only the models from the collection with the specified keys.
      *
-     * @param  array<array-key, mixed>|null  $keys
+     * @param  mixed  $keys
      * @return static
      */
     public function only($keys)
@@ -554,7 +473,7 @@ class Collection extends BaseCollection implements QueueableCollection
             return new static($this->items);
         }
 
-        $dictionary = Arr::only($this->getDictionary(), array_map($this->getDictionaryKey(...), (array) $keys));
+        $dictionary = Arr::only($this->getDictionary(), $keys);
 
         return new static(array_values($dictionary));
     }
@@ -562,16 +481,12 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Returns all models in the collection except the models with specified keys.
      *
-     * @param  array<array-key, mixed>|null  $keys
+     * @param  mixed  $keys
      * @return static
      */
     public function except($keys)
     {
-        if (is_null($keys)) {
-            return new static($this->items);
-        }
-
-        $dictionary = Arr::except($this->getDictionary(), array_map($this->getDictionaryKey(...), (array) $keys));
+        $dictionary = Arr::except($this->getDictionary(), $keys);
 
         return new static(array_values($dictionary));
     }
@@ -579,7 +494,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Make the given, typically visible, attributes hidden across the entire collection.
      *
-     * @param  array<array-key, string>|string  $attributes
+     * @param  array|string  $attributes
      * @return $this
      */
     public function makeHidden($attributes)
@@ -588,31 +503,9 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Merge the given, typically visible, attributes hidden across the entire collection.
-     *
-     * @param  array<array-key, string>|string  $attributes
-     * @return $this
-     */
-    public function mergeHidden($attributes)
-    {
-        return $this->each->mergeHidden($attributes);
-    }
-
-    /**
-     * Set the hidden attributes across the entire collection.
-     *
-     * @param  array<int, string>  $hidden
-     * @return $this
-     */
-    public function setHidden($hidden)
-    {
-        return $this->each->setHidden($hidden);
-    }
-
-    /**
      * Make the given, typically hidden, attributes visible across the entire collection.
      *
-     * @param  array<array-key, string>|string  $attributes
+     * @param  array|string  $attributes
      * @return $this
      */
     public function makeVisible($attributes)
@@ -621,31 +514,9 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Merge the given, typically hidden, attributes visible across the entire collection.
-     *
-     * @param  array<array-key, string>|string  $attributes
-     * @return $this
-     */
-    public function mergeVisible($attributes)
-    {
-        return $this->each->mergeVisible($attributes);
-    }
-
-    /**
-     * Set the visible attributes across the entire collection.
-     *
-     * @param  array<int, string>  $visible
-     * @return $this
-     */
-    public function setVisible($visible)
-    {
-        return $this->each->setVisible($visible);
-    }
-
-    /**
      * Append an attribute across the entire collection.
      *
-     * @param  array<array-key, string>|string  $attributes
+     * @param  array|string  $attributes
      * @return $this
      */
     public function append($attributes)
@@ -654,44 +525,19 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Sets the appends on every element of the collection, overwriting the existing appends for each.
-     *
-     * @param  array<array-key, mixed>  $appends
-     * @return $this
-     */
-    public function setAppends(array $appends)
-    {
-        return $this->each->setAppends($appends);
-    }
-
-    /**
-     * Remove appended properties from every element in the collection.
-     *
-     * @return $this
-     */
-    public function withoutAppends()
-    {
-        return $this->setAppends([]);
-    }
-
-    /**
      * Get a dictionary keyed by primary keys.
      *
-     * @param  iterable<array-key, TModel>|null  $items
-     * @return array<array-key, TModel>
+     * @param  \ArrayAccess|array|null  $items
+     * @return array
      */
     public function getDictionary($items = null)
     {
-        $items ??= $this->items;
+        $items = is_null($items) ? $this->items : $items;
 
         $dictionary = [];
 
         foreach ($items as $value) {
-            $key = $this->getDictionaryKey($value->getKey());
-
-            if ($key !== null) {
-                $dictionary[$key] = $value;
-            }
+            $dictionary[$value->getKey()] = $value;
         }
 
         return $dictionary;
@@ -702,167 +548,92 @@ class Collection extends BaseCollection implements QueueableCollection
      */
 
     /**
-     * {@inheritDoc}
+     * Get an array with the values of a given key.
      *
-     * @return \Illuminate\Support\Collection<array-key, int>
+     * @param  string|array  $value
+     * @param  string|null  $key
+     * @return \Illuminate\Support\Collection
      */
-    #[\Override]
-    public function countBy($countBy = null)
-    {
-        return $this->toBase()->countBy($countBy);
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @return \Illuminate\Support\Collection<int, mixed>
-     */
-    #[\Override]
-    public function collapse()
-    {
-        return $this->toBase()->collapse();
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @return \Illuminate\Support\Collection<int, mixed>
-     */
-    #[\Override]
-    public function flatten($depth = INF)
-    {
-        return $this->toBase()->flatten($depth);
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @return \Illuminate\Support\Collection<TModel, TKey>
-     */
-    #[\Override]
-    public function flip()
-    {
-        return $this->toBase()->flip();
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @return \Illuminate\Support\Collection<int, TKey>
-     */
-    #[\Override]
-    public function keys()
-    {
-        return $this->toBase()->keys();
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @template TPadValue
-     *
-     * @return \Illuminate\Support\Collection<int, TModel|TPadValue>
-     */
-    #[\Override]
-    public function pad($size, $value)
-    {
-        return $this->toBase()->pad($size, $value);
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @return \Illuminate\Support\Collection<int<0, 1>, static<TKey, TModel>>
-     */
-    #[\Override]
-    public function partition($key, $operator = null, $value = null)
-    {
-        return parent::partition(...func_get_args())->toBase();
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @return \Illuminate\Support\Collection<array-key, mixed>
-     */
-    #[\Override]
     public function pluck($value, $key = null)
     {
         return $this->toBase()->pluck($value, $key);
     }
 
     /**
-     * {@inheritDoc}
+     * Get the keys of the collection items.
      *
-     * @template TZipValue
-     *
-     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, TModel|TZipValue>>
+     * @return \Illuminate\Support\Collection
      */
-    #[\Override]
+    public function keys()
+    {
+        return $this->toBase()->keys();
+    }
+
+    /**
+     * Zip the collection together with one or more arrays.
+     *
+     * @param  mixed  ...$items
+     * @return \Illuminate\Support\Collection
+     */
     public function zip($items)
     {
         return $this->toBase()->zip(...func_get_args());
     }
 
     /**
-     * Retrieve duplicate items from the collection.
+     * Collapse the collection of items into a single array.
      *
-     * @param  (callable(TModel): mixed)|string|null  $callback
-     * @param  bool  $strict
-     * @return \Illuminate\Support\Collection<array-key, mixed>|static
+     * @return \Illuminate\Support\Collection
      */
-    #[\Override]
-    public function duplicates($callback = null, $strict = false)
+    public function collapse()
     {
-        if (! is_null($callback)) {
-            return $this->toBase()->duplicates($callback, $strict);
-        }
-
-        return parent::duplicates($callback, $strict);
+        return $this->toBase()->collapse();
     }
 
     /**
-     * Retrieve duplicate items from the collection using strict comparison.
+     * Get a flattened array of the items in the collection.
      *
-     * @param  (callable(TModel): mixed)|string|null  $callback
-     * @return \Illuminate\Support\Collection<array-key, mixed>|static
+     * @param  int  $depth
+     * @return \Illuminate\Support\Collection
      */
-    #[\Override]
-    public function duplicatesStrict($callback = null)
+    public function flatten($depth = INF)
     {
-        if (! is_null($callback)) {
-            return $this->toBase()->duplicatesStrict($callback);
-        }
+        return $this->toBase()->flatten($depth);
+    }
 
-        return parent::duplicatesStrict($callback);
+    /**
+     * Flip the items in the collection.
+     *
+     * @return \Illuminate\Support\Collection
+     */
+    public function flip()
+    {
+        return $this->toBase()->flip();
+    }
+
+    /**
+     * Pad collection to the specified length with a value.
+     *
+     * @param  int  $size
+     * @param  mixed  $value
+     * @return \Illuminate\Support\Collection
+     */
+    public function pad($size, $value)
+    {
+        return $this->toBase()->pad($size, $value);
     }
 
     /**
      * Get the comparison function to detect duplicates.
      *
-     * @return callable(TModel, TModel): bool
+     * @param  bool  $strict
+     * @return \Closure
      */
     protected function duplicateComparator($strict)
     {
-        return fn ($a, $b) => $a->is($b);
-    }
-
-    /**
-     * Enable relationship autoloading for all models in this collection.
-     *
-     * @return $this
-     */
-    public function withRelationshipAutoloading()
-    {
-        $callback = fn ($tuples) => $this->loadMissingRelationshipChain($tuples);
-
-        foreach ($this as $model) {
-            if (! $model->hasRelationAutoloadCallback()) {
-                $model->autoloadRelationsUsing($callback, $this);
-            }
-        }
-
-        return $this;
+        return function ($a, $b) {
+            return $a->is($b);
+        };
     }
 
     /**
@@ -878,10 +649,10 @@ class Collection extends BaseCollection implements QueueableCollection
             return;
         }
 
-        $class = $this->getQueueableModelClass($this->first());
+        $class = get_class($this->first());
 
         $this->each(function ($model) use ($class) {
-            if ($this->getQueueableModelClass($model) !== $class) {
+            if (get_class($model) !== $class) {
                 throw new LogicException('Queueing collections with multiple model types is not supported.');
             }
         });
@@ -890,22 +661,9 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Get the queueable class name for the given model.
-     *
-     * @param  \Illuminate\Database\Eloquent\Model  $model
-     * @return string
-     */
-    protected function getQueueableModelClass($model)
-    {
-        return method_exists($model, 'getQueueableClassName')
-            ? $model->getQueueableClassName()
-            : $model::class;
-    }
-
-    /**
      * Get the identifiers for all of the entities.
      *
-     * @return array<int, mixed>
+     * @return array
      */
     public function getQueueableIds()
     {
@@ -914,14 +672,14 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         return $this->first() instanceof QueueableEntity
-            ? $this->map->getQueueableId()->all()
-            : $this->modelKeys();
+                    ? $this->map->getQueueableId()->all()
+                    : $this->modelKeys();
     }
 
     /**
      * Get the relationships of the entities being queued.
      *
-     * @return array<int, string>
+     * @return array
      */
     public function getQueueableRelations()
     {
@@ -967,7 +725,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Get the Eloquent query builder from the collection.
      *
-     * @return \Illuminate\Database\Eloquent\Builder<TModel>
+     * @return \Illuminate\Database\Eloquent\Builder
      *
      * @throws \LogicException
      */
@@ -979,9 +737,11 @@ class Collection extends BaseCollection implements QueueableCollection
             throw new LogicException('Unable to create query for empty collection.');
         }
 
-        $class = $model::class;
+        $class = get_class($model);
 
-        if ($this->contains(fn ($model) => ! $model instanceof $class)) {
+        if ($this->filter(function ($model) use ($class) {
+            return ! $model instanceof $class;
+        })->isNotEmpty()) {
             throw new LogicException('Unable to create query for collection with mixed types.');
         }
 

@@ -3,17 +3,15 @@
 namespace Illuminate\Console\Scheduling;
 
 use Illuminate\Console\Command;
-use Symfony\Component\Console\Attribute\AsCommand;
 
-#[AsCommand(name: 'schedule:clear-cache')]
 class ScheduleClearCacheCommand extends Command
 {
     /**
-     * The name and signature of the console command.
+     * The console command name.
      *
      * @var string
      */
-    protected $signature = 'schedule:clear-cache';
+    protected $name = 'schedule:clear-cache';
 
     /**
      * The console command description.
@@ -25,15 +23,16 @@ class ScheduleClearCacheCommand extends Command
     /**
      * Execute the console command.
      *
+     * @param  \Illuminate\Console\Scheduling\Schedule  $schedule
      * @return void
      */
     public function handle(Schedule $schedule)
     {
         $mutexCleared = false;
 
-        foreach ($schedule->events() as $event) {
+        foreach ($schedule->events($this->laravel) as $event) {
             if ($event->mutex->exists($event)) {
-                $this->components->info(sprintf('Deleting mutex for [%s]', $event->command));
+                $this->line('<info>Deleting mutex for:</info> '.$event->command);
 
                 $event->mutex->forget($event);
 
@@ -42,7 +41,7 @@ class ScheduleClearCacheCommand extends Command
         }
 
         if (! $mutexCleared) {
-            $this->components->info('No mutex files were found.');
+            $this->info('No mutex files were found.');
         }
     }
 }

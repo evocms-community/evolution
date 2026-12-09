@@ -39,8 +39,8 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
     public const PREG_SPLIT_DELIM_CAPTURE = \PREG_SPLIT_DELIM_CAPTURE;
     public const PREG_SPLIT_OFFSET_CAPTURE = \PREG_SPLIT_OFFSET_CAPTURE;
 
-    protected string $string = '';
-    protected ?bool $ignoreCase = false;
+    protected $string = '';
+    protected $ignoreCase = false;
 
     abstract public function __construct(string $string = '');
 
@@ -140,7 +140,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $j = $this->indexOfLast($n, $offset);
 
             if (null !== $j && $j >= $i) {
-                $i = $j;
+                $i = $offset = $j;
                 $str->string = $n;
             }
         }
@@ -208,7 +208,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $j = $this->indexOfLast($n, $offset);
 
             if (null !== $j && $j >= $i) {
-                $i = $j;
+                $i = $offset = $j;
                 $str->string = $n;
             }
         }
@@ -371,7 +371,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $j = $this->indexOfLast((string) $n, $offset);
 
             if (null !== $j && $j >= $i) {
-                $i = $j;
+                $i = $offset = $j;
             }
         }
 
@@ -392,10 +392,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     abstract public function length(): int;
 
-    /**
-     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string
-     */
-    abstract public function lower(/* ?string $regexp = null */): static;
+    abstract public function lower(): static;
 
     /**
      * Matches the string using a regular expression.
@@ -428,9 +425,6 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     abstract public function replace(string $from, string $to): static;
 
-    /**
-     * @param-immediately-invoked-callable $to
-     */
     abstract public function replaceMatches(string $fromRegexp, string|callable $to): static;
 
     abstract public function reverse(): static;
@@ -438,16 +432,6 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
     abstract public function slice(int $start = 0, ?int $length = null): static;
 
     abstract public function snake(): static;
-
-    public function kebab(): static
-    {
-        return $this->snake()->replace('_', '-');
-    }
-
-    public function pascal(): static
-    {
-        return $this->camel()->title();
-    }
 
     abstract public function splice(string $replacement, int $start = 0, ?int $length = null): static;
 
@@ -509,11 +493,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
         return false;
     }
 
-    /**
-     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string;
-     *                            when set, every match is converted and $allWords is ignored
-     */
-    abstract public function title(bool $allWords = false /* , ?string $regexp = null */): static;
+    abstract public function title(bool $allWords = false): static;
 
     public function toByteString(?string $toEncoding = null): ByteString
     {
@@ -521,20 +501,20 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
         $toEncoding = \in_array($toEncoding, ['utf8', 'utf-8', 'UTF8'], true) ? 'UTF-8' : $toEncoding;
 
-        if (null === $toEncoding || $toEncoding === $fromEncoding = $this instanceof AbstractUnicodeString || preg_match('//u', $this->string) ? 'UTF-8' : 'Windows-1252') {
+        if (null === $toEncoding || $toEncoding === $fromEncoding = $this instanceof AbstractUnicodeString || preg_match('//u', $b->string) ? 'UTF-8' : 'Windows-1252') {
             $b->string = $this->string;
 
             return $b;
         }
 
         try {
-            $b->string = mb_convert_encoding($this->string, $toEncoding, $fromEncoding);
+            $b->string = mb_convert_encoding($this->string, $toEncoding, 'UTF-8');
         } catch (\ValueError $e) {
             if (!\function_exists('iconv')) {
                 throw new InvalidArgumentException($e->getMessage(), $e->getCode(), $e);
             }
 
-            $b->string = iconv($fromEncoding, $toEncoding, $this->string);
+            $b->string = iconv('UTF-8', $toEncoding, $this->string);
         }
 
         return $b;
@@ -625,7 +605,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
         return $str;
     }
 
-    public function truncate(int $length, string $ellipsis = '', bool|TruncateMode $cut = TruncateMode::Char): static
+    public function truncate(int $length, string $ellipsis = '', bool $cut = true): static
     {
         $stringLength = $this->length();
 
@@ -639,34 +619,20 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $ellipsisLength = 0;
         }
 
-        $desiredLength = $length;
-        if (TruncateMode::WordAfter === $cut || !$cut) {
+        if (!$cut) {
             if (null === $length = $this->indexOf([' ', "\r", "\n", "\t"], ($length ?: 1) - 1)) {
                 return clone $this;
             }
 
             $length += $ellipsisLength;
-        } elseif (TruncateMode::WordBefore === $cut && null !== $this->indexOf([' ', "\r", "\n", "\t"], ($length ?: 1) - 1)) {
-            $length += $ellipsisLength;
         }
 
         $str = $this->slice(0, $length - $ellipsisLength);
 
-        if (TruncateMode::WordBefore === $cut) {
-            if (0 === $ellipsisLength && $desiredLength === $this->indexOf([' ', "\r", "\n", "\t"], $length)) {
-                return $str;
-            }
-
-            $str = $str->beforeLast([' ', "\r", "\n", "\t"]);
-        }
-
         return $ellipsisLength ? $str->trimEnd()->append($ellipsis) : $str;
     }
 
-    /**
-     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string
-     */
-    abstract public function upper(/* ?string $regexp = null */): static;
+    abstract public function upper(): static;
 
     /**
      * Returns the printable length on a terminal.
@@ -721,9 +687,9 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
         return $str;
     }
 
-    public function __serialize(): array
+    public function __sleep(): array
     {
-        return ['string' => $this->string];
+        return ['string'];
     }
 
     public function __clone()

@@ -2,8 +2,6 @@
 
 namespace Illuminate\Console;
 
-use function Laravel\Prompts\confirm;
-
 trait ConfirmableTrait
 {
     /**
@@ -11,15 +9,13 @@ trait ConfirmableTrait
      *
      * This method only asks for confirmation in production.
      *
-     * @template TReturn of bool = bool
-     *
      * @param  string  $warning
-     * @param  (\Closure(): TReturn)|TReturn|null  $callback
-     * @return (TReturn is false ? true : bool)
+     * @param  \Closure|bool|null  $callback
+     * @return bool
      */
-    public function confirmToProceed($warning = 'Application In Production', $callback = null)
+    public function confirmToProceed($warning = 'Application In Production!', $callback = null)
     {
-        $callback ??= $this->getDefaultConfirmCallback();
+        $callback = is_null($callback) ? $this->getDefaultConfirmCallback() : $callback;
 
         $shouldConfirm = value($callback);
 
@@ -28,12 +24,12 @@ trait ConfirmableTrait
                 return true;
             }
 
-            $this->components->alert($warning);
+            $this->alert($warning);
 
-            $confirmed = confirm('Are you sure you want to run this command?', default: false);
+            $confirmed = $this->confirm('Do you really wish to run this command?');
 
             if (! $confirmed) {
-                $this->components->warn('Command cancelled.');
+                $this->comment('Command Canceled!');
 
                 return false;
             }
@@ -45,7 +41,7 @@ trait ConfirmableTrait
     /**
      * Get the default confirmation callback.
      *
-     * @return \Closure(): bool
+     * @return \Closure
      */
     protected function getDefaultConfirmCallback()
     {

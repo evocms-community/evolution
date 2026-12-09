@@ -2,25 +2,18 @@
 
 namespace Illuminate\Console\Scheduling;
 
-use Illuminate\Console\Application;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\ProcessUtils;
-use Symfony\Component\Console\Attribute\AsCommand;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Process;
 
-#[AsCommand(name: 'schedule:work')]
 class ScheduleWorkCommand extends Command
 {
     /**
-     * The name and signature of the console command.
+     * The console command name.
      *
      * @var string
      */
-    protected $signature = 'schedule:work
-        {--run-output-file= : The file to direct <info>schedule:run</info> output to}
-        {--whisper : Do not output message indicating that no jobs were ready to run}';
+    protected $name = 'schedule:work';
 
     /**
      * The console command description.
@@ -30,108 +23,50 @@ class ScheduleWorkCommand extends Command
     protected $description = 'Start the schedule worker';
 
     /**
-     * The "schedule:run" executions that are currently running.
-     *
-     * @var \Symfony\Component\Process\Process[]
-     */
-    protected $executions = [];
-
-    /**
-     * Indicates if the schedule worker should exit.
-     *
-     * @var bool
-     */
-    protected $shouldQuit = false;
-
-    /**
      * Execute the console command.
      *
-     * @return int
+     * @return void
      */
     public function handle()
     {
-        $this->components->info(
-            'Running scheduled tasks.',
-            $this->getLaravel()->environment('local') ? OutputInterface::VERBOSITY_NORMAL : OutputInterface::VERBOSITY_VERBOSE
-        );
+        $this->info('Schedule worker started successfully.');
 
-        $command = Application::formatCommandString('schedule:run');
-
-        if ($this->option('whisper')) {
-            $command .= ' --whisper';
-        }
-
-        if ($this->option('run-output-file')) {
-            $command .= ' >> '.ProcessUtils::escapeArgument($this->option('run-output-file')).' 2>&1';
-        }
-
-        $this->listenForSignals();
-
-        return $this->work($command);
-    }
-
-    /**
-     * Run the schedule worker loop until it is signalled to stop.
-     *
-     * @param  string  $command
-     * @return int
-     */
-    protected function work($command)
-    {
-        $lastExecutionStartedAt = Carbon::now()->subMinutes(10);
+        [$lastExecutionStartedAt, $keyOfLastExecutionWithOutput, $executions] = [null, null, []];
 
         while (true) {
-            $this->sleep();
+            usleep(100 * 1000);
 
-            // Once a stop signal has been received we stop scheduling new runs so
-            // that the worker can stop any in-flight executions before exiting
-            // which lets the current tasks execute instead of being stopped.
-            if (! $this->shouldQuit &&
-                Carbon::now()->second === 0 &&
+            if (Carbon::now()->second === 0 &&
                 ! Carbon::now()->startOfMinute()->equalTo($lastExecutionStartedAt)) {
-                $this->executions[] = $execution = Process::fromShellCommandline($command, base_path());
+                $executions[] = $execution = new Process([
+                    PHP_BINARY,
+                    defined('ARTISAN_BINARY') ? ARTISAN_BINARY : 'artisan',
+                    'schedule:run',
+                ]);
 
                 $execution->start();
 
                 $lastExecutionStartedAt = Carbon::now()->startOfMinute();
             }
 
-            foreach ($this->executions as $key => $execution) {
-                $output = $execution->getIncrementalOutput().
-                    $execution->getIncrementalErrorOutput();
+            foreach ($executions as $key => $execution) {
+                $output = trim($execution->getIncrementalOutput()).
+                          trim($execution->getIncrementalErrorOutput());
 
-                $this->output->write(ltrim($output, "\n"));
+                if (! empty($output)) {
+                    if ($key !== $keyOfLastExecutionWithOutput) {
+                        $this->info(PHP_EOL.'['.date('c').'] Execution #'.($key + 1).' output:');
+
+                        $keyOfLastExecutionWithOutput = $key;
+                    }
+
+                    $this->output->writeln($output);
+                }
 
                 if (! $execution->isRunning()) {
-                    unset($this->executions[$key]);
+                    unset($executions[$key]);
                 }
             }
-
-            if ($this->shouldQuit && empty($this->executions)) {
-                return static::SUCCESS;
-            }
         }
-    }
-
-    /**
-     * Listen for the signals that should terminate the schedule worker.
-     *
-     * @return void
-     */
-    protected function listenForSignals()
-    {
-        $this->trap(fn () => [SIGINT, SIGTERM, SIGQUIT], function () {
-            $this->shouldQuit = true;
-        });
-    }
-
-    /**
-     * Sleep for a short period before the next worker tick.
-     *
-     * @return void
-     */
-    protected function sleep()
-    {
-        usleep(100 * 1000);
     }
 }

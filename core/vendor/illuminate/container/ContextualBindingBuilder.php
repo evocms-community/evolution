@@ -31,7 +31,9 @@ class ContextualBindingBuilder implements ContextualBindingBuilderContract
     /**
      * Create a new contextual binding builder.
      *
+     * @param  \Illuminate\Contracts\Container\Container  $container
      * @param  string|array  $concrete
+     * @return void
      */
     public function __construct(Container $container, $concrete)
     {
@@ -56,26 +58,24 @@ class ContextualBindingBuilder implements ContextualBindingBuilderContract
      * Define the implementation for the contextual binding.
      *
      * @param  \Closure|string|array  $implementation
-     * @return $this
+     * @return void
      */
     public function give($implementation)
     {
         foreach (Util::arrayWrap($this->concrete) as $concrete) {
             $this->container->addContextualBinding($concrete, $this->needs, $implementation);
         }
-
-        return $this;
     }
 
     /**
      * Define tagged services to be used as the implementation for the contextual binding.
      *
      * @param  string  $tag
-     * @return $this
+     * @return void
      */
     public function giveTagged($tag)
     {
-        return $this->give(function ($container) use ($tag) {
+        $this->give(function ($container) use ($tag) {
             $taggedServices = $container->tagged($tag);
 
             return is_array($taggedServices) ? $taggedServices : iterator_to_array($taggedServices);
@@ -86,11 +86,13 @@ class ContextualBindingBuilder implements ContextualBindingBuilderContract
      * Specify the configuration item to bind as a primitive.
      *
      * @param  string  $key
-     * @param  mixed  $default
-     * @return $this
+     * @param  ?string  $default
+     * @return void
      */
     public function giveConfig($key, $default = null)
     {
-        return $this->give(fn ($container) => $container->get('config')->get($key, $default));
+        $this->give(function ($container) use ($key, $default) {
+            return $container->get('config')->get($key, $default);
+        });
     }
 }

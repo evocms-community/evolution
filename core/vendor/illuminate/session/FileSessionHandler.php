@@ -4,7 +4,6 @@ namespace Illuminate\Session;
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Carbon;
-use RuntimeException;
 use SessionHandlerInterface;
 use Symfony\Component\Finder\Finder;
 
@@ -34,8 +33,10 @@ class FileSessionHandler implements SessionHandlerInterface
     /**
      * Create a new file driven handler instance.
      *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
      * @param  string  $path
      * @param  int  $minutes
+     * @return void
      */
     public function __construct(Filesystem $files, $path, $minutes)
     {
@@ -46,44 +47,38 @@ class FileSessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function open($savePath, $sessionName): bool
+    #[\ReturnTypeWillChange]
+    public function open($savePath, $sessionName)
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function close(): bool
+    #[\ReturnTypeWillChange]
+    public function close()
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return string|false
      */
-    public function create_sid(): string
+    #[\ReturnTypeWillChange]
+    public function read($sessionId)
     {
-        return session_create_id() ?: throw new RuntimeException('Unable to create a session ID.');
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function validateId($id): bool
-    {
-        return $this->files->isFile($this->path.'/'.$id);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function read($sessionId): string|false
-    {
-        if ($this->files->isFile($path = $this->path.'/'.$sessionId) &&
-            $this->files->lastModified($path) >= Carbon::now()->subMinutes($this->minutes)->getTimestamp()) {
-            return $this->files->sharedGet($path);
+        if ($this->files->isFile($path = $this->path.'/'.$sessionId)) {
+            if ($this->files->lastModified($path) >= Carbon::now()->subMinutes($this->minutes)->getTimestamp()) {
+                return $this->files->sharedGet($path);
+            }
         }
 
         return '';
@@ -91,8 +86,11 @@ class FileSessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function write($sessionId, $data): bool
+    #[\ReturnTypeWillChange]
+    public function write($sessionId, $data)
     {
         $this->files->put($this->path.'/'.$sessionId, $data, true);
 
@@ -101,8 +99,11 @@ class FileSessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function destroy($sessionId): bool
+    #[\ReturnTypeWillChange]
+    public function destroy($sessionId)
     {
         $this->files->delete($this->path.'/'.$sessionId);
 
@@ -111,22 +112,20 @@ class FileSessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return int|false
      */
-    public function gc($lifetime): int
+    #[\ReturnTypeWillChange]
+    public function gc($lifetime)
     {
         $files = Finder::create()
-            ->in($this->path)
-            ->files()
-            ->ignoreDotFiles(true)
-            ->date('<= now - '.$lifetime.' seconds');
-
-        $deletedSessions = 0;
+                    ->in($this->path)
+                    ->files()
+                    ->ignoreDotFiles(true)
+                    ->date('<= now - '.$lifetime.' seconds');
 
         foreach ($files as $file) {
             $this->files->delete($file->getRealPath());
-            $deletedSessions++;
         }
-
-        return $deletedSessions;
     }
 }

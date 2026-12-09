@@ -29,7 +29,7 @@ class NamespacedItemResolver
         // If the key does not contain a double colon, it means the key is not in a
         // namespace, and is just a regular configuration item. Namespaces are a
         // tool for organizing configuration items for things such as modules.
-        if (! str_contains($key, '::')) {
+        if (strpos($key, '::') === false) {
             $segments = explode('.', $key);
 
             $parsed = $this->parseBasicSegments($segments);
@@ -46,6 +46,7 @@ class NamespacedItemResolver
     /**
      * Parse an array of basic segments.
      *
+     * @param  array  $segments
      * @return array
      */
     protected function parseBasicSegments(array $segments)
@@ -59,8 +60,8 @@ class NamespacedItemResolver
         // a specific item out of a group and will need to return this item name
         // as well as the group so we know which item to pull from the arrays.
         $item = count($segments) === 1
-            ? null
-            : implode('.', array_slice($segments, 1));
+                    ? null
+                    : implode('.', array_slice($segments, 1));
 
         return [null, $group, $item];
     }

@@ -5,8 +5,6 @@ namespace Illuminate\Database\Schema;
 use Exception;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Str;
-use Pdo\Mysql;
-use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
 
 class MySqlSchemaState extends SchemaState
@@ -14,6 +12,7 @@ class MySqlSchemaState extends SchemaState
     /**
      * Dump the database's schema into a file.
      *
+     * @param  \Illuminate\Database\Connection  $connection
      * @param  string  $path
      * @return void
      */
@@ -27,14 +26,13 @@ class MySqlSchemaState extends SchemaState
 
         $this->removeAutoIncrementingState($path);
 
-        if ($this->hasMigrationTable()) {
-            $this->appendMigrationData($path);
-        }
+        $this->appendMigrationData($path);
     }
 
     /**
      * Remove the auto-incrementing state from the given schema dump.
      *
+     * @param  string  $path
      * @return void
      */
     protected function removeAutoIncrementingState(string $path)
@@ -49,12 +47,13 @@ class MySqlSchemaState extends SchemaState
     /**
      * Append the migration data to the schema dump.
      *
+     * @param  string  $path
      * @return void
      */
     protected function appendMigrationData(string $path)
     {
         $process = $this->executeDumpProcess($this->makeProcess(
-            $this->baseDumpCommand().' '.$this->getMigrationTable().' --no-create-info --skip-extended-insert --skip-routines --compact --complete-insert'
+            $this->baseDumpCommand().' '.$this->migrationTable.' --no-create-info --skip-extended-insert --skip-routines --compact'
         ), null, array_merge($this->baseVariables($this->connection->getConfig()), [
             //
         ]));
@@ -70,9 +69,7 @@ class MySqlSchemaState extends SchemaState
      */
     public function load($path)
     {
-        $versionInfo = $this->detectClientVersion();
-
-        $command = 'mysql '.$this->connectionString($versionInfo).' --database="${:LARAVEL_LOAD_DATABASE}" < "${:LARAVEL_LOAD_PATH}"';
+        $command = 'mysql '.$this->connectionString().' --database="${:LARAVEL_LOAD_DATABASE}" < "${:LARAVEL_LOAD_PATH}"';
 
         $process = $this->makeProcess($command)->setTimeout(null);
 
@@ -88,9 +85,7 @@ class MySqlSchemaState extends SchemaState
      */
     protected function baseDumpCommand()
     {
-        $versionInfo = $this->detectClientVersion();
-
-        $command = 'mysqldump '.$this->connectionString($versionInfo).' --no-tablespaces --skip-add-locks --skip-comments --skip-set-charset --tz-utc --column-statistics=0';
+        $command = 'mysqldump '.$this->connectionString().' --no-tablespaces --skip-add-locks --skip-comments --skip-set-charset --tz-utc --column-statistics=0';
 
         if (! $this->connection->isMaria()) {
             $command .= ' --set-gtid-purged=OFF';
@@ -102,39 +97,15 @@ class MySqlSchemaState extends SchemaState
     /**
      * Generate a basic connection string (--socket, --host, --port, --user, --password) for the database.
      *
-     * @param  array{version: string, isMariaDb: bool}  $versionInfo
      * @return string
      */
-    protected function connectionString(array $versionInfo)
+    protected function connectionString()
     {
         $value = ' --user="${:LARAVEL_LOAD_USER}" --password="${:LARAVEL_LOAD_PASSWORD}"';
 
-        $config = $this->connection->getConfig();
-
-        $value .= $config['unix_socket'] ?? false
-            ? ' --socket="${:LARAVEL_LOAD_SOCKET}"'
-            : ' --host="${:LARAVEL_LOAD_HOST}" --port="${:LARAVEL_LOAD_PORT}"';
-
-        if (isset($config['options'][Mysql::ATTR_SSL_CA])) {
-            $value .= ' --ssl-ca="${:LARAVEL_LOAD_SSL_CA}"';
-        }
-
-        if (isset($config['options'][Mysql::ATTR_SSL_CERT])) {
-            $value .= ' --ssl-cert="${:LARAVEL_LOAD_SSL_CERT}"';
-        }
-
-        if (isset($config['options'][Mysql::ATTR_SSL_KEY])) {
-            $value .= ' --ssl-key="${:LARAVEL_LOAD_SSL_KEY}"';
-        }
-
-        /** @phpstan-ignore classConstant.notFound */
-        if (($config['options'][Mysql::ATTR_SSL_VERIFY_SERVER_CERT] ?? null) === false) {
-            if (version_compare($versionInfo['version'], '5.7.11', '>=') && ! $versionInfo['isMariaDb']) {
-                $value .= ' --ssl-mode=DISABLED';
-            } else {
-                $value .= ' --ssl=off';
-            }
-        }
+        $value .= $this->connection->getConfig()['unix_socket'] ?? false
+                        ? ' --socket="${:LARAVEL_LOAD_SOCKET}"'
+                        : ' --host="${:LARAVEL_LOAD_HOST}" --port="${:LARAVEL_LOAD_PORT}"';
 
         return $value;
     }
@@ -142,11 +113,12 @@ class MySqlSchemaState extends SchemaState
     /**
      * Get the base variables for a dump / load command.
      *
+     * @param  array  $config
      * @return array
      */
     protected function baseVariables(array $config)
     {
-        $config['host'] ??= '';
+        $config['host'] = $config['host'] ?? '';
 
         return [
             'LARAVEL_LOAD_SOCKET' => $config['unix_socket'] ?? '',
@@ -155,70 +127,37 @@ class MySqlSchemaState extends SchemaState
             'LARAVEL_LOAD_USER' => $config['username'],
             'LARAVEL_LOAD_PASSWORD' => $config['password'] ?? '',
             'LARAVEL_LOAD_DATABASE' => $config['database'],
-            'LARAVEL_LOAD_SSL_CA' => $config['options'][Mysql::ATTR_SSL_CA] ?? '',
-            'LARAVEL_LOAD_SSL_CERT' => $config['options'][Mysql::ATTR_SSL_CERT] ?? '',
-            'LARAVEL_LOAD_SSL_KEY' => $config['options'][Mysql::ATTR_SSL_KEY] ?? '',
         ];
     }
 
     /**
      * Execute the given dump process.
      *
+     * @param  \Symfony\Component\Process\Process  $process
      * @param  callable  $output
+     * @param  array  $variables
      * @return \Symfony\Component\Process\Process
-     *
-     * @throws \Throwable
      */
-    protected function executeDumpProcess(Process $process, $output, array $variables, int $depth = 0)
+    protected function executeDumpProcess(Process $process, $output, array $variables)
     {
-        if ($depth > 30) {
-            throw new Exception('Dump execution exceeded maximum depth of 30.');
-        }
-
         try {
             $process->setTimeout(null)->mustRun($output, $variables);
         } catch (Exception $e) {
             if (Str::contains($e->getMessage(), ['column-statistics', 'column_statistics'])) {
                 return $this->executeDumpProcess(Process::fromShellCommandLine(
                     str_replace(' --column-statistics=0', '', $process->getCommandLine())
-                ), $output, $variables, $depth + 1);
+                ), $output, $variables);
             }
 
-            if (str_contains($e->getMessage(), 'set-gtid-purged')) {
+            if (Str::contains($e->getMessage(), ['set-gtid-purged'])) {
                 return $this->executeDumpProcess(Process::fromShellCommandLine(
                     str_replace(' --set-gtid-purged=OFF', '', $process->getCommandLine())
-                ), $output, $variables, $depth + 1);
+                ), $output, $variables);
             }
 
             throw $e;
         }
 
         return $process;
-    }
-
-    /**
-     * Detect the MySQL client version.
-     *
-     * @return array{version: string, isMariaDb: bool}
-     */
-    protected function detectClientVersion(): array
-    {
-        [$version, $isMariaDb] = ['8.0.0', false];
-
-        try {
-            $versionOutput = $this->makeProcess('mysql --version')->mustRun()->getOutput();
-
-            if (preg_match('/(\d+\.\d+\.\d+)/', $versionOutput, $matches)) {
-                $version = $matches[1];
-            }
-
-            $isMariaDb = stripos($versionOutput, 'mariadb') !== false;
-        } catch (ProcessFailedException) {
-        }
-
-        return [
-            'version' => $version,
-            'isMariaDb' => $isMariaDb,
-        ];
     }
 }

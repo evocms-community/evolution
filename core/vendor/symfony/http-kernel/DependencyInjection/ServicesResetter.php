@@ -11,22 +11,41 @@
 
 namespace Symfony\Component\HttpKernel\DependencyInjection;
 
-use Symfony\Component\DependencyInjection\ServicesResetter as BaseServicesResetter;
+use Symfony\Contracts\Service\ResetInterface;
 
-trigger_deprecation('symfony/http-kernel', '8.1', 'The "%s" class is deprecated, use "%s" from the DependencyInjection component instead.', ServicesResetter::class, BaseServicesResetter::class);
+/**
+ * Resets provided services.
+ *
+ * @author Alexander M. Turek <me@derrabus.de>
+ * @author Nicolas Grekas <p@tchwork.com>
+ *
+ * @internal
+ */
+class ServicesResetter implements ResetInterface
+{
+    private $resettableServices;
+    private $resetMethods;
 
-class_exists(BaseServicesResetter::class);
-
-if (false) {
     /**
-     * Resets provided services.
-     *
-     * @author Alexander M. Turek <me@derrabus.de>
-     * @author Nicolas Grekas <p@tchwork.com>
-     *
-     * @deprecated since Symfony 8.1, use ServicesResetter from the DependencyInjection component instead
+     * @param \Traversable<string, object>   $resettableServices
+     * @param array<string, string|string[]> $resetMethods
      */
-    final class ServicesResetter extends BaseServicesResetter implements ServicesResetterInterface
+    public function __construct(\Traversable $resettableServices, array $resetMethods)
     {
+        $this->resettableServices = $resettableServices;
+        $this->resetMethods = $resetMethods;
+    }
+
+    public function reset()
+    {
+        foreach ($this->resettableServices as $id => $service) {
+            foreach ((array) $this->resetMethods[$id] as $resetMethod) {
+                if ('?' === $resetMethod[0] && !method_exists($service, $resetMethod = substr($resetMethod, 1))) {
+                    continue;
+                }
+
+                $service->$resetMethod();
+            }
+        }
     }
 }

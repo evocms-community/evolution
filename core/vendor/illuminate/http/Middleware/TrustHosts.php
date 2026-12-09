@@ -5,7 +5,7 @@ namespace Illuminate\Http\Middleware;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 
-class TrustHosts
+abstract class TrustHosts
 {
     /**
      * The application instance.
@@ -15,21 +15,10 @@ class TrustHosts
     protected $app;
 
     /**
-     * The trusted hosts that have been configured to always be trusted.
-     *
-     * @var array<int, string>|(callable(): array<int, string>)|null
-     */
-    protected static $alwaysTrust;
-
-    /**
-     * Indicates whether subdomains of the application URL should be trusted.
-     *
-     * @var bool|null
-     */
-    protected static $subdomains;
-
-    /**
      * Create a new middleware instance.
+     *
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return void
      */
     public function __construct(Application $app)
     {
@@ -41,31 +30,13 @@ class TrustHosts
      *
      * @return array
      */
-    public function hosts()
-    {
-        if (is_null(static::$alwaysTrust)) {
-            return [static::$subdomains === false
-                ? $this->applicationUrlWithoutSubdomains()
-                : $this->allSubdomainsOfApplicationUrl()];
-        }
-
-        $hosts = match (true) {
-            is_array(static::$alwaysTrust) => static::$alwaysTrust,
-            is_callable(static::$alwaysTrust) => call_user_func(static::$alwaysTrust),
-            default => [],
-        };
-
-        if (static::$subdomains) {
-            $hosts[] = $this->allSubdomainsOfApplicationUrl();
-        }
-
-        return $hosts;
-    }
+    abstract public function hosts();
 
     /**
      * Handle the incoming request.
      *
-     * @param  \Closure  $next
+     * @param  \Illuminate\Http\Request  $request
+     * @param  callable  $next
      * @return \Illuminate\Http\Response
      */
     public function handle(Request $request, $next)
@@ -78,25 +49,13 @@ class TrustHosts
     }
 
     /**
-     * Specify the hosts that should always be trusted.
-     *
-     * @param  array<int, string>|(callable(): array<int, string>)|null  $hosts
-     * @return void
-     */
-    public static function at(array|callable|null $hosts, bool $subdomains = true)
-    {
-        static::$alwaysTrust = $hosts;
-        static::$subdomains = $subdomains;
-    }
-
-    /**
      * Determine if the application should specify trusted hosts.
      *
      * @return bool
      */
     protected function shouldSpecifyTrustedHosts()
     {
-        return ! $this->app->environment('local') &&
+        return config('app.env') !== 'local' &&
                ! $this->app->runningUnitTests();
     }
 
@@ -110,28 +69,5 @@ class TrustHosts
         if ($host = parse_url($this->app['config']->get('app.url'), PHP_URL_HOST)) {
             return '^(.+\.)?'.preg_quote($host).'$';
         }
-    }
-
-    /**
-     * Get a regular expression matching only the application URL, excluding its subdomains.
-     *
-     * @return string|null
-     */
-    protected function applicationUrlWithoutSubdomains()
-    {
-        if ($host = parse_url($this->app['config']->get('app.url'), PHP_URL_HOST)) {
-            return '^'.preg_quote($host).'$';
-        }
-    }
-
-    /**
-     * Flush the state of the middleware.
-     *
-     * @return void
-     */
-    public static function flushState()
-    {
-        static::$alwaysTrust = null;
-        static::$subdomains = null;
     }
 }

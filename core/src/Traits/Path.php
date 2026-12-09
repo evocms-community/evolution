@@ -43,9 +43,9 @@ trait Path
      *
      * @return string
      */
-    public function langPath($path = '')
+    public function langPath()
     {
-        return $this->path('lang' . ($path !== '' ? '/' . ltrim($path, '/') : ''));
+        return $this->path('lang');
     }
 
     /**
@@ -56,7 +56,7 @@ trait Path
      */
     public function configPath($path = '')
     {
-        return $this->path('config' . ($path !== '' ? '/' . ltrim($path, '/') : ''));
+        return $this->path('config');
     }
 
 
@@ -85,10 +85,9 @@ trait Path
      *
      * @return string
      */
-    public function storagePath($path = '')
+    public function storagePath()
     {
-        $base = $this->storagePath ?: EVO_STORAGE_PATH;
-        return $path === '' ? $base : rtrim($base, '/') . '/' . ltrim($path, '/');
+        return $this->storagePath ?: EVO_STORAGE_PATH;
     }
 
     /**
@@ -112,8 +111,7 @@ trait Path
      */
     public function databasePath($path = '')
     {
-        $base = $this->databasePath ?: $this->path('database');
-        return $path === '' ? $base : rtrim($base, '/') . '/' . ltrim($path, '/');
+        return $this->databasePath ?: $this->path('database' . ($path ? DIRECTORY_SEPARATOR . $path : $path));
     }
 
     /**
@@ -150,7 +148,7 @@ trait Path
      */
     public function bootstrapPath($path = '')
     {
-        return rtrim($this->storagePath(), '/') . '/bootstrap' . ($path ? '/' . ltrim($path, '/') : '');
+        return $this->storagePath() . 'bootstrap' . ($path ? DIRECTORY_SEPARATOR . $path : $path);
     }
 
     /**
@@ -306,11 +304,6 @@ trait Path
         return $this['config']->get('app.locale');
     }
 
-    public function getFallbackLocale()
-    {
-        return $this['config']->get('app.fallback_locale');
-    }
-
     /**
      * Get the application namespace.
      *
@@ -331,7 +324,7 @@ trait Path
      */
     public function getProviders($provider)
     {
-        return parent::getProviders($provider);
+        return [];
     }
 
     /**
@@ -394,10 +387,7 @@ trait Path
      */
     public function terminate()
     {
-        foreach ($this->terminatingCallbacks as $callback) {
-            $this->call($callback);
-        }
-        $this->terminatingCallbacks = [];
+
     }
 
 }

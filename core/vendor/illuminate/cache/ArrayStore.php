@@ -2,70 +2,49 @@
 
 namespace Illuminate\Cache;
 
-use Illuminate\Contracts\Cache\CanFlushLocks;
 use Illuminate\Contracts\Cache\LockProvider;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\InteractsWithTime;
-use RuntimeException;
 
-class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
+class ArrayStore extends TaggableStore implements LockProvider
 {
     use InteractsWithTime, RetrievesMultipleKeys;
 
     /**
      * The array of stored values.
      *
-     * @var array<string, array{value: mixed, expiresAt: float}>
+     * @var array
      */
     protected $storage = [];
 
     /**
      * The array of locks.
      *
-     * @var array<string, array{owner: ?string, expiresAt: ?\Illuminate\Support\Carbon}>
+     * @var array
      */
     public $locks = [];
 
     /**
-     * Create a new Array store.
+     * Indicates if values are serialized within the store.
      *
-     * @param  bool  $serializesValues  Indicates if values are serialized within the store.
-     * @param  array|bool|null  $serializableClasses  The classes that should be allowed during unserialization.
+     * @var bool
      */
-    public function __construct(
-        protected $serializesValues = false,
-        protected $serializableClasses = null,
-    ) {
-    }
+    protected $serializesValues;
 
     /**
-     * Get all of the cached values and their expiration times.
+     * Create a new Array store.
      *
-     * @param  bool  $unserialize
-     * @return array<string, array{value: mixed, expiresAt: float}>
+     * @param  bool  $serializesValues
+     * @return void
      */
-    public function all($unserialize = true)
+    public function __construct($serializesValues = false)
     {
-        if ($unserialize === false || $this->serializesValues === false) {
-            return $this->storage;
-        }
-
-        $storage = [];
-
-        foreach ($this->storage as $key => $data) {
-            $storage[$key] = [
-                'value' => $this->unserialize($data['value']),
-                'expiresAt' => $data['expiresAt'],
-            ];
-        }
-
-        return $storage;
+        $this->serializesValues = $serializesValues;
     }
 
     /**
      * Retrieve an item from the cache by key.
      *
-     * @param  string  $key
+     * @param  string|array  $key
      * @return mixed
      */
     public function get($key)
@@ -78,13 +57,13 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
 
         $expiresAt = $item['expiresAt'] ?? 0;
 
-        if ($expiresAt !== 0 && (Carbon::now()->getPreciseTimestamp(3) / 1000) >= $expiresAt) {
+        if ($expiresAt !== 0 && $this->currentTime() > $expiresAt) {
             $this->forget($key);
 
             return;
         }
 
-        return $this->serializesValues ? $this->unserialize($item['value']) : $item['value'];
+        return $this->serializesValues ? unserialize($item['value']) : $item['value'];
     }
 
     /**
@@ -152,36 +131,6 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
     }
 
     /**
-     * Adjust the expiration time of a cached item.
-     *
-     * @param  string  $key
-     * @param  int  $seconds
-     * @return bool
-     */
-    public function touch($key, $seconds)
-    {
-        $item = $this->storage[$key = $this->getPrefix().$key] ?? null;
-
-        if (is_null($item)) {
-            return false;
-        }
-
-        $expiresAt = $item['expiresAt'] ?? 0;
-
-        if ($expiresAt !== 0 && (Carbon::now()->getPreciseTimestamp(3) / 1000) >= $expiresAt) {
-            $this->forget($key);
-
-            return false;
-        }
-
-        $item['expiresAt'] = $this->calculateExpiration($seconds);
-
-        $this->storage = array_merge($this->storage, [$key => $item]);
-
-        return true;
-    }
-
-    /**
      * Remove an item from the cache.
      *
      * @param  string  $key
@@ -211,22 +160,6 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
     }
 
     /**
-     * Remove all locks from the store.
-     *
-     * @throws \RuntimeException
-     */
-    public function flushLocks(): bool
-    {
-        if (! $this->hasSeparateLockStore()) {
-            throw new RuntimeException('Flushing locks is only supported when the lock store is separate from the cache store.');
-        }
-
-        $this->locks = [];
-
-        return true;
-    }
-
-    /**
      * Get the cache key prefix.
      *
      * @return string
@@ -240,7 +173,7 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
      * Get the expiration time of the key.
      *
      * @param  int  $seconds
-     * @return float
+     * @return int
      */
     protected function calculateExpiration($seconds)
     {
@@ -248,14 +181,14 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
     }
 
     /**
-     * Get the UNIX timestamp, with milliseconds, for the given number of seconds in the future.
+     * Get the UNIX timestamp for the given number of seconds.
      *
      * @param  int  $seconds
-     * @return float
+     * @return int
      */
     protected function toTimestamp($seconds)
     {
-        return $seconds > 0 ? (Carbon::now()->getPreciseTimestamp(3) / 1000) + $seconds : 0;
+        return $seconds > 0 ? $this->availableAt($seconds) : 0;
     }
 
     /**
@@ -281,28 +214,5 @@ class ArrayStore extends TaggableStore implements CanFlushLocks, LockProvider
     public function restoreLock($name, $owner)
     {
         return $this->lock($name, 0, $owner);
-    }
-
-    /**
-     * Determine if the lock store is separate from the cache store.
-     */
-    public function hasSeparateLockStore(): bool
-    {
-        return true;
-    }
-
-    /**
-     * Unserialize the given value.
-     *
-     * @param  string  $value
-     * @return mixed
-     */
-    protected function unserialize($value)
-    {
-        if ($this->serializableClasses !== null) {
-            return unserialize($value, ['allowed_classes' => $this->serializableClasses]);
-        }
-
-        return unserialize($value);
     }
 }

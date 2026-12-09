@@ -20,7 +20,6 @@ use Symfony\Component\Console\Formatter\OutputFormatterInterface;
  */
 interface OutputInterface
 {
-    public const VERBOSITY_SILENT = 8;
     public const VERBOSITY_QUIET = 16;
     public const VERBOSITY_NORMAL = 32;
     public const VERBOSITY_VERBOSE = 64;
@@ -34,70 +33,78 @@ interface OutputInterface
     /**
      * Writes a message to the output.
      *
-     * @param bool                                          $newline Whether to add a newline
-     * @param int-mask-of<self::OUTPUT_*|self::VERBOSITY_*> $options A bitmask of options (one of the OUTPUT or VERBOSITY constants),
-     *                                                               0 is considered the same as self::OUTPUT_NORMAL | self::VERBOSITY_NORMAL
+     * @param string|iterable $messages The message as an iterable of strings or a single string
+     * @param bool            $newline  Whether to add a newline
+     * @param int             $options  A bitmask of options (one of the OUTPUT or VERBOSITY constants), 0 is considered the same as self::OUTPUT_NORMAL | self::VERBOSITY_NORMAL
      */
-    public function write(string|iterable $messages, bool $newline = false, int $options = 0): void;
+    public function write($messages, bool $newline = false, int $options = 0);
 
     /**
      * Writes a message to the output and adds a newline at the end.
      *
-     * @param int-mask-of<self::OUTPUT_*|self::VERBOSITY_*> $options A bitmask of options (one of the OUTPUT or VERBOSITY constants),
-     *                                                               0 is considered the same as self::OUTPUT_NORMAL | self::VERBOSITY_NORMAL
+     * @param string|iterable $messages The message as an iterable of strings or a single string
+     * @param int             $options  A bitmask of options (one of the OUTPUT or VERBOSITY constants), 0 is considered the same as self::OUTPUT_NORMAL | self::VERBOSITY_NORMAL
      */
-    public function writeln(string|iterable $messages, int $options = 0): void;
+    public function writeln($messages, int $options = 0);
 
     /**
      * Sets the verbosity of the output.
-     *
-     * @param self::VERBOSITY_* $level
      */
-    public function setVerbosity(int $level): void;
+    public function setVerbosity(int $level);
 
     /**
      * Gets the current verbosity of the output.
      *
-     * @return self::VERBOSITY_*
+     * @return int
      */
-    public function getVerbosity(): int;
-
-    public function isSilent(): bool;
+    public function getVerbosity();
 
     /**
      * Returns whether verbosity is quiet (-q).
+     *
+     * @return bool
      */
-    public function isQuiet(): bool;
+    public function isQuiet();
 
     /**
      * Returns whether verbosity is verbose (-v).
+     *
+     * @return bool
      */
-    public function isVerbose(): bool;
+    public function isVerbose();
 
     /**
      * Returns whether verbosity is very verbose (-vv).
+     *
+     * @return bool
      */
-    public function isVeryVerbose(): bool;
+    public function isVeryVerbose();
 
     /**
      * Returns whether verbosity is debug (-vvv).
+     *
+     * @return bool
      */
-    public function isDebug(): bool;
+    public function isDebug();
 
     /**
      * Sets the decorated flag.
      */
-    public function setDecorated(bool $decorated): void;
+    public function setDecorated(bool $decorated);
 
     /**
      * Gets the decorated flag.
+     *
+     * @return bool
      */
-    public function isDecorated(): bool;
+    public function isDecorated();
 
-    public function setFormatter(OutputFormatterInterface $formatter): void;
+    public function setFormatter(OutputFormatterInterface $formatter);
 
     /**
      * Returns current output formatter instance.
+     *
+     * @return OutputFormatterInterface
      */
-    public function getFormatter(): OutputFormatterInterface;
+    public function getFormatter();
 }

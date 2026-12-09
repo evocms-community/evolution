@@ -34,8 +34,6 @@ class EventDispatcher implements EventDispatcherInterface
     private array $listeners = [];
     private array $sorted = [];
     private array $optimized;
-    /** @var array<string, \WeakMap<object, array<string, bool>>> */
-    private array $removedListeners = [];
 
     public function __construct()
     {
@@ -90,10 +88,6 @@ class EventDispatcher implements EventDispatcherInterface
             return null;
         }
 
-        if (isset($this->removedListeners[$eventName])) {
-            $this->sortListeners($eventName);
-        }
-
         if (\is_array($listener) && isset($listener[0]) && $listener[0] instanceof \Closure && 2 >= \count($listener)) {
             $listener[0] = $listener[0]();
             $listener[1] ??= '__invoke';
@@ -101,8 +95,7 @@ class EventDispatcher implements EventDispatcherInterface
 
         foreach ($this->listeners[$eventName] as $priority => &$listeners) {
             foreach ($listeners as &$v) {
-                // Lazy listeners are arrays, they can never match a non-array listener
-                if (\is_array($listener) && $v !== $listener && \is_array($v) && isset($v[0]) && $v[0] instanceof \Closure && 2 >= \count($v)) {
+                if ($v !== $listener && \is_array($v) && isset($v[0]) && $v[0] instanceof \Closure && 2 >= \count($v)) {
                     $v[0] = $v[0]();
                     $v[1] ??= '__invoke';
                 }
@@ -118,19 +111,11 @@ class EventDispatcher implements EventDispatcherInterface
     public function hasListeners(?string $eventName = null): bool
     {
         if (null !== $eventName) {
-            if (empty($this->listeners[$eventName])) {
-                return false;
-            }
-
-            if (isset($this->removedListeners[$eventName])) {
-                $this->sortListeners($eventName);
-            }
-
             return !empty($this->listeners[$eventName]);
         }
 
-        foreach (array_keys($this->listeners) as $eventName) {
-            if ($this->hasListeners($eventName)) {
+        foreach ($this->listeners as $eventListeners) {
+            if ($eventListeners) {
                 return true;
             }
         }
@@ -138,31 +123,34 @@ class EventDispatcher implements EventDispatcherInterface
         return false;
     }
 
-    public function addListener(string $eventName, callable|array $listener, int $priority = 0): void
+    /**
+     * @return void
+     */
+    public function addListener(string $eventName, callable|array $listener, int $priority = 0)
     {
         $this->listeners[$eventName][$priority][] = $listener;
         unset($this->sorted[$eventName], $this->optimized[$eventName]);
     }
 
-    public function removeListener(string $eventName, callable|array $listener): void
+    /**
+     * @return void
+     */
+    public function removeListener(string $eventName, callable|array $listener)
     {
         if (empty($this->listeners[$eventName])) {
             return;
         }
 
-        if (($isArray = \is_array($listener) && isset($listener[0]) && 2 >= \count($listener)) && $listener[0] instanceof \Closure) {
+        if (\is_array($listener) && isset($listener[0]) && $listener[0] instanceof \Closure && 2 >= \count($listener)) {
             $listener[0] = $listener[0]();
             $listener[1] ??= '__invoke';
         }
 
-        $lazy = false;
-
         foreach ($this->listeners[$eventName] as $priority => &$listeners) {
             foreach ($listeners as $k => &$v) {
-                if (\is_array($v) && isset($v[0]) && $v[0] instanceof \Closure && 2 >= \count($v)) {
-                    // Comparing would require initializing the listener, defer instead
-                    $lazy = true;
-                    continue;
+                if ($v !== $listener && \is_array($v) && isset($v[0]) && $v[0] instanceof \Closure && 2 >= \count($v)) {
+                    $v[0] = $v[0]();
+                    $v[1] ??= '__invoke';
                 }
                 if ($v === $listener || ($listener instanceof \Closure && $v == $listener)) {
                     unset($listeners[$k], $this->sorted[$eventName], $this->optimized[$eventName]);
@@ -173,43 +161,38 @@ class EventDispatcher implements EventDispatcherInterface
                 unset($this->listeners[$eventName][$priority]);
             }
         }
-
-        if ($lazy && $isArray && \is_object($listener[0])) {
-            // The listener might be one of the services that are not initialized yet.
-            // Defer the removal to the moment they are instantiated anyway.
-            $removedListeners = $this->removedListeners[$eventName] ??= new \WeakMap();
-            $methods = $removedListeners[$listener[0]] ?? [];
-            $methods[\is_string($listener[1] ?? null) ? $listener[1] : '__invoke'] = true;
-            $removedListeners[$listener[0]] = $methods;
-        }
     }
 
-    public function addSubscriber(EventSubscriberInterface $subscriber): void
+    /**
+     * @return void
+     */
+    public function addSubscriber(EventSubscriberInterface $subscriber)
     {
         foreach ($subscriber->getSubscribedEvents() as $eventName => $params) {
             if (\is_string($params)) {
                 $this->addListener($eventName, [$subscriber, $params]);
-            } elseif (isset($params['method'])) {
-                $this->addListener($eventName, [$subscriber, $params['method']], $params['priority'] ?? self::getDefaultPriority($subscriber, $eventName, $params));
             } elseif (\is_string($params[0])) {
                 $this->addListener($eventName, [$subscriber, $params[0]], $params[1] ?? 0);
             } else {
                 foreach ($params as $listener) {
-                    $this->addListener($eventName, [$subscriber, $listener['method'] ?? $listener[0]], $listener['priority'] ?? $listener[1] ?? self::getDefaultPriority($subscriber, $eventName, $listener));
+                    $this->addListener($eventName, [$subscriber, $listener[0]], $listener[1] ?? 0);
                 }
             }
         }
     }
 
-    public function removeSubscriber(EventSubscriberInterface $subscriber): void
+    /**
+     * @return void
+     */
+    public function removeSubscriber(EventSubscriberInterface $subscriber)
     {
         foreach ($subscriber->getSubscribedEvents() as $eventName => $params) {
-            if (\is_array($params) && !isset($params['method']) && \is_array($params[0])) {
+            if (\is_array($params) && \is_array($params[0])) {
                 foreach ($params as $listener) {
-                    $this->removeListener($eventName, [$subscriber, $listener['method'] ?? $listener[0]]);
+                    $this->removeListener($eventName, [$subscriber, $listener[0]]);
                 }
             } else {
-                $this->removeListener($eventName, [$subscriber, \is_string($params) ? $params : ($params['method'] ?? $params[0])]);
+                $this->removeListener($eventName, [$subscriber, \is_string($params) ? $params : $params[0]]);
             }
         }
     }
@@ -223,8 +206,10 @@ class EventDispatcher implements EventDispatcherInterface
      * @param callable[] $listeners The event listeners
      * @param string     $eventName The name of the event to dispatch
      * @param object     $event     The event object to pass to the event handlers/listeners
+     *
+     * @return void
      */
-    protected function callListeners(iterable $listeners, string $eventName, object $event): void
+    protected function callListeners(iterable $listeners, string $eventName, object $event)
     {
         $stoppable = $event instanceof StoppableEventInterface;
 
@@ -239,23 +224,8 @@ class EventDispatcher implements EventDispatcherInterface
     /**
      * Sorts the internal list of listeners for the given event by priority.
      */
-    /**
-     * Rejects "before"/"after" keys when no priority is declared, since the dispatcher would otherwise ignore them and use 0.
-     */
-    private static function getDefaultPriority(EventSubscriberInterface $subscriber, string $eventName, array $params): int
-    {
-        if ((array) ($params['before'] ?? []) || (array) ($params['after'] ?? [])) {
-            throw new \LogicException(\sprintf('The "before"/"after" keys of "%s::getSubscribedEvents()" for event "%s" need a "priority" when the subscriber is added with "addSubscriber()": they only apply to subscribers registered as services.', get_debug_type($subscriber), $eventName));
-        }
-
-        return 0;
-    }
-
     private function sortListeners(string $eventName): void
     {
-        $removedListeners = $this->removedListeners[$eventName] ?? null;
-        unset($this->removedListeners[$eventName]);
-
         do {
             krsort($this->listeners[$eventName]);
             // Initializing a lazy listener can add listeners for the same event.
@@ -263,22 +233,13 @@ class EventDispatcher implements EventDispatcherInterface
             $this->sorted[$eventName] = [];
             $sorted = [];
 
-            foreach ($this->listeners[$eventName] as $priority => &$listeners) {
-                foreach ($listeners as $k => &$listener) {
+            foreach ($this->listeners[$eventName] as &$listeners) {
+                foreach ($listeners as &$listener) {
                     if (\is_array($listener) && isset($listener[0]) && $listener[0] instanceof \Closure && 2 >= \count($listener)) {
                         $listener[0] = $listener[0]();
                         $listener[1] ??= '__invoke';
-
-                        if (isset($removedListeners[$listener[0]][$listener[1]])) {
-                            unset($listeners[$k]);
-                            continue;
-                        }
                     }
                     $sorted[] = $listener;
-                }
-
-                if (!$listeners) {
-                    unset($this->listeners[$eventName][$priority]);
                 }
             }
             unset($listeners, $listener);
@@ -292,10 +253,6 @@ class EventDispatcher implements EventDispatcherInterface
      */
     private function optimizeListeners(string $eventName): array
     {
-        if (isset($this->removedListeners[$eventName])) {
-            $this->sortListeners($eventName);
-        }
-
         krsort($this->listeners[$eventName]);
         $this->optimized[$eventName] = [];
 

@@ -5,23 +5,21 @@ namespace Illuminate\Config;
 use ArrayAccess;
 use Illuminate\Contracts\Config\Repository as ConfigContract;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Traits\Macroable;
-use InvalidArgumentException;
 
 class Repository implements ArrayAccess, ConfigContract
 {
-    use Macroable;
-
     /**
      * All of the configuration items.
      *
-     * @var array<string,mixed>
+     * @var array
      */
     protected $items = [];
 
     /**
      * Create a new configuration repository.
+     *
+     * @param  array  $items
+     * @return void
      */
     public function __construct(array $items = [])
     {
@@ -58,8 +56,8 @@ class Repository implements ArrayAccess, ConfigContract
     /**
      * Get many configuration values.
      *
-     * @param  array<string|int,mixed>  $keys
-     * @return array<string,mixed>
+     * @param  array  $keys
+     * @return array
      */
     public function getMany($keys)
     {
@@ -74,118 +72,6 @@ class Repository implements ArrayAccess, ConfigContract
         }
 
         return $config;
-    }
-
-    /**
-     * Get the specified string configuration value.
-     *
-     * @param  (\Closure():(string|null))|string|null  $default
-     *
-     * @throws \InvalidArgumentException
-     */
-    public function string(string $key, $default = null): string
-    {
-        $value = $this->get($key, $default);
-
-        if (! is_string($value)) {
-            throw new InvalidArgumentException(
-                sprintf('Configuration value for key [%s] must be a string, %s given.', $key, gettype($value))
-            );
-        }
-
-        return $value;
-    }
-
-    /**
-     * Get the specified integer configuration value.
-     *
-     * @param  (\Closure():(int|null))|int|null  $default
-     *
-     * @throws \InvalidArgumentException
-     */
-    public function integer(string $key, $default = null): int
-    {
-        $value = $this->get($key, $default);
-
-        if (! is_int($value)) {
-            throw new InvalidArgumentException(
-                sprintf('Configuration value for key [%s] must be an integer, %s given.', $key, gettype($value))
-            );
-        }
-
-        return $value;
-    }
-
-    /**
-     * Get the specified float configuration value.
-     *
-     * @param  (\Closure():(float|null))|float|null  $default
-     *
-     * @throws \InvalidArgumentException
-     */
-    public function float(string $key, $default = null): float
-    {
-        $value = $this->get($key, $default);
-
-        if (! is_float($value)) {
-            throw new InvalidArgumentException(
-                sprintf('Configuration value for key [%s] must be a float, %s given.', $key, gettype($value))
-            );
-        }
-
-        return $value;
-    }
-
-    /**
-     * Get the specified boolean configuration value.
-     *
-     * @param  (\Closure():(bool|null))|bool|null  $default
-     *
-     * @throws \InvalidArgumentException
-     */
-    public function boolean(string $key, $default = null): bool
-    {
-        $value = $this->get($key, $default);
-
-        if (! is_bool($value)) {
-            throw new InvalidArgumentException(
-                sprintf('Configuration value for key [%s] must be a boolean, %s given.', $key, gettype($value))
-            );
-        }
-
-        return $value;
-    }
-
-    /**
-     * Get the specified array configuration value.
-     *
-     * @param  (\Closure():(array<array-key, mixed>|null))|array<array-key, mixed>|null  $default
-     * @return array<array-key, mixed>
-     *
-     * @throws \InvalidArgumentException
-     */
-    public function array(string $key, $default = null): array
-    {
-        $value = $this->get($key, $default);
-
-        if (! is_array($value)) {
-            throw new InvalidArgumentException(
-                sprintf('Configuration value for key [%s] must be an array, %s given.', $key, gettype($value))
-            );
-        }
-
-        return $value;
-    }
-
-    /**
-     * Get the specified array configuration value as a collection.
-     *
-     * @param  (\Closure():(array<array-key, mixed>|null))|array<array-key, mixed>|null  $default
-     * @return Collection<array-key, mixed>
-     */
-    public function collection(string $key, $default = null): Collection
-    {
-        return new Collection($this->array($key, $default));
     }
 
     /**
@@ -239,7 +125,7 @@ class Repository implements ArrayAccess, ConfigContract
     /**
      * Get all of the configuration items for the application.
      *
-     * @return array<string, mixed>
+     * @return array
      */
     public function all()
     {
@@ -249,41 +135,49 @@ class Repository implements ArrayAccess, ConfigContract
     /**
      * Determine if the given configuration option exists.
      *
-     * @param  string  $offset
+     * @param  string  $key
+     * @return bool
      */
-    public function offsetExists($offset): bool
+    #[\ReturnTypeWillChange]
+    public function offsetExists($key)
     {
-        return $this->has($offset);
+        return $this->has($key);
     }
 
     /**
      * Get a configuration option.
      *
-     * @param  string  $offset
+     * @param  string  $key
+     * @return mixed
      */
-    public function offsetGet($offset): mixed
+    #[\ReturnTypeWillChange]
+    public function offsetGet($key)
     {
-        return $this->get($offset);
+        return $this->get($key);
     }
 
     /**
      * Set a configuration option.
      *
-     * @param  string  $offset
+     * @param  string  $key
      * @param  mixed  $value
+     * @return void
      */
-    public function offsetSet($offset, $value): void
+    #[\ReturnTypeWillChange]
+    public function offsetSet($key, $value)
     {
-        $this->set($offset, $value);
+        $this->set($key, $value);
     }
 
     /**
      * Unset a configuration option.
      *
-     * @param  string  $offset
+     * @param  string  $key
+     * @return void
      */
-    public function offsetUnset($offset): void
+    #[\ReturnTypeWillChange]
+    public function offsetUnset($key)
     {
-        $this->set($offset, null);
+        $this->set($key, null);
     }
 }

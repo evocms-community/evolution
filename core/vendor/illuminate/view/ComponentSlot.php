@@ -3,10 +3,8 @@
 namespace Illuminate\View;
 
 use Illuminate\Contracts\Support\Htmlable;
-use InvalidArgumentException;
-use Stringable;
 
-class ComponentSlot implements Htmlable, Stringable
+class ComponentSlot implements Htmlable
 {
     /**
      * The slot attribute bag.
@@ -27,6 +25,7 @@ class ComponentSlot implements Htmlable, Stringable
      *
      * @param  string  $contents
      * @param  array  $attributes
+     * @return void
      */
     public function __construct($contents = '', $attributes = [])
     {
@@ -38,6 +37,7 @@ class ComponentSlot implements Htmlable, Stringable
     /**
      * Set the extra attributes that the slot should make available.
      *
+     * @param  array  $attributes
      * @return $this
      */
     public function withAttributes(array $attributes)
@@ -75,26 +75,6 @@ class ComponentSlot implements Htmlable, Stringable
     public function isNotEmpty()
     {
         return ! $this->isEmpty();
-    }
-
-    /**
-     * Determine if the slot has non-comment content.
-     *
-     * @return bool
-     *
-     * @throws \InvalidArgumentException
-     */
-    public function hasActualContent(callable|string|null $callable = null)
-    {
-        if (is_string($callable) && ! function_exists($callable)) {
-            throw new InvalidArgumentException('Callable does not exist.');
-        }
-
-        return filter_var(
-            $this->contents,
-            FILTER_CALLBACK,
-            ['options' => $callable ?? fn ($input) => trim(preg_replace("/<!--([\s\S]*?)-->/", '', $input))]
-        ) !== '';
     }
 
     /**

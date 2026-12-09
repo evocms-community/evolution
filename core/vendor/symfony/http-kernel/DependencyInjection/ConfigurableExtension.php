@@ -12,7 +12,6 @@
 namespace Symfony\Component\HttpKernel\DependencyInjection;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Extension\Extension;
 
 /**
  * This extension sub-class provides first-class integration with the
@@ -28,7 +27,10 @@ use Symfony\Component\DependencyInjection\Extension\Extension;
  */
 abstract class ConfigurableExtension extends Extension
 {
-    final public function load(array $configs, ContainerBuilder $container): void
+    /**
+     * {@inheritdoc}
+     */
+    final public function load(array $configs, ContainerBuilder $container)
     {
         $this->loadInternal($this->processConfiguration($this->getConfiguration($configs, $container), $configs), $container);
     }
@@ -36,5 +38,5 @@ abstract class ConfigurableExtension extends Extension
     /**
      * Configures the passed container according to the merged configuration.
      */
-    abstract protected function loadInternal(array $mergedConfig, ContainerBuilder $container): void;
+    abstract protected function loadInternal(array $mergedConfig, ContainerBuilder $container);
 }

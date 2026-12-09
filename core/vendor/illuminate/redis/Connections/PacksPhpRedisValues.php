@@ -34,9 +34,6 @@ trait PacksPhpRedisValues
      *
      * @param  array<int|string,string>  $values
      * @return array<int|string,string>
-     *
-     * @throws \RuntimeException
-     * @throws \UnexpectedValueException
      */
     public function pack(array $values): array
     {
@@ -45,7 +42,7 @@ trait PacksPhpRedisValues
         }
 
         if ($this->supportsPacking()) {
-            return array_map($this->client->_pack(...), $values);
+            return array_map([$this->client, '_pack'], $values);
         }
 
         if ($this->compressed()) {
@@ -86,55 +83,9 @@ trait PacksPhpRedisValues
     }
 
     /**
-     * Execute the given callback without serialization or compression when applicable.
-     *
-     * @template TReturn
-     *
-     * @param  (callable(): TReturn)  $callback
-     * @return TReturn
-     */
-    public function withoutSerializationOrCompression(callable $callback)
-    {
-        $client = $this->client;
-
-        $oldSerializer = null;
-
-        if ($this->serialized()) {
-            $oldSerializer = $client->getOption(Redis::OPT_SERIALIZER);
-            $client->setOption(Redis::OPT_SERIALIZER, Redis::SERIALIZER_NONE);
-        }
-
-        $oldCompressor = null;
-
-        if ($this->compressed()) {
-            $oldCompressor = $client->getOption(Redis::OPT_COMPRESSION);
-            $client->setOption(Redis::OPT_COMPRESSION, Redis::COMPRESSION_NONE);
-        }
-
-        try {
-            return $callback();
-        } finally {
-            if ($oldSerializer !== null) {
-                $client->setOption(Redis::OPT_SERIALIZER, $oldSerializer);
-            }
-
-            if ($oldCompressor !== null) {
-                $client->setOption(Redis::OPT_COMPRESSION, $oldCompressor);
-            }
-        }
-    }
-
-    /**
-     * Determine if serialization is enabled.
-     */
-    public function serialized(): bool
-    {
-        return defined('Redis::OPT_SERIALIZER') &&
-               $this->client->getOption(Redis::OPT_SERIALIZER) !== Redis::SERIALIZER_NONE;
-    }
-
-    /**
      * Determine if compression is enabled.
+     *
+     * @return bool
      */
     public function compressed(): bool
     {
@@ -144,6 +95,8 @@ trait PacksPhpRedisValues
 
     /**
      * Determine if LZF compression is enabled.
+     *
+     * @return bool
      */
     public function lzfCompressed(): bool
     {
@@ -153,6 +106,8 @@ trait PacksPhpRedisValues
 
     /**
      * Determine if ZSTD compression is enabled.
+     *
+     * @return bool
      */
     public function zstdCompressed(): bool
     {
@@ -162,6 +117,8 @@ trait PacksPhpRedisValues
 
     /**
      * Determine if LZ4 compression is enabled.
+     *
+     * @return bool
      */
     public function lz4Compressed(): bool
     {
@@ -171,36 +128,51 @@ trait PacksPhpRedisValues
 
     /**
      * Determine if the current PhpRedis extension version supports packing.
+     *
+     * @return bool
      */
     protected function supportsPacking(): bool
     {
-        $this->supportsPacking ??= $this->phpRedisVersionAtLeast('5.3.5');
+        if ($this->supportsPacking === null) {
+            $this->supportsPacking = $this->phpRedisVersionAtLeast('5.3.5');
+        }
 
         return $this->supportsPacking;
     }
 
     /**
      * Determine if the current PhpRedis extension version supports LZF compression.
+     *
+     * @return bool
      */
     protected function supportsLzf(): bool
     {
-        $this->supportsLzf ??= $this->phpRedisVersionAtLeast('4.3.0');
+        if ($this->supportsLzf === null) {
+            $this->supportsLzf = $this->phpRedisVersionAtLeast('4.3.0');
+        }
 
         return $this->supportsLzf;
     }
 
     /**
      * Determine if the current PhpRedis extension version supports Zstd compression.
+     *
+     * @return bool
      */
     protected function supportsZstd(): bool
     {
-        $this->supportsZstd ??= $this->phpRedisVersionAtLeast('5.1.0');
+        if ($this->supportsZstd === null) {
+            $this->supportsZstd = $this->phpRedisVersionAtLeast('5.1.0');
+        }
 
         return $this->supportsZstd;
     }
 
     /**
      * Determine if the PhpRedis extension version is at least the given version.
+     *
+     * @param  string  $version
+     * @return bool
      */
     protected function phpRedisVersionAtLeast(string $version): bool
     {

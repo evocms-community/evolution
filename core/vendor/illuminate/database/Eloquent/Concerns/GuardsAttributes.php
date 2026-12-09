@@ -2,11 +2,6 @@
 
 namespace Illuminate\Database\Eloquent\Concerns;
 
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Guarded;
-use Illuminate\Database\Eloquent\Attributes\Initialize;
-use Illuminate\Database\Eloquent\Attributes\Unguarded;
-use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Str;
 
 trait GuardsAttributes
@@ -14,14 +9,14 @@ trait GuardsAttributes
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var string[]
      */
     protected $fillable = [];
 
     /**
      * The attributes that aren't mass assignable.
      *
-     * @var array<string>
+     * @var string[]|bool
      */
     protected $guarded = ['*'];
 
@@ -35,35 +30,14 @@ trait GuardsAttributes
     /**
      * The actual columns that exist on the database and can be guarded.
      *
-     * @var array<class-string,list<string>>
+     * @var array
      */
     protected static $guardableColumns = [];
 
     /**
-     * Initialize the GuardsAttributes trait.
-     *
-     * @return void
-     */
-    #[Initialize]
-    public function initializeGuardsAttributes()
-    {
-        $this->mergeFillable(static::resolveClassAttribute(Fillable::class, 'columns') ?? []);
-
-        $default = $this instanceof Pivot ? [] : ['*'];
-
-        if ($this->guarded === $default) {
-            if (static::resolveClassAttribute(Unguarded::class) !== null) {
-                $this->guarded = [];
-            } else {
-                $this->guarded = static::resolveClassAttribute(Guarded::class, 'columns') ?? $default;
-            }
-        }
-    }
-
-    /**
      * Get the fillable attributes for the model.
      *
-     * @return array<string>
+     * @return array
      */
     public function getFillable()
     {
@@ -73,7 +47,7 @@ trait GuardsAttributes
     /**
      * Set the fillable attributes for the model.
      *
-     * @param  array<string>  $fillable
+     * @param  array  $fillable
      * @return $this
      */
     public function fillable(array $fillable)
@@ -86,16 +60,12 @@ trait GuardsAttributes
     /**
      * Merge new fillable attributes with existing fillable attributes on the model.
      *
-     * @param  array<string>  $fillable
+     * @param  array  $fillable
      * @return $this
      */
     public function mergeFillable(array $fillable)
     {
-        if ($fillable === []) {
-            return $this;
-        }
-
-        $this->fillable = array_values(array_unique(array_merge($this->fillable, $fillable)));
+        $this->fillable = array_merge($this->fillable, $fillable);
 
         return $this;
     }
@@ -103,19 +73,19 @@ trait GuardsAttributes
     /**
      * Get the guarded attributes for the model.
      *
-     * @return array<string>
+     * @return array
      */
     public function getGuarded()
     {
-        return self::$unguarded === true
-            ? []
-            : $this->guarded;
+        return $this->guarded === false
+                    ? []
+                    : $this->guarded;
     }
 
     /**
      * Set the guarded attributes for the model.
      *
-     * @param  array<string>  $guarded
+     * @param  array  $guarded
      * @return $this
      */
     public function guard(array $guarded)
@@ -128,12 +98,12 @@ trait GuardsAttributes
     /**
      * Merge new guarded attributes with existing guarded attributes on the model.
      *
-     * @param  array<string>  $guarded
+     * @param  array  $guarded
      * @return $this
      */
     public function mergeGuarded(array $guarded)
     {
-        $this->guarded = array_values(array_unique(array_merge($this->guarded, $guarded)));
+        $this->guarded = array_merge($this->guarded, $guarded);
 
         return $this;
     }
@@ -172,10 +142,8 @@ trait GuardsAttributes
     /**
      * Run the given callable while being unguarded.
      *
-     * @template TReturn
-     *
-     * @param  callable(): TReturn  $callback
-     * @return TReturn
+     * @param  callable  $callback
+     * @return mixed
      */
     public static function unguarded(callable $callback)
     {
@@ -219,8 +187,8 @@ trait GuardsAttributes
         }
 
         return empty($this->getFillable()) &&
-            ! str_contains($key, '.') &&
-            ! str_starts_with($key, '_');
+            strpos($key, '.') === false &&
+            ! Str::startsWith($key, '_');
     }
 
     /**
@@ -235,25 +203,9 @@ trait GuardsAttributes
             return false;
         }
 
-        if ($this->getGuarded() == ['*']) {
-            return true;
-        }
-
-        // Normalize the key to match against guarded list by using the same
-        // normalization applied in attribute resolution paths (studly/camel).
-        // This prevents bypass via alternate spellings like 'is-admin' vs 'is_admin'.
-        $normalizedKey = Str::studly($key);
-
-        foreach ($this->getGuarded() as $guardedKey) {
-            // Compare both the raw key (for backward compatibility with exact matches)
-            // and the normalized key (to prevent bypass via delimiter/case variations).
-            if (preg_match('/^'.preg_quote($key, '/').'$/i', $guardedKey) ||
-                preg_match('/^'.preg_quote($normalizedKey, '/').'$/i', Str::studly($guardedKey))) {
-                return true;
-            }
-        }
-
-        return ! $this->isGuardableColumn($key);
+        return $this->getGuarded() == ['*'] ||
+               ! empty(preg_grep('/^'.preg_quote($key).'$/i', $this->getGuarded())) ||
+               ! $this->isGuardableColumn($key);
     }
 
     /**
@@ -264,23 +216,18 @@ trait GuardsAttributes
      */
     protected function isGuardableColumn($key)
     {
-        if ($this->hasSetMutator($key) || $this->hasAttributeSetMutator($key) || $this->isClassCastable($key)) {
-            return true;
-        }
-
-        if (! isset(static::$guardableColumns[$this::class])) {
+        if (! isset(static::$guardableColumns[get_class($this)])) {
             $columns = $this->getConnection()
-                ->getSchemaBuilder()
-                ->getColumnListing($this->getTable());
+                        ->getSchemaBuilder()
+                        ->getColumnListing($this->getTable());
 
             if (empty($columns)) {
                 return true;
             }
-
-            static::$guardableColumns[$this::class] = $columns;
+            static::$guardableColumns[get_class($this)] = $columns;
         }
 
-        return in_array($key, static::$guardableColumns[$this::class]);
+        return in_array($key, static::$guardableColumns[get_class($this)]);
     }
 
     /**
@@ -296,8 +243,8 @@ trait GuardsAttributes
     /**
      * Get the fillable attributes of a given array.
      *
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
+     * @param  array  $attributes
+     * @return array
      */
     protected function fillableFromArray(array $attributes)
     {

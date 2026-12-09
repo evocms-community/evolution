@@ -13,7 +13,6 @@ namespace Symfony\Component\Console\Helper;
 
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
-use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -32,51 +31,53 @@ class ProgressIndicator
         'very_verbose_no_ansi' => ' %message% (%elapsed:6s%, %memory:6s%)',
     ];
 
-    private int $startTime;
-    private ?string $format = null;
-    private ?string $message = null;
-    private array $indicatorValues;
-    private int $indicatorCurrent;
-    private string $finishedIndicatorValue;
-    private float $indicatorUpdateTime;
-    private bool $started = false;
-    private bool $finished = false;
+    private $output;
+    private $startTime;
+    private $format;
+    private $message;
+    private $indicatorValues;
+    private $indicatorCurrent;
+    private $indicatorChangeInterval;
+    private $indicatorUpdateTime;
+    private $started = false;
 
     /**
      * @var array<string, callable>
      */
-    private static array $formatters;
+    private static $formatters;
 
     /**
      * @param int        $indicatorChangeInterval Change interval in milliseconds
      * @param array|null $indicatorValues         Animated indicator characters
      */
-    public function __construct(
-        private OutputInterface $output,
-        ?string $format = null,
-        private int $indicatorChangeInterval = 100,
-        ?array $indicatorValues = null,
-        ?string $finishedIndicatorValue = null,
-    ) {
-        $format ??= $this->determineBestFormat();
-        $indicatorValues ??= ['-', '\\', '|', '/'];
+    public function __construct(OutputInterface $output, ?string $format = null, int $indicatorChangeInterval = 100, ?array $indicatorValues = null)
+    {
+        $this->output = $output;
+
+        if (null === $format) {
+            $format = $this->determineBestFormat();
+        }
+
+        if (null === $indicatorValues) {
+            $indicatorValues = ['-', '\\', '|', '/'];
+        }
+
         $indicatorValues = array_values($indicatorValues);
-        $finishedIndicatorValue ??= '✔';
 
         if (2 > \count($indicatorValues)) {
             throw new InvalidArgumentException('Must have at least 2 indicator value characters.');
         }
 
         $this->format = self::getFormatDefinition($format);
+        $this->indicatorChangeInterval = $indicatorChangeInterval;
         $this->indicatorValues = $indicatorValues;
-        $this->finishedIndicatorValue = $finishedIndicatorValue;
         $this->startTime = time();
     }
 
     /**
      * Sets the current indicator message.
      */
-    public function setMessage(?string $message): void
+    public function setMessage(?string $message)
     {
         $this->message = $message;
 
@@ -86,7 +87,7 @@ class ProgressIndicator
     /**
      * Starts the indicator output.
      */
-    public function start(string $message): void
+    public function start(string $message)
     {
         if ($this->started) {
             throw new LogicException('Progress indicator already started.');
@@ -94,7 +95,6 @@ class ProgressIndicator
 
         $this->message = $message;
         $this->started = true;
-        $this->finished = false;
         $this->startTime = time();
         $this->indicatorUpdateTime = $this->getCurrentTimeInMilliseconds() + $this->indicatorChangeInterval;
         $this->indicatorCurrent = 0;
@@ -105,7 +105,7 @@ class ProgressIndicator
     /**
      * Advances the indicator.
      */
-    public function advance(): void
+    public function advance()
     {
         if (!$this->started) {
             throw new LogicException('Progress indicator has not yet been started.');
@@ -130,29 +130,24 @@ class ProgressIndicator
     /**
      * Finish the indicator with message.
      */
-    public function finish(string $message, ?string $finishedIndicator = null): void
+    public function finish(string $message)
     {
         if (!$this->started) {
             throw new LogicException('Progress indicator has not yet been started.');
         }
 
-        if (null !== $finishedIndicator) {
-            $this->finishedIndicatorValue = $finishedIndicator;
-        }
-
-        $this->finished = true;
         $this->message = $message;
         $this->display();
-        if (!$this->output instanceof ConsoleSectionOutput) {
-            $this->output->writeln('');
-        }
+        $this->output->writeln('');
         $this->started = false;
     }
 
     /**
      * Gets the format for a given name.
+     *
+     * @return string|null
      */
-    public static function getFormatDefinition(string $name): ?string
+    public static function getFormatDefinition(string $name)
     {
         return self::FORMATS[$name] ?? null;
     }
@@ -162,30 +157,36 @@ class ProgressIndicator
      *
      * This method also allow you to override an existing placeholder.
      */
-    public static function setPlaceholderFormatterDefinition(string $name, callable $callable): void
+    public static function setPlaceholderFormatterDefinition(string $name, callable $callable)
     {
-        self::$formatters ??= self::initPlaceholderFormatters();
+        if (!self::$formatters) {
+            self::$formatters = self::initPlaceholderFormatters();
+        }
 
         self::$formatters[$name] = $callable;
     }
 
     /**
      * Gets the placeholder formatter for a given name (including the delimiter char like %).
+     *
+     * @return callable|null
      */
-    public static function getPlaceholderFormatterDefinition(string $name): ?callable
+    public static function getPlaceholderFormatterDefinition(string $name)
     {
-        self::$formatters ??= self::initPlaceholderFormatters();
+        if (!self::$formatters) {
+            self::$formatters = self::initPlaceholderFormatters();
+        }
 
         return self::$formatters[$name] ?? null;
     }
 
-    private function display(): void
+    private function display()
     {
         if (OutputInterface::VERBOSITY_QUIET === $this->output->getVerbosity()) {
             return;
         }
 
-        $this->overwrite(preg_replace_callback('{%([a-z\-_]+)(?:\:([^%]+))?%}i', function ($matches) {
+        $this->overwrite(preg_replace_callback("{%([a-z\-_]+)(?:\:([^%]+))?%}i", function ($matches) {
             if ($formatter = self::getPlaceholderFormatterDefinition($matches[1])) {
                 return $formatter($this);
             }
@@ -196,23 +197,24 @@ class ProgressIndicator
 
     private function determineBestFormat(): string
     {
-        return match ($this->output->getVerbosity()) {
+        switch ($this->output->getVerbosity()) {
             // OutputInterface::VERBOSITY_QUIET: display is disabled anyway
-            OutputInterface::VERBOSITY_VERBOSE => $this->output->isDecorated() ? 'verbose' : 'verbose_no_ansi',
-            OutputInterface::VERBOSITY_VERY_VERBOSE,
-            OutputInterface::VERBOSITY_DEBUG => $this->output->isDecorated() ? 'very_verbose' : 'very_verbose_no_ansi',
-            default => $this->output->isDecorated() ? 'normal' : 'normal_no_ansi',
-        };
+            case OutputInterface::VERBOSITY_VERBOSE:
+                return $this->output->isDecorated() ? 'verbose' : 'verbose_no_ansi';
+            case OutputInterface::VERBOSITY_VERY_VERBOSE:
+            case OutputInterface::VERBOSITY_DEBUG:
+                return $this->output->isDecorated() ? 'very_verbose' : 'very_verbose_no_ansi';
+            default:
+                return $this->output->isDecorated() ? 'normal' : 'normal_no_ansi';
+        }
     }
 
     /**
      * Overwrites a previous message to the output.
      */
-    private function overwrite(string $message): void
+    private function overwrite(string $message)
     {
-        if ($this->output instanceof ConsoleSectionOutput) {
-            $this->output->overwrite($message);
-        } elseif ($this->output->isDecorated()) {
+        if ($this->output->isDecorated()) {
             $this->output->write("\x0D\x1B[2K");
             $this->output->write($message);
         } else {
@@ -225,16 +227,21 @@ class ProgressIndicator
         return round(microtime(true) * 1000);
     }
 
-    /**
-     * @return array<string, \Closure>
-     */
     private static function initPlaceholderFormatters(): array
     {
         return [
-            'indicator' => static fn (self $indicator) => $indicator->finished ? $indicator->finishedIndicatorValue : $indicator->indicatorValues[$indicator->indicatorCurrent % \count($indicator->indicatorValues)],
-            'message' => static fn (self $indicator) => $indicator->message,
-            'elapsed' => static fn (self $indicator) => Helper::formatTime(time() - $indicator->startTime, 2),
-            'memory' => static fn () => Helper::formatMemory(memory_get_usage(true)),
+            'indicator' => function (self $indicator) {
+                return $indicator->indicatorValues[$indicator->indicatorCurrent % \count($indicator->indicatorValues)];
+            },
+            'message' => function (self $indicator) {
+                return $indicator->message;
+            },
+            'elapsed' => function (self $indicator) {
+                return Helper::formatTime(time() - $indicator->startTime);
+            },
+            'memory' => function () {
+                return Helper::formatMemory(memory_get_usage(true));
+            },
         ];
     }
 }

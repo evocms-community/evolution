@@ -9,11 +9,9 @@ trait Localizable
     /**
      * Run the callback with the given locale.
      *
-     * @template TReturn
-     *
-     * @param  string|null  $locale
-     * @param  \Closure(): TReturn  $callback
-     * @return TReturn
+     * @param  string  $locale
+     * @param  \Closure  $callback
+     * @return mixed
      */
     public function withLocale($locale, $callback)
     {

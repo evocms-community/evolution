@@ -20,14 +20,17 @@ use Symfony\Component\VarDumper\Cloner\Stub;
  */
 class TraceStub extends Stub
 {
-    public function __construct(
-        array $trace,
-        public bool $keepArgs = true,
-        public int $sliceOffset = 0,
-        public ?int $sliceLength = null,
-        public int $numberingOffset = 0,
-        public ?int $srcContext = null,
-    ) {
+    public $keepArgs;
+    public $sliceOffset;
+    public $sliceLength;
+    public $numberingOffset;
+
+    public function __construct(array $trace, bool $keepArgs = true, int $sliceOffset = 0, ?int $sliceLength = null, int $numberingOffset = 0)
+    {
         $this->value = $trace;
+        $this->keepArgs = $keepArgs;
+        $this->sliceOffset = $sliceOffset;
+        $this->sliceLength = $sliceLength;
+        $this->numberingOffset = $numberingOffset;
     }
 }

@@ -23,8 +23,11 @@ class Manager
 
     /**
      * Create a new database capsule manager.
+     *
+     * @param  \Illuminate\Container\Container|null  $container
+     * @return void
      */
-    public function __construct(?Container $container = null)
+    public function __construct(Container $container = null)
     {
         $this->setupContainer($container ?: new Container);
 
@@ -109,6 +112,7 @@ class Manager
     /**
      * Register a connection with the manager.
      *
+     * @param  array  $config
      * @param  string  $name
      * @return void
      */
@@ -176,6 +180,7 @@ class Manager
     /**
      * Set the event dispatcher instance to be used by connections.
      *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
      * @return void
      */
     public function setEventDispatcher(Dispatcher $dispatcher)

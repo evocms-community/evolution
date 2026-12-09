@@ -35,21 +35,16 @@ interface Guard
     /**
      * Validate a user's credentials.
      *
+     * @param  array  $credentials
      * @return bool
      */
     public function validate(array $credentials = []);
 
     /**
-     * Determine if the guard has a user instance.
-     *
-     * @return bool
-     */
-    public function hasUser();
-
-    /**
      * Set the current user.
      *
-     * @return $this
+     * @param  \Illuminate\Contracts\Auth\Authenticatable  $user
+     * @return void
      */
     public function setUser(Authenticatable $user);
 }

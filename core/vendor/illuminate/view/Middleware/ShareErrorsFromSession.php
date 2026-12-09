@@ -19,6 +19,7 @@ class ShareErrorsFromSession
      * Create a new error binder instance.
      *
      * @param  \Illuminate\Contracts\View\Factory  $view
+     * @return void
      */
     public function __construct(ViewFactory $view)
     {
@@ -29,6 +30,7 @@ class ShareErrorsFromSession
      * Handle an incoming request.
      *
      * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
      * @return mixed
      */
     public function handle($request, Closure $next)

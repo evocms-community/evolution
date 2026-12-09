@@ -47,8 +47,11 @@ class PendingResourceRegistration
     /**
      * Create a new pending resource registration instance.
      *
+     * @param  \Illuminate\Routing\ResourceRegistrar  $registrar
      * @param  string  $name
      * @param  string  $controller
+     * @param  array  $options
+     * @return void
      */
     public function __construct(ResourceRegistrar $registrar, $name, $controller, array $options)
     {
@@ -61,7 +64,7 @@ class PendingResourceRegistration
     /**
      * Set the methods the controller should apply to.
      *
-     * @param  mixed  $methods
+     * @param  array|string|dynamic  $methods
      * @return \Illuminate\Routing\PendingResourceRegistration
      */
     public function only($methods)
@@ -74,7 +77,7 @@ class PendingResourceRegistration
     /**
      * Set the methods the controller should exclude.
      *
-     * @param  mixed  $methods
+     * @param  array|string|dynamic  $methods
      * @return \Illuminate\Routing\PendingResourceRegistration
      */
     public function except($methods)
@@ -154,41 +157,6 @@ class PendingResourceRegistration
 
         $this->options['middleware'] = $middleware;
 
-        if (isset($this->options['middleware_for'])) {
-            foreach ($this->options['middleware_for'] as $method => $value) {
-                $this->options['middleware_for'][$method] = Router::uniqueMiddleware(array_merge(
-                    Arr::wrap($value),
-                    $middleware
-                ));
-            }
-        }
-
-        return $this;
-    }
-
-    /**
-     * Specify middleware that should be added to the specified resource routes.
-     *
-     * @param  array|string  $methods
-     * @param  array|string  $middleware
-     * @return $this
-     */
-    public function middlewareFor($methods, $middleware)
-    {
-        $methods = Arr::wrap($methods);
-        $middleware = Arr::wrap($middleware);
-
-        if (isset($this->options['middleware'])) {
-            $middleware = Router::uniqueMiddleware(array_merge(
-                $this->options['middleware'],
-                $middleware
-            ));
-        }
-
-        foreach ($methods as $method) {
-            $this->options['middleware_for'][$method] = $middleware;
-        }
-
         return $this;
     }
 
@@ -196,32 +164,13 @@ class PendingResourceRegistration
      * Specify middleware that should be removed from the resource routes.
      *
      * @param  array|string  $middleware
-     * @return $this
+     * @return $this|array
      */
     public function withoutMiddleware($middleware)
     {
         $this->options['excluded_middleware'] = array_merge(
             (array) ($this->options['excluded_middleware'] ?? []), Arr::wrap($middleware)
         );
-
-        return $this;
-    }
-
-    /**
-     * Specify middleware that should be removed from the specified resource routes.
-     *
-     * @param  array|string  $methods
-     * @param  array|string  $middleware
-     * @return $this
-     */
-    public function withoutMiddlewareFor($methods, $middleware)
-    {
-        $methods = Arr::wrap($methods);
-        $middleware = Arr::wrap($middleware);
-
-        foreach ($methods as $method) {
-            $this->options['excluded_middleware_for'][$method] = $middleware;
-        }
 
         return $this;
     }
@@ -235,21 +184,6 @@ class PendingResourceRegistration
     public function where($wheres)
     {
         $this->options['wheres'] = $wheres;
-
-        return $this;
-    }
-
-    /**
-     * Add metadata to the registered resource routes.
-     *
-     * @return $this
-     */
-    public function metadata(array $metadata)
-    {
-        $this->options['metadata'] = RouteGroup::mergeMetadata(
-            $this->options['metadata'] ?? [],
-            $metadata
-        );
 
         return $this;
     }
@@ -283,23 +217,12 @@ class PendingResourceRegistration
     /**
      * Indicate that the resource routes should be scoped using the given binding fields.
      *
+     * @param  array  $fields
      * @return \Illuminate\Routing\PendingResourceRegistration
      */
     public function scoped(array $fields = [])
     {
         $this->options['bindingFields'] = $fields;
-
-        return $this;
-    }
-
-    /**
-     * Define which routes should allow "trashed" models to be retrieved when resolving implicit model bindings.
-     *
-     * @return \Illuminate\Routing\PendingResourceRegistration
-     */
-    public function withTrashed(array $methods = [])
-    {
-        $this->options['trashed'] = $methods;
 
         return $this;
     }

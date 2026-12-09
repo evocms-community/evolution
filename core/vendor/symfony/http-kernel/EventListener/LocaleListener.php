@@ -29,40 +29,46 @@ use Symfony\Component\Routing\RequestContextAwareInterface;
  */
 class LocaleListener implements EventSubscriberInterface
 {
-    public function __construct(
-        private RequestStack $requestStack,
-        private string $defaultLocale = 'en',
-        private ?RequestContextAwareInterface $router = null,
-        private bool $useAcceptLanguageHeader = false,
-        private array $enabledLocales = [],
-    ) {
-        $this->enabledLocales = $enabledLocales ? array_values(array_unique(array_merge([$defaultLocale], array_filter($enabledLocales)))) : [];
+    private $router;
+    private $defaultLocale;
+    private $requestStack;
+    private $useAcceptLanguageHeader;
+    private $enabledLocales;
+
+    public function __construct(RequestStack $requestStack, string $defaultLocale = 'en', ?RequestContextAwareInterface $router = null, bool $useAcceptLanguageHeader = false, array $enabledLocales = [])
+    {
+        $this->defaultLocale = $defaultLocale;
+        $this->requestStack = $requestStack;
+        $this->router = $router;
+        $this->useAcceptLanguageHeader = $useAcceptLanguageHeader;
+        $this->enabledLocales = $enabledLocales;
     }
 
-    public function setDefaultLocale(KernelEvent $event): void
+    public function setDefaultLocale(KernelEvent $event)
     {
         $event->getRequest()->setDefaultLocale($this->defaultLocale);
-        $this->setRouterLocale($this->defaultLocale);
     }
 
-    public function onKernelRequest(RequestEvent $event): void
+    public function onKernelRequest(RequestEvent $event)
     {
         $request = $event->getRequest();
 
         $this->setLocale($request);
-        $this->setRouterLocale($request->getLocale());
+        $this->setRouterContext($request);
     }
 
-    public function onKernelFinishRequest(FinishRequestEvent $event): void
+    public function onKernelFinishRequest(FinishRequestEvent $event)
     {
-        $this->setRouterLocale($this->requestStack->getParentRequest()?->getLocale() ?? $this->defaultLocale);
+        if (null !== $parentRequest = $this->requestStack->getParentRequest()) {
+            $this->setRouterContext($parentRequest);
+        }
     }
 
-    private function setLocale(Request $request): void
+    private function setLocale(Request $request)
     {
         if ($locale = $request->attributes->get('_locale')) {
             $request->setLocale($locale);
-        } elseif ($this->useAcceptLanguageHeader) {
+        } elseif ($this->useAcceptLanguageHeader && $this->enabledLocales) {
             if ($request->getLanguages() && $preferredLanguage = $request->getPreferredLanguage($this->enabledLocales)) {
                 $request->setLocale($preferredLanguage);
             }
@@ -70,9 +76,11 @@ class LocaleListener implements EventSubscriberInterface
         }
     }
 
-    private function setRouterLocale(string $locale): void
+    private function setRouterContext(Request $request)
     {
-        $this->router?->getContext()->setParameter('_locale', $locale);
+        if (null !== $this->router) {
+            $this->router->getContext()->setParameter('_locale', $request->getLocale());
+        }
     }
 
     public static function getSubscribedEvents(): array

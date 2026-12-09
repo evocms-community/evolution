@@ -3,24 +3,16 @@
 namespace Illuminate\Support\Facades;
 
 /**
- * @method static \Illuminate\Cache\RateLimiter for(\UnitEnum|string $name, \Closure $callback)
- * @method static \Closure|null limiter(\UnitEnum|string $name)
- * @method static mixed attempt(string $key, int $maxAttempts, \Closure $callback, \DateTimeInterface|\DateInterval|int $decaySeconds = 60)
- * @method static bool tooManyAttempts(string $key, int $maxAttempts)
- * @method static int hit(string $key, \DateTimeInterface|\DateInterval|int $decaySeconds = 60)
- * @method static int increment(string $key, \DateTimeInterface|\DateInterval|int $decaySeconds = 60, int $amount = 1)
- * @method static int decrement(string $key, \DateTimeInterface|\DateInterval|int $decaySeconds = 60, int $amount = 1)
- * @method static mixed attempts(string $key)
- * @method static bool resetAttempts(string $key)
- * @method static int remaining(string $key, int $maxAttempts)
- * @method static int retriesLeft(string $key, int $maxAttempts)
- * @method static void clear(string $key)
- * @method static int availableIn(string $key)
- * @method static string cleanRateLimiterKey(string $key)
- * @method static void macro(string $name, object|callable $macro)
- * @method static void mixin(object $mixin, bool $replace = true)
- * @method static bool hasMacro(string $name)
- * @method static void flushMacros()
+ * @method static \Illuminate\Cache\RateLimiter for(string $name, \Closure $callback)
+ * @method static \Closure limiter(string $name)
+ * @method static bool tooManyAttempts($key, $maxAttempts)
+ * @method static int hit($key, $decaySeconds = 60)
+ * @method static mixed attempts($key)
+ * @method static mixed resetAttempts($key)
+ * @method static int retriesLeft($key, $maxAttempts)
+ * @method static void clear($key)
+ * @method static int availableIn($key)
+ * @method static bool attempt($key, $maxAttempts, \Closure $callback, $decaySeconds = 60)
  *
  * @see \Illuminate\Cache\RateLimiter
  */
@@ -33,6 +25,6 @@ class RateLimiter extends Facade
      */
     protected static function getFacadeAccessor()
     {
-        return \Illuminate\Cache\RateLimiter::class;
+        return 'Illuminate\Cache\RateLimiter';
     }
 }

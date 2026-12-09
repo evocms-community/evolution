@@ -8,16 +8,29 @@ use Throwable;
 class ScheduledTaskFailed
 {
     /**
+     * The scheduled event that failed.
+     *
+     * @var \Illuminate\Console\Scheduling\Event
+     */
+    public $task;
+
+    /**
+     * The exception that was thrown.
+     *
+     * @var \Throwable
+     */
+    public $exception;
+
+    /**
      * Create a new event instance.
      *
-     * @param  \Illuminate\Console\Scheduling\Event  $task  The scheduled event that failed.
-     * @param  \Throwable  $exception  The exception that was thrown.
-     * @param  float|null  $runtime  The runtime of the scheduled event.
+     * @param  \Illuminate\Console\Scheduling\Event  $task
+     * @param  \Throwable  $exception
+     * @return void
      */
-    public function __construct(
-        public Event $task,
-        public Throwable $exception,
-        public ?float $runtime = null,
-    ) {
+    public function __construct(Event $task, Throwable $exception)
+    {
+        $this->task = $task;
+        $this->exception = $exception;
     }
 }

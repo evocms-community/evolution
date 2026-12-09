@@ -20,6 +20,10 @@ class RouteUri
 
     /**
      * Create a new route URI instance.
+     *
+     * @param  string  $uri
+     * @param  array  $bindingFields
+     * @return void
      */
     public function __construct(string $uri, array $bindingFields = [])
     {
@@ -40,7 +44,7 @@ class RouteUri
         $bindingFields = [];
 
         foreach ($matches[0] as $match) {
-            if (! str_contains($match, ':')) {
+            if (strpos($match, ':') === false) {
                 continue;
             }
 
@@ -48,9 +52,9 @@ class RouteUri
 
             $bindingFields[$segments[0]] = $segments[1];
 
-            $uri = str_contains($match, '?')
-                ? str_replace($match, '{'.$segments[0].'?}', $uri)
-                : str_replace($match, '{'.$segments[0].'}', $uri);
+            $uri = strpos($match, '?') !== false
+                    ? str_replace($match, '{'.$segments[0].'?}', $uri)
+                    : str_replace($match, '{'.$segments[0].'}', $uri);
         }
 
         return new static($uri, $bindingFields);

@@ -3,31 +3,24 @@
 namespace Illuminate\Pagination;
 
 use Closure;
-use Illuminate\Contracts\Support\CanBeEscapedWhenCastToString;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Support\Traits\ForwardsCalls;
 use Illuminate\Support\Traits\Tappable;
-use Illuminate\Support\Traits\TransformsToResourceCollection;
-use Stringable;
-use Traversable;
 
 /**
- * @template TKey of array-key
- *
- * @template-covariant TValue
- *
- * @mixin \Illuminate\Support\Collection<TKey, TValue>
+ * @mixin \Illuminate\Support\Collection
  */
-abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlable, Stringable
+abstract class AbstractPaginator implements Htmlable
 {
-    use ForwardsCalls, Tappable, TransformsToResourceCollection;
+    use ForwardsCalls, Tappable;
 
     /**
      * All of the items being paginated.
      *
-     * @var \Illuminate\Support\Collection<TKey, TValue>
+     * @var \Illuminate\Support\Collection
      */
     protected $items;
 
@@ -74,13 +67,6 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     protected $pageName = 'page';
 
     /**
-     * Indicates that the paginator's string representation should be escaped when __toString is invoked.
-     *
-     * @var bool
-     */
-    protected $escapeWhenCastingToString = false;
-
-    /**
      * The number of links to display on each side of current page link.
      *
      * @var int
@@ -97,21 +83,21 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * The current path resolver callback.
      *
-     * @var \Closure|null
+     * @var \Closure
      */
     protected static $currentPathResolver;
 
     /**
      * The current page resolver callback.
      *
-     * @var \Closure|null
+     * @var \Closure
      */
     protected static $currentPageResolver;
 
     /**
      * The query string resolver callback.
      *
-     * @var \Closure|null
+     * @var \Closure
      */
     protected static $queryStringResolver;
 
@@ -168,9 +154,9 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      */
     public function getUrlRange($start, $end)
     {
-        return Collection::range($start, $end)
-            ->mapWithKeys(fn ($page) => [$page => $this->url($page)])
-            ->all();
+        return collect(range($start, $end))->mapWithKeys(function ($page) {
+            return [$page => $this->url($page)];
+        })->all();
     }
 
     /**
@@ -195,7 +181,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
         }
 
         return $this->path()
-                        .(str_contains($this->path(), '?') ? '&' : '?')
+                        .(Str::contains($this->path(), '?') ? '&' : '?')
                         .Arr::query($parameters)
                         .$this->buildFragment();
     }
@@ -204,7 +190,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      * Get / set the URL fragment to be appended to URLs.
      *
      * @param  string|null  $fragment
-     * @return ($fragment is null ? string|null : $this)
+     * @return $this|string|null
      */
     public function fragment($fragment = null)
     {
@@ -240,6 +226,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Add an array of query string values.
      *
+     * @param  array  $keys
      * @return $this
      */
     protected function appendArray(array $keys)
@@ -322,7 +309,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Get the slice of items being paginated.
      *
-     * @return array<TKey, TValue>
+     * @return array
      */
     public function items()
     {
@@ -332,7 +319,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Get the number of the first item in the slice.
      *
-     * @return int|null
+     * @return int
      */
     public function firstItem()
     {
@@ -342,7 +329,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Get the number of the last item in the slice.
      *
-     * @return int|null
+     * @return int
      */
     public function lastItem()
     {
@@ -352,12 +339,8 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Transform each item in the slice of items using a callback.
      *
-     * @template TMapValue
-     *
-     * @param  callable(TValue, TKey): TMapValue  $callback
+     * @param  callable  $callback
      * @return $this
-     *
-     * @phpstan-this-out static<TKey, TMapValue>
      */
     public function through(callable $callback)
     {
@@ -504,6 +487,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Set the current request path resolver callback.
      *
+     * @param  \Closure  $resolver
      * @return void
      */
     public static function currentPathResolver(Closure $resolver)
@@ -530,6 +514,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Set the current page resolver callback.
      *
+     * @param  \Closure  $resolver
      * @return void
      */
     public static function currentPageResolver(Closure $resolver)
@@ -541,7 +526,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      * Resolve the query string or return the default value.
      *
      * @param  string|array|null  $default
-     * @return string|array|null
+     * @return string
      */
     public static function resolveQueryString($default = null)
     {
@@ -555,6 +540,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Set with query string resolver callback.
      *
+     * @param  \Closure  $resolver
      * @return void
      */
     public static function queryStringResolver(Closure $resolver)
@@ -575,6 +561,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Set the view factory resolver callback.
      *
+     * @param  \Closure  $resolver
      * @return void
      */
     public static function viewFactoryResolver(Closure $resolver)
@@ -622,7 +609,8 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      */
     public static function useBootstrap()
     {
-        static::useBootstrapFour();
+        static::defaultView('pagination::bootstrap-4');
+        static::defaultSimpleView('pagination::simple-bootstrap-4');
     }
 
     /**
@@ -632,38 +620,17 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      */
     public static function useBootstrapThree()
     {
-        static::defaultView('pagination::bootstrap-3');
-        static::defaultSimpleView('pagination::simple-bootstrap-3');
-    }
-
-    /**
-     * Indicate that Bootstrap 4 styling should be used for generated links.
-     *
-     * @return void
-     */
-    public static function useBootstrapFour()
-    {
-        static::defaultView('pagination::bootstrap-4');
-        static::defaultSimpleView('pagination::simple-bootstrap-4');
-    }
-
-    /**
-     * Indicate that Bootstrap 5 styling should be used for generated links.
-     *
-     * @return void
-     */
-    public static function useBootstrapFive()
-    {
-        static::defaultView('pagination::bootstrap-5');
-        static::defaultSimpleView('pagination::simple-bootstrap-5');
+        static::defaultView('pagination::default');
+        static::defaultSimpleView('pagination::simple-default');
     }
 
     /**
      * Get an iterator for the items.
      *
-     * @return \ArrayIterator<TKey, TValue>
+     * @return \ArrayIterator
      */
-    public function getIterator(): Traversable
+    #[\ReturnTypeWillChange]
+    public function getIterator()
     {
         return $this->items->getIterator();
     }
@@ -690,8 +657,11 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
 
     /**
      * Get the number of items for the current page.
+     *
+     * @return int
      */
-    public function count(): int
+    #[\ReturnTypeWillChange]
+    public function count()
     {
         return $this->items->count();
     }
@@ -699,7 +669,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Get the paginator's underlying collection.
      *
-     * @return \Illuminate\Support\Collection<TKey, TValue>
+     * @return \Illuminate\Support\Collection
      */
     public function getCollection()
     {
@@ -709,7 +679,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Set the paginator's underlying collection.
      *
-     * @param  \Illuminate\Support\Collection<TKey, TValue>  $collection
+     * @param  \Illuminate\Support\Collection  $collection
      * @return $this
      */
     public function setCollection(Collection $collection)
@@ -732,9 +702,11 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Determine if the given item exists.
      *
-     * @param  TKey  $key
+     * @param  mixed  $key
+     * @return bool
      */
-    public function offsetExists($key): bool
+    #[\ReturnTypeWillChange]
+    public function offsetExists($key)
     {
         return $this->items->has($key);
     }
@@ -742,10 +714,11 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Get the item at the given offset.
      *
-     * @param  TKey  $key
-     * @return TValue|null
+     * @param  mixed  $key
+     * @return mixed
      */
-    public function offsetGet($key): mixed
+    #[\ReturnTypeWillChange]
+    public function offsetGet($key)
     {
         return $this->items->get($key);
     }
@@ -753,10 +726,12 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Set the item at the given offset.
      *
-     * @param  TKey|null  $key
-     * @param  TValue  $value
+     * @param  mixed  $key
+     * @param  mixed  $value
+     * @return void
      */
-    public function offsetSet($key, $value): void
+    #[\ReturnTypeWillChange]
+    public function offsetSet($key, $value)
     {
         $this->items->put($key, $value);
     }
@@ -764,9 +739,11 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     /**
      * Unset the item at the given key.
      *
-     * @param  TKey  $key
+     * @param  mixed  $key
+     * @return void
      */
-    public function offsetUnset($key): void
+    #[\ReturnTypeWillChange]
+    public function offsetUnset($key)
     {
         $this->items->forget($key);
     }
@@ -800,21 +777,6 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      */
     public function __toString()
     {
-        return $this->escapeWhenCastingToString
-            ? e((string) $this->render())
-            : (string) $this->render();
-    }
-
-    /**
-     * Indicate that the paginator's string representation should be escaped when __toString is invoked.
-     *
-     * @param  bool  $escape
-     * @return $this
-     */
-    public function escapeWhenCastingToString($escape = true)
-    {
-        $this->escapeWhenCastingToString = $escape;
-
-        return $this;
+        return (string) $this->render();
     }
 }

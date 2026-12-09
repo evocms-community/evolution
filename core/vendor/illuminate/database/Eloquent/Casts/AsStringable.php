@@ -4,14 +4,15 @@ namespace Illuminate\Database\Eloquent\Casts;
 
 use Illuminate\Contracts\Database\Eloquent\Castable;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
-use Illuminate\Support\Stringable;
+use Illuminate\Support\Str;
 
 class AsStringable implements Castable
 {
     /**
      * Get the caster class to use when casting from / to this cast target.
      *
-     * @return \Illuminate\Contracts\Database\Eloquent\CastsAttributes<\Illuminate\Support\Stringable, string|\Stringable>
+     * @param  array  $arguments
+     * @return object|string
      */
     public static function castUsing(array $arguments)
     {
@@ -19,7 +20,7 @@ class AsStringable implements Castable
         {
             public function get($model, $key, $value, $attributes)
             {
-                return isset($value) ? new Stringable($value) : null;
+                return isset($value) ? Str::of($value) : null;
             }
 
             public function set($model, $key, $value, $attributes)

@@ -4,23 +4,23 @@ namespace Illuminate\Console;
 
 use Closure;
 use Illuminate\Console\Events\ArtisanStarting;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Console\Application as ApplicationContract;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\ProcessUtils;
-use ReflectionClass;
 use Symfony\Component\Console\Application as SymfonyApplication;
-use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
+use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Input\InputDefinition;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
-
-use function Illuminate\Support\artisan_binary;
-use function Illuminate\Support\php_binary;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\PhpExecutableFinder;
 
 class Application extends SymfonyApplication implements ApplicationContract
 {
@@ -32,37 +32,33 @@ class Application extends SymfonyApplication implements ApplicationContract
     protected $laravel;
 
     /**
-     * The event dispatcher instance.
-     *
-     * @var \Illuminate\Contracts\Events\Dispatcher
-     */
-    protected $events;
-
-    /**
      * The output from the previous command.
      *
-     * @var \Symfony\Component\Console\Output\OutputInterface|null
+     * @var \Symfony\Component\Console\Output\BufferedOutput
      */
     protected $lastOutput;
 
     /**
      * The console application bootstrappers.
      *
-     * @var array<array-key, \Closure($this): void>
+     * @var array
      */
     protected static $bootstrappers = [];
 
     /**
-     * A map of command names to classes.
+     * The Event Dispatcher.
      *
-     * @var array<string, \Illuminate\Console\Command|string>
+     * @var \Illuminate\Contracts\Events\Dispatcher
      */
-    protected $commandMap = [];
+    protected $events;
 
     /**
      * Create a new Artisan console application.
      *
+     * @param  \Illuminate\Contracts\Container\Container  $laravel
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
      * @param  string  $version
+     * @return void
      */
     public function __construct(Container $laravel, Dispatcher $events, $version)
     {
@@ -79,13 +75,39 @@ class Application extends SymfonyApplication implements ApplicationContract
     }
 
     /**
+     * {@inheritdoc}
+     *
+     * @return int
+     */
+    public function run(InputInterface $input = null, OutputInterface $output = null)
+    {
+        $commandName = $this->getCommandName(
+            $input = $input ?: new ArgvInput
+        );
+
+        $this->events->dispatch(
+            new CommandStarting(
+                $commandName, $input, $output = $output ?: new BufferedConsoleOutput
+            )
+        );
+
+        $exitCode = parent::run($input, $output);
+
+        $this->events->dispatch(
+            new CommandFinished($commandName, $input, $output, $exitCode)
+        );
+
+        return $exitCode;
+    }
+
+    /**
      * Determine the proper PHP executable.
      *
      * @return string
      */
     public static function phpBinary()
     {
-        return ProcessUtils::escapeArgument(php_binary());
+        return ProcessUtils::escapeArgument((new PhpExecutableFinder)->find(false));
     }
 
     /**
@@ -95,7 +117,7 @@ class Application extends SymfonyApplication implements ApplicationContract
      */
     public static function artisanBinary()
     {
-        return ProcessUtils::escapeArgument(artisan_binary());
+        return ProcessUtils::escapeArgument(defined('ARTISAN_BINARY') ? ARTISAN_BINARY : 'artisan');
     }
 
     /**
@@ -112,7 +134,7 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * Register a console "starting" bootstrapper.
      *
-     * @param  \Closure($this): void  $callback
+     * @param  \Closure  $callback
      * @return void
      */
     public static function starting(Closure $callback)
@@ -145,7 +167,8 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * Run an Artisan console command by name.
      *
-     * @param  \Symfony\Component\Console\Command\Command|string  $command
+     * @param  string  $command
+     * @param  array  $parameters
      * @param  \Symfony\Component\Console\Output\OutputInterface|null  $outputBuffer
      * @return int
      *
@@ -167,18 +190,14 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * Parse the incoming Artisan command and its input.
      *
-     * @param  \Symfony\Component\Console\Command\Command|string  $command
+     * @param  string  $command
      * @param  array  $parameters
-     * @return array{0: string, 1: \Symfony\Component\Console\Input\ArrayInput|\Symfony\Component\Console\Input\StringInput}
+     * @return array
      */
     protected function parseCommand($command, $parameters)
     {
         if (is_subclass_of($command, SymfonyCommand::class)) {
             $callingClass = true;
-
-            if (is_object($command)) {
-                $command = $command::class;
-            }
 
             $command = $this->laravel->make($command)->getName();
         }
@@ -202,28 +221,17 @@ class Application extends SymfonyApplication implements ApplicationContract
     public function output()
     {
         return $this->lastOutput && method_exists($this->lastOutput, 'fetch')
-            ? $this->lastOutput->fetch()
-            : '';
-    }
-
-    /**
-     * Alias for addCommand() since Symfony's add() method was deprecated.
-     *
-     * @param  \Symfony\Component\Console\Command\Command  $command
-     * @return \Symfony\Component\Console\Command\Command|null
-     */
-    public function add(SymfonyCommand $command): ?SymfonyCommand
-    {
-        return $this->addCommand($command);
+                        ? $this->lastOutput->fetch()
+                        : '';
     }
 
     /**
      * Add a command to the console.
      *
-     * @param  \Symfony\Component\Console\Command\Command|callable  $command
-     * @return \Symfony\Component\Console\Command\Command|null
+     * @param  \Symfony\Component\Console\Command\Command  $command
+     * @return \Symfony\Component\Console\Command\Command
      */
-    public function addCommand(SymfonyCommand|callable $command): ?SymfonyCommand
+    public function add(SymfonyCommand $command)
     {
         if ($command instanceof Command) {
             $command->setLaravel($this->laravel);
@@ -235,47 +243,29 @@ class Application extends SymfonyApplication implements ApplicationContract
     /**
      * Add the command to the parent instance.
      *
-     * @param  \Symfony\Component\Console\Command\Command|callable  $command
+     * @param  \Symfony\Component\Console\Command\Command  $command
      * @return \Symfony\Component\Console\Command\Command
      */
-    protected function addToParent(SymfonyCommand|callable $command)
+    protected function addToParent(SymfonyCommand $command)
     {
-        return parent::addCommand($command);
+        return parent::add($command);
     }
 
     /**
      * Add a command, resolving through the application.
      *
-     * @param  \Illuminate\Console\Command|string  $command
-     * @return \Symfony\Component\Console\Command\Command|null
+     * @param  string  $command
+     * @return \Symfony\Component\Console\Command\Command
      */
     public function resolve($command)
     {
-        if (is_subclass_of($command, SymfonyCommand::class)) {
-            $attribute = (new ReflectionClass($command))->getAttributes(AsCommand::class);
-
-            $commandName = ! empty($attribute) ? $attribute[0]->newInstance()->name : null;
-
-            if (! is_null($commandName)) {
-                foreach (explode('|', $commandName) as $name) {
-                    $this->commandMap[$name] = $command;
-                }
-
-                return null;
-            }
-        }
-
-        if ($command instanceof Command) {
-            return $this->addCommand($command);
-        }
-
-        return $this->addCommand($this->laravel->make($command));
+        return $this->add($this->laravel->make($command));
     }
 
     /**
      * Resolve an array of commands through the application.
      *
-     * @param  mixed  $commands
+     * @param  array|mixed  $commands
      * @return $this
      */
     public function resolveCommands($commands)
@@ -290,26 +280,13 @@ class Application extends SymfonyApplication implements ApplicationContract
     }
 
     /**
-     * Set the container command loader for lazy resolution.
-     *
-     * @return $this
-     */
-    public function setContainerCommandLoader()
-    {
-        $this->setCommandLoader(new ContainerCommandLoader($this->laravel, $this->commandMap));
-
-        return $this;
-    }
-
-    /**
      * Get the default input definition for the application.
      *
      * This is used to add the --env option to every available command.
      *
      * @return \Symfony\Component\Console\Input\InputDefinition
      */
-    #[\Override]
-    protected function getDefaultInputDefinition(): InputDefinition
+    protected function getDefaultInputDefinition()
     {
         return tap(parent::getDefaultInputDefinition(), function ($definition) {
             $definition->addOption($this->getEnvironmentOption());

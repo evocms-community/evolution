@@ -21,7 +21,7 @@ class CommandExecuted
     /**
      * The number of milliseconds it took to execute the command.
      *
-     * @var float|null
+     * @var float
      */
     public $time;
 
@@ -35,7 +35,7 @@ class CommandExecuted
     /**
      * The Redis connection name.
      *
-     * @var string|null
+     * @var string
      */
     public $connectionName;
 
@@ -46,6 +46,7 @@ class CommandExecuted
      * @param  array  $parameters
      * @param  float|null  $time
      * @param  \Illuminate\Redis\Connections\Connection  $connection
+     * @return void
      */
     public function __construct($command, $parameters, $time, $connection)
     {

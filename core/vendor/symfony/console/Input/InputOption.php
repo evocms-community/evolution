@@ -11,10 +11,6 @@
 
 namespace Symfony\Component\Console\Input;
 
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Completion\CompletionInput;
-use Symfony\Component\Console\Completion\CompletionSuggestions;
-use Symfony\Component\Console\Completion\Suggestion;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
 
@@ -46,50 +42,34 @@ class InputOption
     public const VALUE_IS_ARRAY = 8;
 
     /**
-     * The option allows passing a negated variant (e.g. --ansi or --no-ansi).
+     * The option may have either positive or negative value (e.g. --ansi or --no-ansi).
      */
     public const VALUE_NEGATABLE = 16;
 
-    /**
-     * Mark the option as deprecated in help output. A message is printed when the command is executed.
-     */
-    public const DEPRECATED = 32;
+    private $name;
+    private $shortcut;
+    private $mode;
+    private $default;
+    private $description;
 
     /**
-     * Hide the option from command descriptors.
-     */
-    public const HIDDEN = 64;
-
-    private string $name;
-    private ?string $shortcut;
-    private int $mode;
-    private mixed $default;
-
-    /**
-     * @param string|string[]|null                                                          $shortcut        The shortcuts, can be null, a string of shortcuts delimited by | or an array of shortcuts
-     * @param int-mask-of<InputOption::*>|null                                              $mode            The option mode: One of the VALUE_* constants
-     * @param mixed                                                                         $default         The default value (must be null for self::VALUE_NONE)
-     * @param array|\Closure(CompletionInput,CompletionSuggestions):list<string|Suggestion> $suggestedValues The values used for input completion
+     * @param string|array|null                $shortcut The shortcuts, can be null, a string of shortcuts delimited by | or an array of shortcuts
+     * @param int|null                         $mode     The option mode: One of the VALUE_* constants
+     * @param string|bool|int|float|array|null $default  The default value (must be null for self::VALUE_NONE)
      *
      * @throws InvalidArgumentException If option mode is invalid or incompatible
      */
-    public function __construct(
-        string $name,
-        string|array|null $shortcut = null,
-        ?int $mode = null,
-        private string $description = '',
-        mixed $default = null,
-        private array|\Closure $suggestedValues = [],
-    ) {
+    public function __construct(string $name, $shortcut = null, ?int $mode = null, string $description = '', $default = null)
+    {
         if (str_starts_with($name, '--')) {
             $name = substr($name, 2);
         }
 
-        if (!$name) {
+        if (empty($name)) {
             throw new InvalidArgumentException('An option name cannot be empty.');
         }
 
-        if ('' === $shortcut || [] === $shortcut) {
+        if ('' === $shortcut || [] === $shortcut || false === $shortcut) {
             $shortcut = null;
         }
 
@@ -106,23 +86,17 @@ class InputOption
             }
         }
 
-        // If not explicitly marked as required or optional, we assume the value accepts no input
-        $mode = self::VALUE_REQUIRED === (self::VALUE_REQUIRED & $mode) || self::VALUE_OPTIONAL === (self::VALUE_OPTIONAL & $mode) ? $mode : (self::VALUE_NONE | $mode);
-        if ($mode >= (self::HIDDEN << 1) || $mode < 1) {
-            throw new InvalidArgumentException(\sprintf('Option mode "%s" is not valid.', $mode));
-        }
-
-        if (!\in_array($mode & (self::VALUE_NONE | self::VALUE_REQUIRED | self::VALUE_OPTIONAL), [self::VALUE_NONE, self::VALUE_REQUIRED, self::VALUE_OPTIONAL], true)) {
-            trigger_deprecation('symfony/console', '8.1', 'Option "%s" mode should be either none, required or optional.', $name);
+        if (null === $mode) {
+            $mode = self::VALUE_NONE;
+        } elseif ($mode >= (self::VALUE_NEGATABLE << 1) || $mode < 1) {
+            throw new InvalidArgumentException(sprintf('Option mode "%s" is not valid.', $mode));
         }
 
         $this->name = $name;
         $this->shortcut = $shortcut;
         $this->mode = $mode;
+        $this->description = $description;
 
-        if ($suggestedValues && !$this->acceptValue()) {
-            throw new LogicException('Cannot set suggested values if the option does not accept a value.');
-        }
         if ($this->isArray() && !$this->acceptValue()) {
             throw new InvalidArgumentException('Impossible to have an option mode VALUE_IS_ARRAY if the option does not accept a value.');
         }
@@ -135,16 +109,20 @@ class InputOption
 
     /**
      * Returns the option shortcut.
+     *
+     * @return string|null
      */
-    public function getShortcut(): ?string
+    public function getShortcut()
     {
         return $this->shortcut;
     }
 
     /**
      * Returns the option name.
+     *
+     * @return string
      */
-    public function getName(): string
+    public function getName()
     {
         return $this->name;
     }
@@ -154,7 +132,7 @@ class InputOption
      *
      * @return bool true if value mode is not self::VALUE_NONE, false otherwise
      */
-    public function acceptValue(): bool
+    public function acceptValue()
     {
         return $this->isValueRequired() || $this->isValueOptional();
     }
@@ -164,7 +142,7 @@ class InputOption
      *
      * @return bool true if value mode is self::VALUE_REQUIRED, false otherwise
      */
-    public function isValueRequired(): bool
+    public function isValueRequired()
     {
         return self::VALUE_REQUIRED === (self::VALUE_REQUIRED & $this->mode);
     }
@@ -174,7 +152,7 @@ class InputOption
      *
      * @return bool true if value mode is self::VALUE_OPTIONAL, false otherwise
      */
-    public function isValueOptional(): bool
+    public function isValueOptional()
     {
         return self::VALUE_OPTIONAL === (self::VALUE_OPTIONAL & $this->mode);
     }
@@ -184,52 +162,23 @@ class InputOption
      *
      * @return bool true if mode is self::VALUE_IS_ARRAY, false otherwise
      */
-    public function isArray(): bool
+    public function isArray()
     {
         return self::VALUE_IS_ARRAY === (self::VALUE_IS_ARRAY & $this->mode);
     }
 
-    /**
-     * Returns true if the option is deprecated.
-     *
-     * @return bool true if mode is self::DEPRECATED, false otherwise
-     */
-    public function isDeprecated(): bool
-    {
-        return self::DEPRECATED === (self::DEPRECATED & $this->mode);
-    }
-
-    /**
-     * Returns true if the option is hidden.
-     *
-     * @return bool true if mode is self::HIDDEN, false otherwise
-     */
-    public function isHidden(): bool
-    {
-        return self::HIDDEN === (self::HIDDEN & $this->mode);
-    }
-
-    /**
-     * Returns true if the option allows passing a negated variant.
-     *
-     * @return bool true if mode is self::VALUE_NEGATABLE, false otherwise
-     */
     public function isNegatable(): bool
     {
         return self::VALUE_NEGATABLE === (self::VALUE_NEGATABLE & $this->mode);
     }
 
     /**
-     * Sets the default value.
+     * @param string|bool|int|float|array|null $default
      */
-    public function setDefault(mixed $default): void
+    public function setDefault($default = null)
     {
-        if (self::VALUE_NONE === (self::VALUE_NONE & $this->mode) && !$this->isNegatable() && null !== $default) {
+        if (self::VALUE_NONE === (self::VALUE_NONE & $this->mode) && null !== $default) {
             throw new LogicException('Cannot set a default value when using InputOption::VALUE_NONE mode.');
-        }
-
-        if ($this->isNegatable() && null !== $default && !\is_bool($default)) {
-            throw new LogicException('A default value for a negatable option must be a boolean or null.');
         }
 
         if ($this->isArray()) {
@@ -245,48 +194,30 @@ class InputOption
 
     /**
      * Returns the default value.
+     *
+     * @return string|bool|int|float|array|null
      */
-    public function getDefault(): mixed
+    public function getDefault()
     {
         return $this->default;
     }
 
     /**
      * Returns the description text.
+     *
+     * @return string
      */
-    public function getDescription(): string
+    public function getDescription()
     {
         return $this->description;
     }
 
     /**
-     * Returns true if the option has values for input completion.
-     */
-    public function hasCompletion(): bool
-    {
-        return [] !== $this->suggestedValues;
-    }
-
-    /**
-     * Supplies suggestions when command resolves possible completion options for input.
-     *
-     * @see Command::complete()
-     */
-    public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
-    {
-        $values = $this->suggestedValues;
-        if ($values instanceof \Closure && !\is_array($values = $values($input, $suggestions))) {
-            throw new LogicException(\sprintf('Closure for option "%s" must return an array. Got "%s".', $this->name, get_debug_type($values)));
-        }
-        if ($values) {
-            $suggestions->suggestValues($values);
-        }
-    }
-
-    /**
      * Checks whether the given option equals this one.
+     *
+     * @return bool
      */
-    public function equals(self $option): bool
+    public function equals(self $option)
     {
         return $option->getName() === $this->getName()
             && $option->getShortcut() === $this->getShortcut()

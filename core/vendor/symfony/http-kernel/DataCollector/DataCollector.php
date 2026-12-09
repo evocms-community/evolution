@@ -28,22 +28,32 @@ use Symfony\Component\VarDumper\Cloner\VarCloner;
  */
 abstract class DataCollector implements DataCollectorInterface
 {
-    protected array|Data $data = [];
+    /**
+     * @var array|Data
+     */
+    protected $data = [];
 
-    private ClonerInterface $cloner;
+    /**
+     * @var ClonerInterface
+     */
+    private $cloner;
 
     /**
      * Converts the variable into a serializable Data instance.
      *
      * This array can be displayed in the template using
      * the VarDumper component.
+     *
+     * @param mixed $var
+     *
+     * @return Data
      */
-    protected function cloneVar(mixed $var): Data
+    protected function cloneVar($var)
     {
         if ($var instanceof Data) {
             return $var;
         }
-        if (!isset($this->cloner)) {
+        if (null === $this->cloner) {
             $this->cloner = new VarCloner();
             $this->cloner->setMaxItems(-1);
             $this->cloner->addCasters($this->getCasters());
@@ -55,10 +65,10 @@ abstract class DataCollector implements DataCollectorInterface
     /**
      * @return callable[] The casters to add to the cloner
      */
-    protected function getCasters(): array
+    protected function getCasters()
     {
-        return [
-            '*' => static function ($v, array $a, Stub $s, $isNested) {
+        $casters = [
+            '*' => function ($v, array $a, Stub $s, $isNested) {
                 if (!$v instanceof Stub) {
                     $b = $a;
                     foreach ($a as $k => $v) {
@@ -82,20 +92,33 @@ abstract class DataCollector implements DataCollectorInterface
                 return $a;
             },
         ] + ReflectionCaster::UNSET_CLOSURE_FILE_INFO;
+
+        return $casters;
     }
 
-    public function __serialize(): array
+    /**
+     * @return array
+     */
+    public function __sleep()
     {
-        return ['data' => $this->data];
+        return ['data'];
     }
 
-    public function __unserialize(array $data): void
+    public function __wakeup()
     {
-        $this->data = $data['data'] ?? $data["\0*\0data"];
     }
 
-    public function reset(): void
+    /**
+     * @internal to prevent implementing \Serializable
+     */
+    final protected function serialize()
     {
-        $this->data = [];
+    }
+
+    /**
+     * @internal to prevent implementing \Serializable
+     */
+    final protected function unserialize($data)
+    {
     }
 }

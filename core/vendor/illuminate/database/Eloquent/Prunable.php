@@ -2,43 +2,28 @@
 
 namespace Illuminate\Database\Eloquent;
 
-use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\ModelsPruned;
 use LogicException;
-use Throwable;
 
 trait Prunable
 {
     /**
      * Prune all prunable models in the database.
      *
+     * @param  int  $chunkSize
      * @return int
-     *
-     * @throws \Throwable
      */
     public function pruneAll(int $chunkSize = 1000)
     {
         $total = 0;
 
         $this->prunable()
-            ->when(static::isSoftDeletable(), function ($query) {
+            ->when(in_array(SoftDeletes::class, class_uses_recursive(get_class($this))), function ($query) {
                 $query->withTrashed();
             })->chunkById($chunkSize, function ($models) use (&$total) {
-                $models->each(function ($model) use (&$total) {
-                    try {
-                        $model->prune();
+                $models->each->prune();
 
-                        $total++;
-                    } catch (Throwable $e) {
-                        $handler = app(ExceptionHandler::class);
-
-                        if ($handler) {
-                            $handler->report($e);
-                        } else {
-                            throw $e;
-                        }
-                    }
-                });
+                $total += $models->count();
 
                 event(new ModelsPruned(static::class, $total));
             });
@@ -49,9 +34,7 @@ trait Prunable
     /**
      * Get the prunable model query.
      *
-     * @return \Illuminate\Database\Eloquent\Builder<static>
-     *
-     * @throws \LogicException
+     * @return \Illuminate\Database\Eloquent\Builder
      */
     public function prunable()
     {
@@ -67,9 +50,9 @@ trait Prunable
     {
         $this->pruning();
 
-        return static::isSoftDeletable()
-            ? $this->forceDelete()
-            : $this->delete();
+        return in_array(SoftDeletes::class, class_uses_recursive(get_class($this)))
+                ? $this->forceDelete()
+                : $this->delete();
     }
 
     /**

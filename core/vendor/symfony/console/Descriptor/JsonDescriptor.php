@@ -26,12 +26,18 @@ use Symfony\Component\Console\Input\InputOption;
  */
 class JsonDescriptor extends Descriptor
 {
-    protected function describeInputArgument(InputArgument $argument, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeInputArgument(InputArgument $argument, array $options = [])
     {
         $this->writeData($this->getInputArgumentData($argument), $options);
     }
 
-    protected function describeInputOption(InputOption $option, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeInputOption(InputOption $option, array $options = [])
     {
         $this->writeData($this->getInputOptionData($option), $options);
         if ($option->isNegatable()) {
@@ -39,24 +45,33 @@ class JsonDescriptor extends Descriptor
         }
     }
 
-    protected function describeInputDefinition(InputDefinition $definition, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeInputDefinition(InputDefinition $definition, array $options = [])
     {
-        $this->writeData($this->getInputDefinitionData($definition, $options), $options);
+        $this->writeData($this->getInputDefinitionData($definition), $options);
     }
 
-    protected function describeCommand(Command $command, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeCommand(Command $command, array $options = [])
     {
-        $this->writeData($this->getCommandData($command, $options), $options);
+        $this->writeData($this->getCommandData($command, $options['short'] ?? false), $options);
     }
 
-    protected function describeApplication(Application $application, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeApplication(Application $application, array $options = [])
     {
         $describedNamespace = $options['namespace'] ?? null;
         $description = new ApplicationDescription($application, $describedNamespace, true);
         $commands = [];
 
         foreach ($description->getCommands() as $command) {
-            $commands[] = $this->getCommandData($command, $options);
+            $commands[] = $this->getCommandData($command, $options['short'] ?? false);
         }
 
         $data = [];
@@ -81,7 +96,7 @@ class JsonDescriptor extends Descriptor
     /**
      * Writes data as json.
      */
-    private function writeData(array $data, array $options): void
+    private function writeData(array $data, array $options)
     {
         $flags = $options['json_encoding'] ?? 0;
 
@@ -107,24 +122,20 @@ class JsonDescriptor extends Descriptor
             'accept_value' => false,
             'is_value_required' => false,
             'is_multiple' => false,
-            'is_deprecated' => $option->isDeprecated(),
-            'is_hidden' => $option->isHidden(),
             'description' => 'Negate the "--'.$option->getName().'" option',
-            'default' => null === $option->getDefault() ? null : !$option->getDefault(),
+            'default' => false,
         ] : [
             'name' => '--'.$option->getName(),
-            'shortcut' => null !== $option->getShortcut() ? '-'.str_replace('|', '|-', $option->getShortcut()) : '',
+            'shortcut' => $option->getShortcut() ? '-'.str_replace('|', '|-', $option->getShortcut()) : '',
             'accept_value' => $option->acceptValue(),
             'is_value_required' => $option->isValueRequired(),
             'is_multiple' => $option->isArray(),
-            'is_deprecated' => $option->isDeprecated(),
-            'is_hidden' => $option->isHidden(),
             'description' => preg_replace('/\s*[\r\n]\s*/', ' ', $option->getDescription()),
             'default' => \INF === $option->getDefault() ? 'INF' : $option->getDefault(),
         ];
     }
 
-    private function getInputDefinitionData(InputDefinition $definition, array $options): array
+    private function getInputDefinitionData(InputDefinition $definition): array
     {
         $inputArguments = [];
         foreach ($definition->getArguments() as $name => $argument) {
@@ -132,7 +143,7 @@ class JsonDescriptor extends Descriptor
         }
 
         $inputOptions = [];
-        foreach ($this->removeHiddenOptions($definition->getOptions(), $options) as $name => $option) {
+        foreach ($definition->getOptions() as $name => $option) {
             $inputOptions[$name] = $this->getInputOptionData($option);
             if ($option->isNegatable()) {
                 $inputOptions['no-'.$name] = $this->getInputOptionData($option, true);
@@ -142,10 +153,8 @@ class JsonDescriptor extends Descriptor
         return ['arguments' => $inputArguments, 'options' => $inputOptions];
     }
 
-    private function getCommandData(Command $command, array $options = []): array
+    private function getCommandData(Command $command, bool $short = false): array
     {
-        $short = $options['short'] ?? false;
-
         $data = [
             'name' => $command->getName(),
             'description' => $command->getDescription(),
@@ -161,7 +170,7 @@ class JsonDescriptor extends Descriptor
             $data += [
                 'usage' => array_merge([$command->getSynopsis()], $command->getUsages(), $command->getAliases()),
                 'help' => $command->getProcessedHelp(),
-                'definition' => $this->getInputDefinitionData($command->getDefinition(), $options),
+                'definition' => $this->getInputDefinitionData($command->getDefinition()),
             ];
         }
 

@@ -2,72 +2,73 @@
 
 namespace Illuminate\Session;
 
-use RuntimeException;
 use SessionHandlerInterface;
 
 class NullSessionHandler implements SessionHandlerInterface
 {
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function open($savePath, $sessionName): bool
+    #[\ReturnTypeWillChange]
+    public function open($savePath, $sessionName)
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function close(): bool
+    #[\ReturnTypeWillChange]
+    public function close()
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return string|false
      */
-    public function create_sid(): string
-    {
-        return session_create_id() ?: throw new RuntimeException('Unable to create a session ID.');
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function validateId($id): bool
-    {
-        return true;
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function read($sessionId): string
+    #[\ReturnTypeWillChange]
+    public function read($sessionId)
     {
         return '';
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function write($sessionId, $data): bool
+    #[\ReturnTypeWillChange]
+    public function write($sessionId, $data)
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function destroy($sessionId): bool
+    #[\ReturnTypeWillChange]
+    public function destroy($sessionId)
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return int|false
      */
-    public function gc($lifetime): int
+    #[\ReturnTypeWillChange]
+    public function gc($lifetime)
     {
-        return 0;
+        return true;
     }
 }

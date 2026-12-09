@@ -4,7 +4,6 @@ namespace Illuminate\Container;
 
 use Countable;
 use IteratorAggregate;
-use Traversable;
 
 class RewindableGenerator implements Countable, IteratorAggregate
 {
@@ -25,7 +24,9 @@ class RewindableGenerator implements Countable, IteratorAggregate
     /**
      * Create a new generator instance.
      *
+     * @param  callable  $generator
      * @param  callable|int  $count
+     * @return void
      */
     public function __construct(callable $generator, $count)
     {
@@ -35,16 +36,22 @@ class RewindableGenerator implements Countable, IteratorAggregate
 
     /**
      * Get an iterator from the generator.
+     *
+     * @return mixed
      */
-    public function getIterator(): Traversable
+    #[\ReturnTypeWillChange]
+    public function getIterator()
     {
         return ($this->generator)();
     }
 
     /**
      * Get the total number of tagged services.
+     *
+     * @return int
      */
-    public function count(): int
+    #[\ReturnTypeWillChange]
+    public function count()
     {
         if (is_callable($count = $this->count)) {
             $this->count = $count();

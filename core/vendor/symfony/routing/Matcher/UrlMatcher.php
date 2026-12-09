@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\Routing\Matcher;
 
-use Symfony\Component\ExpressionLanguage\ConstantFunctionProvider;
 use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
@@ -33,52 +32,58 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
     public const REQUIREMENT_MISMATCH = 1;
     public const ROUTE_MATCH = 2;
 
+    /** @var RequestContext */
+    protected $context;
+
     /**
      * Collects HTTP methods that would be allowed for the request.
      */
-    protected array $allow = [];
+    protected $allow = [];
 
     /**
      * Collects URI schemes that would be allowed for the request.
      *
      * @internal
      */
-    protected array $allowSchemes = [];
+    protected $allowSchemes = [];
 
-    /**
-     * Collects URI schemes that would be allowed for the request before a trailing slash redirection took precedence.
-     *
-     * @internal
-     */
-    protected array $trailingSlashSchemes = [];
-
-    protected ?Request $request = null;
-    protected ExpressionLanguage $expressionLanguage;
+    protected $routes;
+    protected $request;
+    protected $expressionLanguage;
 
     /**
      * @var ExpressionFunctionProviderInterface[]
      */
-    protected array $expressionLanguageProviders = [];
+    protected $expressionLanguageProviders = [];
 
-    public function __construct(
-        protected RouteCollection $routes,
-        protected RequestContext $context,
-    ) {
+    public function __construct(RouteCollection $routes, RequestContext $context)
+    {
+        $this->routes = $routes;
+        $this->context = $context;
     }
 
-    public function setContext(RequestContext $context): void
+    /**
+     * {@inheritdoc}
+     */
+    public function setContext(RequestContext $context)
     {
         $this->context = $context;
     }
 
-    public function getContext(): RequestContext
+    /**
+     * {@inheritdoc}
+     */
+    public function getContext()
     {
         return $this->context;
     }
 
-    public function match(string $pathinfo): array
+    /**
+     * {@inheritdoc}
+     */
+    public function match(string $pathinfo)
     {
-        $this->allow = $this->allowSchemes = $this->trailingSlashSchemes = [];
+        $this->allow = $this->allowSchemes = [];
         $pathinfo = '' === ($pathinfo = rawurldecode($pathinfo)) ? '/' : $pathinfo;
 
         if ($ret = $this->matchCollection($pathinfo, $this->routes)) {
@@ -89,24 +94,24 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
             throw new NoConfigurationException();
         }
 
-        throw 0 < \count($this->allow) ? new MethodNotAllowedException(array_unique($this->allow)) : new ResourceNotFoundException(\sprintf('No routes found for "%s".', $pathinfo));
+        throw 0 < \count($this->allow) ? new MethodNotAllowedException(array_unique($this->allow)) : new ResourceNotFoundException(sprintf('No routes found for "%s".', $pathinfo));
     }
 
-    public function matchRequest(Request $request): array
+    /**
+     * {@inheritdoc}
+     */
+    public function matchRequest(Request $request)
     {
         $this->request = $request;
-        $originalContext = $this->context;
-        $this->context = (clone $originalContext)->fromRequest($request);
 
-        try {
-            return $this->match($request->getPathInfo());
-        } finally {
-            $this->context = $originalContext;
-            $this->request = null;
-        }
+        $ret = $this->match($request->getPathInfo());
+
+        $this->request = null;
+
+        return $ret;
     }
 
-    public function addExpressionLanguageProvider(ExpressionFunctionProviderInterface $provider): void
+    public function addExpressionLanguageProvider(ExpressionFunctionProviderInterface $provider)
     {
         $this->expressionLanguageProviders[] = $provider;
     }
@@ -116,14 +121,16 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
      *
      * @param string $pathinfo The path info to be parsed
      *
+     * @return array
+     *
      * @throws NoConfigurationException  If no routing configuration could be found
      * @throws ResourceNotFoundException If the resource could not be found
      * @throws MethodNotAllowedException If the resource was found but the request method is not allowed
      */
-    protected function matchCollection(string $pathinfo, RouteCollection $routes): array
+    protected function matchCollection(string $pathinfo, RouteCollection $routes)
     {
         // HEAD and GET are equivalent as per RFC
-        if ('HEAD' === $method = $requestMethod = $this->context->getMethod()) {
+        if ('HEAD' === $method = $this->context->getMethod()) {
             $method = 'GET';
         }
         $supportsTrailingSlash = 'GET' === $method && $this instanceof RedirectableUrlMatcherInterface;
@@ -148,7 +155,7 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
                 continue;
             }
 
-            $hasTrailingVar = $trimmedPathinfo !== $pathinfo && preg_match('#\{[\w\x80-\xFF]+\}/?$#', $route->getPath());
+            $hasTrailingVar = $trimmedPathinfo !== $pathinfo && preg_match('#\{\w+\}/?$#', $route->getPath());
 
             if ($hasTrailingVar && ($hasTrailingSlash || (null === $m = $matches[\count($compiledRoute->getPathVariables())] ?? null) || '/' !== ($m[-1] ?? '/')) && preg_match($regex, $trimmedPathinfo, $m)) {
                 if ($hasTrailingSlash) {
@@ -163,18 +170,14 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
                 continue;
             }
 
-            $attributes = $this->getAttributes($route, $name, array_replace($matches, $hostMatches));
-
-            $status = $this->handleRouteRequirements($pathinfo, $name, $route, $attributes);
+            $status = $this->handleRouteRequirements($pathinfo, $name, $route);
 
             if (self::REQUIREMENT_MISMATCH === $status[0]) {
                 continue;
             }
 
             if ('/' !== $pathinfo && !$hasTrailingVar && $hasTrailingSlash === ($trimmedPathinfo === $pathinfo)) {
-                if ($supportsTrailingSlash && (!$requiredMethods || \in_array('GET', $requiredMethods, true))) {
-                    $this->trailingSlashSchemes = $this->allowSchemes;
-
+                if ($supportsTrailingSlash && (!$requiredMethods || \in_array('GET', $requiredMethods))) {
                     return $this->allow = $this->allowSchemes = [];
                 }
                 continue;
@@ -185,12 +188,12 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
                 continue;
             }
 
-            if ($requiredMethods && !\in_array($method, $requiredMethods, true) && !\in_array($requestMethod, $requiredMethods, true)) {
+            if ($requiredMethods && !\in_array($method, $requiredMethods)) {
                 $this->allow = array_merge($this->allow, $requiredMethods);
                 continue;
             }
 
-            return array_replace($attributes, $status[1] ?? []);
+            return $this->getAttributes($route, $name, array_replace($matches, $hostMatches, $status[1] ?? []));
         }
 
         return [];
@@ -202,8 +205,10 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
      * As this method requires the Route object, it is not available
      * in matchers that do not have access to the matched Route instance
      * (like the PHP and Apache matcher dumpers).
+     *
+     * @return array
      */
-    protected function getAttributes(Route $route, string $name, array $attributes): array
+    protected function getAttributes(Route $route, string $name, array $attributes)
     {
         $defaults = $route->getDefaults();
         if (isset($defaults['_canonical_route'])) {
@@ -211,10 +216,6 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
             unset($defaults['_canonical_route']);
         }
         $attributes['_route'] = $name;
-
-        if ($mapping = $route->getOption('mapping')) {
-            $attributes['_route_mapping'] = $mapping;
-        }
 
         return $this->mergeDefaults($attributes, $defaults);
     }
@@ -224,14 +225,10 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
      *
      * @return array The first element represents the status, the second contains additional information
      */
-    protected function handleRouteRequirements(string $pathinfo, string $name, Route $route, array $routeParameters): array
+    protected function handleRouteRequirements(string $pathinfo, string $name, Route $route)
     {
         // expression condition
-        if ('' !== $route->getCondition() && !$this->getExpressionLanguage()->evaluate($route->getCondition(), [
-            'context' => $this->context,
-            'request' => $this->request ?: $this->createRequest($pathinfo),
-            'params' => $routeParameters,
-        ])) {
+        if ('' !== $route->getCondition() && !$this->getExpressionLanguage()->evaluate($route->getCondition(), ['context' => $this->context, 'request' => $this->request ?: $this->createRequest($pathinfo)])) {
             return [self::REQUIREMENT_MISMATCH, null];
         }
 
@@ -240,8 +237,10 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
 
     /**
      * Get merged default parameters.
+     *
+     * @return array
      */
-    protected function mergeDefaults(array $params, array $defaults): array
+    protected function mergeDefaults(array $params, array $defaults)
     {
         foreach ($params as $key => $value) {
             if (!\is_int($key) && null !== $value) {
@@ -252,13 +251,13 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
         return $defaults;
     }
 
-    protected function getExpressionLanguage(): ExpressionLanguage
+    protected function getExpressionLanguage()
     {
-        if (!isset($this->expressionLanguage)) {
+        if (null === $this->expressionLanguage) {
             if (!class_exists(ExpressionLanguage::class)) {
-                throw new \LogicException('Unable to use expressions as the Symfony ExpressionLanguage component is not installed. Try running "composer require symfony/expression-language".');
+                throw new \LogicException('Unable to use expressions as the Symfony ExpressionLanguage component is not installed.');
             }
-            $this->expressionLanguage = new ExpressionLanguage(null, class_exists(ConstantFunctionProvider::class) ? [new ConstantFunctionProvider(['*', '*::*']), ...$this->expressionLanguageProviders] : $this->expressionLanguageProviders);
+            $this->expressionLanguage = new ExpressionLanguage(null, $this->expressionLanguageProviders);
         }
 
         return $this->expressionLanguage;

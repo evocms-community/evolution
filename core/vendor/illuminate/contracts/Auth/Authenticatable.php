@@ -19,13 +19,6 @@ interface Authenticatable
     public function getAuthIdentifier();
 
     /**
-     * Get the name of the password attribute for the user.
-     *
-     * @return string
-     */
-    public function getAuthPasswordName();
-
-    /**
      * Get the password for the user.
      *
      * @return string
@@ -35,14 +28,14 @@ interface Authenticatable
     /**
      * Get the token value for the "remember me" session.
      *
-     * @return string|null
+     * @return string
      */
     public function getRememberToken();
 
     /**
      * Set the token value for the "remember me" session.
      *
-     * @param  string|null  $value
+     * @param  string  $value
      * @return void
      */
     public function setRememberToken($value);

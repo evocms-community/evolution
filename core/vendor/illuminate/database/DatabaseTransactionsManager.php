@@ -2,38 +2,23 @@
 
 namespace Illuminate\Database;
 
-use Illuminate\Support\Collection;
-
 class DatabaseTransactionsManager
 {
     /**
-     * All of the committed transactions.
+     * All of the recorded transactions.
      *
-     * @var \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
+     * @var \Illuminate\Support\Collection
      */
-    protected $committedTransactions;
-
-    /**
-     * All of the pending transactions.
-     *
-     * @var \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
-     */
-    protected $pendingTransactions;
-
-    /**
-     * The current transaction.
-     *
-     * @var array
-     */
-    protected $currentTransaction = [];
+    protected $transactions;
 
     /**
      * Create a new database transactions manager instance.
+     *
+     * @return void
      */
     public function __construct()
     {
-        $this->committedTransactions = new Collection;
-        $this->pendingTransactions = new Collection;
+        $this->transactions = collect();
     }
 
     /**
@@ -45,78 +30,8 @@ class DatabaseTransactionsManager
      */
     public function begin($connection, $level)
     {
-        $this->pendingTransactions->push(
-            $newTransaction = new DatabaseTransactionRecord(
-                $connection,
-                $level,
-                $this->currentTransaction[$connection] ?? null
-            )
-        );
-
-        $this->currentTransaction[$connection] = $newTransaction;
-    }
-
-    /**
-     * Commit the root database transaction and execute callbacks.
-     *
-     * @param  string  $connection
-     * @param  int  $levelBeingCommitted
-     * @param  int  $newTransactionLevel
-     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>|array{}
-     *
-     * @phpstan-return ($newTransactionLevel is 0 ? \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord> : \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>|array{})
-     */
-    public function commit($connection, $levelBeingCommitted, $newTransactionLevel)
-    {
-        $this->stageTransactions($connection, $levelBeingCommitted);
-
-        if (isset($this->currentTransaction[$connection])) {
-            $this->currentTransaction[$connection] = $this->currentTransaction[$connection]->parent;
-        }
-
-        if (! $this->afterCommitCallbacksShouldBeExecuted($newTransactionLevel) &&
-            $newTransactionLevel !== 0) {
-            return [];
-        }
-
-        // This method is only called when the root database transaction is committed so there
-        // shouldn't be any pending transactions, but going to clear them here anyways just
-        // in case. This method could be refactored to receive a level in the future too.
-        $this->pendingTransactions = $this->pendingTransactions->reject(
-            fn ($transaction) => $transaction->connection === $connection &&
-                $transaction->level >= $levelBeingCommitted
-        )->values();
-
-        [$forThisConnection, $forOtherConnections] = $this->committedTransactions->partition(
-            fn ($transaction) => $transaction->connection == $connection
-        );
-
-        $this->committedTransactions = $forOtherConnections->values();
-
-        $forThisConnection->map->executeCallbacks();
-
-        return $forThisConnection;
-    }
-
-    /**
-     * Move relevant pending transactions to a committed state.
-     *
-     * @param  string  $connection
-     * @param  int  $levelBeingCommitted
-     * @return void
-     */
-    public function stageTransactions($connection, $levelBeingCommitted)
-    {
-        $this->committedTransactions = $this->committedTransactions->merge(
-            $this->pendingTransactions->filter(
-                fn ($transaction) => $transaction->connection === $connection &&
-                                     $transaction->level >= $levelBeingCommitted
-            )
-        );
-
-        $this->pendingTransactions = $this->pendingTransactions->reject(
-            fn ($transaction) => $transaction->connection === $connection &&
-                                 $transaction->level >= $levelBeingCommitted
+        $this->transactions->push(
+            new DatabaseTransactionRecord($connection, $level)
         );
     }
 
@@ -124,85 +39,34 @@ class DatabaseTransactionsManager
      * Rollback the active database transaction.
      *
      * @param  string  $connection
-     * @param  int  $newTransactionLevel
+     * @param  int  $level
      * @return void
      */
-    public function rollback($connection, $newTransactionLevel)
+    public function rollback($connection, $level)
     {
-        if ($newTransactionLevel === 0) {
-            $this->removeAllTransactionsForConnection($connection);
-        } else {
-            $this->pendingTransactions = $this->pendingTransactions->reject(
-                fn ($transaction) => $transaction->connection == $connection &&
-                                     $transaction->level > $newTransactionLevel
-            )->values();
-
-            if ($this->currentTransaction) {
-                do {
-                    $this->removeCommittedTransactionsThatAreChildrenOf($this->currentTransaction[$connection]);
-
-                    $this->currentTransaction[$connection]->executeCallbacksForRollback();
-
-                    $this->currentTransaction[$connection] = $this->currentTransaction[$connection]->parent;
-                } while (
-                    isset($this->currentTransaction[$connection]) &&
-                    $this->currentTransaction[$connection]->level > $newTransactionLevel
-                );
-            }
-        }
+        $this->transactions = $this->transactions->reject(function ($transaction) use ($connection, $level) {
+            return $transaction->connection == $connection &&
+                   $transaction->level > $level;
+        })->values();
     }
 
     /**
-     * Remove all pending, completed, and current transactions for the given connection name.
+     * Commit the active database transaction.
      *
      * @param  string  $connection
      * @return void
      */
-    protected function removeAllTransactionsForConnection($connection)
+    public function commit($connection)
     {
-        $transactions = $this->committedTransactions->filter(
-            fn ($transaction) => $transaction->connection == $connection
+        [$forThisConnection, $forOtherConnections] = $this->transactions->partition(
+            function ($transaction) use ($connection) {
+                return $transaction->connection == $connection;
+            }
         );
 
-        for ($transaction = $this->currentTransaction[$connection] ?? null; isset($transaction); $transaction = $transaction->parent) {
-            $transactions->push($transaction);
-        }
+        $this->transactions = $forOtherConnections->values();
 
-        $transactions
-            ->sortByDesc(fn ($transaction) => $transaction->level)
-            ->each(fn ($transaction) => $transaction->executeCallbacksForRollback());
-
-        $this->currentTransaction[$connection] = null;
-
-        $this->pendingTransactions = $this->pendingTransactions->reject(
-            fn ($transaction) => $transaction->connection == $connection
-        )->values();
-
-        $this->committedTransactions = $this->committedTransactions->reject(
-            fn ($transaction) => $transaction->connection == $connection
-        )->values();
-    }
-
-    /**
-     * Remove all transactions that are children of the given transaction.
-     *
-     * @return void
-     */
-    protected function removeCommittedTransactionsThatAreChildrenOf(DatabaseTransactionRecord $transaction)
-    {
-        [$removedTransactions, $this->committedTransactions] = $this->committedTransactions->partition(
-            fn ($committed) => $committed->connection == $transaction->connection &&
-                               $committed->parent === $transaction
-        );
-
-        // There may be multiple deeply nested transactions that have already committed that we
-        // also need to remove. We will recurse down the children of all removed transaction
-        // instances until there are no more deeply nested child transactions for removal.
-        $removedTransactions->each(
-            fn ($transaction) => $this->removeCommittedTransactionsThatAreChildrenOf($transaction)
-        );
-
-        $removedTransactions->each(fn ($transaction) => $transaction->executeCallbacksForRollback());
+        $forThisConnection->map->executeCallbacks();
     }
 
     /**
@@ -213,64 +77,20 @@ class DatabaseTransactionsManager
      */
     public function addCallback($callback)
     {
-        if ($current = $this->callbackApplicableTransactions()->last()) {
+        if ($current = $this->transactions->last()) {
             return $current->addCallback($callback);
         }
 
-        $callback();
+        call_user_func($callback);
     }
 
     /**
-     * Register a callback for transaction rollback.
+     * Get all the transactions.
      *
-     * @param  callable  $callback
-     * @return void
+     * @return \Illuminate\Support\Collection
      */
-    public function addCallbackForRollback($callback)
+    public function getTransactions()
     {
-        if ($current = $this->callbackApplicableTransactions()->last()) {
-            return $current->addCallbackForRollback($callback);
-        }
-    }
-
-    /**
-     * Get the transactions that are applicable to callbacks.
-     *
-     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
-     */
-    public function callbackApplicableTransactions()
-    {
-        return $this->pendingTransactions;
-    }
-
-    /**
-     * Determine if after commit callbacks should be executed for the given transaction level.
-     *
-     * @param  int  $level
-     * @return bool
-     */
-    public function afterCommitCallbacksShouldBeExecuted($level)
-    {
-        return $level === 0;
-    }
-
-    /**
-     * Get all of the pending transactions.
-     *
-     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
-     */
-    public function getPendingTransactions()
-    {
-        return $this->pendingTransactions;
-    }
-
-    /**
-     * Get all of the committed transactions.
-     *
-     * @return \Illuminate\Support\Collection<int, \Illuminate\Database\DatabaseTransactionRecord>
-     */
-    public function getCommittedTransactions()
-    {
-        return $this->committedTransactions;
+        return $this->transactions;
     }
 }

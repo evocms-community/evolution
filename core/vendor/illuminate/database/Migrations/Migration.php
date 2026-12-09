@@ -27,12 +27,4 @@ abstract class Migration
     {
         return $this->connection;
     }
-
-    /**
-     * Determine if this migration should run.
-     */
-    public function shouldRun(): bool
-    {
-        return true;
-    }
 }

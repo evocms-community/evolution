@@ -21,13 +21,6 @@ class ResourceRegistrar
     protected $resourceDefaults = ['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'];
 
     /**
-     * The default actions for a singleton resource controller.
-     *
-     * @var string[]
-     */
-    protected $singletonResourceDefaults = ['show', 'edit', 'update'];
-
-    /**
      * The parameters set for this resource instance.
      *
      * @var array|string
@@ -60,6 +53,9 @@ class ResourceRegistrar
 
     /**
      * Create a new resource registrar instance.
+     *
+     * @param  \Illuminate\Routing\Router  $router
+     * @return void
      */
     public function __construct(Router $router)
     {
@@ -71,6 +67,7 @@ class ResourceRegistrar
      *
      * @param  string  $name
      * @param  string  $controller
+     * @param  array  $options
      * @return \Illuminate\Routing\RouteCollection
      */
     public function register($name, $controller, array $options = [])
@@ -82,7 +79,7 @@ class ResourceRegistrar
         // If the resource name contains a slash, we will assume the developer wishes to
         // register these resource routes with a prefix so we will set that up out of
         // the box so they don't have to mess with it. Otherwise, we will continue.
-        if (str_contains($name, '/')) {
+        if (Str::contains($name, '/')) {
             $this->prefixedResource($name, $controller, $options);
 
             return;
@@ -97,91 +94,9 @@ class ResourceRegistrar
 
         $collection = new RouteCollection;
 
-        $resourceMethods = $this->getResourceMethods($defaults, $options);
-
-        foreach ($resourceMethods as $m) {
-            $optionsForMethod = $options;
-
-            if (isset($optionsForMethod['middleware_for'][$m])) {
-                $optionsForMethod['middleware'] = $optionsForMethod['middleware_for'][$m];
-            }
-
-            if (isset($optionsForMethod['excluded_middleware_for'][$m])) {
-                $optionsForMethod['excluded_middleware'] = Router::uniqueMiddleware(array_merge(
-                    $optionsForMethod['excluded_middleware'] ?? [],
-                    $optionsForMethod['excluded_middleware_for'][$m]
-                ));
-            }
-
+        foreach ($this->getResourceMethods($defaults, $options) as $m) {
             $route = $this->{'addResource'.ucfirst($m)}(
-                $name, $base, $controller, $optionsForMethod
-            );
-
-            if (isset($options['bindingFields'])) {
-                $this->setResourceBindingFields($route, $options['bindingFields']);
-            }
-
-            if (isset($options['trashed']) &&
-                in_array($m, ! empty($options['trashed']) ? $options['trashed'] : array_intersect($resourceMethods, ['show', 'edit', 'update']))) {
-                $route->withTrashed();
-            }
-
-            $collection->add($route);
-        }
-
-        return $collection;
-    }
-
-    /**
-     * Route a singleton resource to a controller.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @return \Illuminate\Routing\RouteCollection
-     */
-    public function singleton($name, $controller, array $options = [])
-    {
-        if (isset($options['parameters']) && ! isset($this->parameters)) {
-            $this->parameters = $options['parameters'];
-        }
-
-        // If the resource name contains a slash, we will assume the developer wishes to
-        // register these singleton routes with a prefix so we will set that up out of
-        // the box so they don't have to mess with it. Otherwise, we will continue.
-        if (str_contains($name, '/')) {
-            $this->prefixedSingleton($name, $controller, $options);
-
-            return;
-        }
-
-        $defaults = $this->singletonResourceDefaults;
-
-        if (isset($options['creatable'])) {
-            $defaults = array_merge($defaults, ['create', 'store', 'destroy']);
-        } elseif (isset($options['destroyable'])) {
-            $defaults = array_merge($defaults, ['destroy']);
-        }
-
-        $collection = new RouteCollection;
-
-        $resourceMethods = $this->getResourceMethods($defaults, $options);
-
-        foreach ($resourceMethods as $m) {
-            $optionsForMethod = $options;
-
-            if (isset($optionsForMethod['middleware_for'][$m])) {
-                $optionsForMethod['middleware'] = $optionsForMethod['middleware_for'][$m];
-            }
-
-            if (isset($optionsForMethod['excluded_middleware_for'][$m])) {
-                $optionsForMethod['excluded_middleware'] = Router::uniqueMiddleware(array_merge(
-                    $optionsForMethod['excluded_middleware'] ?? [],
-                    $optionsForMethod['excluded_middleware_for'][$m]
-                ));
-            }
-
-            $route = $this->{'addSingleton'.ucfirst($m)}(
-                $name, $controller, $optionsForMethod
+                $name, $base, $controller, $options
             );
 
             if (isset($options['bindingFields'])) {
@@ -199,7 +114,8 @@ class ResourceRegistrar
      *
      * @param  string  $name
      * @param  string  $controller
-     * @return \Illuminate\Routing\Router
+     * @param  array  $options
+     * @return void
      */
     protected function prefixedResource($name, $controller, array $options)
     {
@@ -212,28 +128,7 @@ class ResourceRegistrar
             $me->resource($name, $controller, $options);
         };
 
-        return $this->router->group(['prefix' => $prefix], $callback);
-    }
-
-    /**
-     * Build a set of prefixed singleton routes.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @return \Illuminate\Routing\Router
-     */
-    protected function prefixedSingleton($name, $controller, array $options)
-    {
-        [$name, $prefix] = $this->getResourcePrefix($name);
-
-        // We need to extract the base resource from the resource name. Nested resources
-        // are supported in the framework, but we need to know what name to use for a
-        // place-holder on the route parameters, which should be the base resources.
-        $callback = function ($me) use ($name, $controller, $options) {
-            $me->singleton($name, $controller, $options);
-        };
-
-        return $this->router->group(['prefix' => $prefix], $callback);
+        return $this->router->group(compact('prefix'), $callback);
     }
 
     /**
@@ -273,7 +168,7 @@ class ResourceRegistrar
             $methods = array_diff($methods, (array) $options['except']);
         }
 
-        return array_values($methods);
+        return $methods;
     }
 
     /**
@@ -417,120 +312,6 @@ class ResourceRegistrar
     }
 
     /**
-     * Add the create method for a singleton route.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @param  array  $options
-     * @return \Illuminate\Routing\Route
-     */
-    protected function addSingletonCreate($name, $controller, $options)
-    {
-        $uri = $this->getResourceUri($name).'/'.static::$verbs['create'];
-
-        unset($options['missing']);
-
-        $action = $this->getResourceAction($name, $controller, 'create', $options);
-
-        return $this->router->get($uri, $action);
-    }
-
-    /**
-     * Add the store method for a singleton route.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @param  array  $options
-     * @return \Illuminate\Routing\Route
-     */
-    protected function addSingletonStore($name, $controller, $options)
-    {
-        $uri = $this->getResourceUri($name);
-
-        unset($options['missing']);
-
-        $action = $this->getResourceAction($name, $controller, 'store', $options);
-
-        return $this->router->post($uri, $action);
-    }
-
-    /**
-     * Add the show method for a singleton route.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @param  array  $options
-     * @return \Illuminate\Routing\Route
-     */
-    protected function addSingletonShow($name, $controller, $options)
-    {
-        $uri = $this->getResourceUri($name);
-
-        unset($options['missing']);
-
-        $action = $this->getResourceAction($name, $controller, 'show', $options);
-
-        return $this->router->get($uri, $action);
-    }
-
-    /**
-     * Add the edit method for a singleton route.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @param  array  $options
-     * @return \Illuminate\Routing\Route
-     */
-    protected function addSingletonEdit($name, $controller, $options)
-    {
-        $name = $this->getShallowName($name, $options);
-
-        $uri = $this->getResourceUri($name).'/'.static::$verbs['edit'];
-
-        $action = $this->getResourceAction($name, $controller, 'edit', $options);
-
-        return $this->router->get($uri, $action);
-    }
-
-    /**
-     * Add the update method for a singleton route.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @param  array  $options
-     * @return \Illuminate\Routing\Route
-     */
-    protected function addSingletonUpdate($name, $controller, $options)
-    {
-        $name = $this->getShallowName($name, $options);
-
-        $uri = $this->getResourceUri($name);
-
-        $action = $this->getResourceAction($name, $controller, 'update', $options);
-
-        return $this->router->match(['PUT', 'PATCH'], $uri, $action);
-    }
-
-    /**
-     * Add the destroy method for a singleton route.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @param  array  $options
-     * @return \Illuminate\Routing\Route
-     */
-    protected function addSingletonDestroy($name, $controller, $options)
-    {
-        $name = $this->getShallowName($name, $options);
-
-        $uri = $this->getResourceUri($name);
-
-        $action = $this->getResourceAction($name, $controller, 'destroy', $options);
-
-        return $this->router->delete($uri, $action);
-    }
-
-    /**
      * Get the name for a given resource with shallowness applied when applicable.
      *
      * @param  string  $name
@@ -540,8 +321,8 @@ class ResourceRegistrar
     protected function getShallowName($name, $options)
     {
         return isset($options['shallow']) && $options['shallow']
-            ? last(explode('.', $name))
-            : $name;
+                    ? last(explode('.', $name))
+                    : $name;
     }
 
     /**
@@ -570,7 +351,7 @@ class ResourceRegistrar
      */
     public function getResourceUri($resource)
     {
-        if (! str_contains($resource, '.')) {
+        if (! Str::contains($resource, '.')) {
             return $resource;
         }
 
@@ -587,6 +368,7 @@ class ResourceRegistrar
     /**
      * Get the URI for a nested resource segment array.
      *
+     * @param  array  $segments
      * @return string
      */
     protected function getNestedResourceUri(array $segments)
@@ -649,13 +431,6 @@ class ResourceRegistrar
             $action['missing'] = $options['missing'];
         }
 
-        if (isset($options['metadata'])) {
-            $action['metadata'] = RouteGroup::mergeMetadata(
-                $action['metadata'] ?? [],
-                $options['metadata']
-            );
-        }
-
         return $action;
     }
 
@@ -714,6 +489,7 @@ class ResourceRegistrar
     /**
      * Set the global parameter mapping.
      *
+     * @param  array  $parameters
      * @return void
      */
     public static function setParameters(array $parameters = [])
@@ -724,14 +500,15 @@ class ResourceRegistrar
     /**
      * Get or set the action verbs used in the resource URIs.
      *
+     * @param  array  $verbs
      * @return array
      */
     public static function verbs(array $verbs = [])
     {
         if (empty($verbs)) {
             return static::$verbs;
+        } else {
+            static::$verbs = array_merge(static::$verbs, $verbs);
         }
-
-        static::$verbs = array_merge(static::$verbs, $verbs);
     }
 }

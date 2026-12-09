@@ -12,16 +12,33 @@
 namespace Symfony\Component\HttpKernel\DependencyInjection;
 
 use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass as BaseMergeExtensionConfigurationPass;
-
-trigger_deprecation('symfony/http-kernel', '8.1', 'The "%s" class is deprecated, use "%s" from the DependencyInjection component instead.', MergeExtensionConfigurationPass::class, BaseMergeExtensionConfigurationPass::class);
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * Ensures certain extensions are always loaded.
  *
  * @author Kris Wallsmith <kris@symfony.com>
- *
- * @deprecated since Symfony 8.1, use MergeExtensionConfigurationPass from the DependencyInjection component instead
  */
 class MergeExtensionConfigurationPass extends BaseMergeExtensionConfigurationPass
 {
+    private $extensions;
+
+    /**
+     * @param string[] $extensions
+     */
+    public function __construct(array $extensions)
+    {
+        $this->extensions = $extensions;
+    }
+
+    public function process(ContainerBuilder $container)
+    {
+        foreach ($this->extensions as $extension) {
+            if (!\count($container->getExtensionConfig($extension))) {
+                $container->loadFromExtension($extension, []);
+            }
+        }
+
+        parent::process($container);
+    }
 }

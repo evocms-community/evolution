@@ -13,11 +13,7 @@ namespace Symfony\Component\Routing\Loader;
 
 use Symfony\Component\Config\Loader\FileLoader;
 use Symfony\Component\Config\Resource\FileResource;
-use Symfony\Component\Routing\Exception\InvalidArgumentException;
-use Symfony\Component\Routing\Loader\Configurator\Routes;
-use Symfony\Component\Routing\Loader\Configurator\RoutesReference;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
-use Symfony\Component\Routing\Loader\Configurator\Traits\GlobResourceTrait;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -31,62 +27,59 @@ use Symfony\Component\Routing\RouteCollection;
  */
 class PhpFileLoader extends FileLoader
 {
-    use ContentLoaderTrait;
-    use GlobResourceTrait;
-
     /**
      * Loads a PHP file.
+     *
+     * @param string      $file A PHP file path
+     * @param string|null $type The resource type
+     *
+     * @return RouteCollection
      */
-    public function load(mixed $file, ?string $type = null): RouteCollection
+    public function load($file, ?string $type = null)
     {
         $path = $this->locator->locate($file);
         $this->setCurrentDir(\dirname($path));
-
-        // Expose RoutesReference::config() as Routes::config()
-        if (!class_exists(Routes::class)) {
-            class_alias(RoutesReference::class, Routes::class);
-        }
 
         // the closure forbids access to the private scope in the included file
         $loader = $this;
         $load = \Closure::bind(static function ($file) use ($loader) {
             return include $file;
-        }, null, null);
+        }, null, ProtectedPhpFileLoader::class);
 
-        $fileResource = new FileResource($path);
-
-        if (1 === $result = $load($path)) {
-            $result = null;
-        }
+        $result = $load($path);
 
         if (\is_object($result) && \is_callable($result)) {
             $collection = $this->callConfigurator($result, $path, $file);
-        } elseif (\is_array($result)) {
-            $collection = new RouteCollection();
-            $this->loadContent($collection, $result, $path, $file);
-        } elseif (!($collection = $result) instanceof RouteCollection) {
-            throw new InvalidArgumentException(\sprintf('The return value in config file "%s" is expected to be a RouteCollection, an array or a configurator callable, but got "%s".', $path, get_debug_type($result)));
+        } else {
+            $collection = $result;
         }
 
-        $collection->addResource($fileResource);
+        $collection->addResource(new FileResource($path));
 
         return $collection;
     }
 
-    public function supports(mixed $resource, ?string $type = null): bool
+    /**
+     * {@inheritdoc}
+     */
+    public function supports($resource, ?string $type = null)
     {
         return \is_string($resource) && 'php' === pathinfo($resource, \PATHINFO_EXTENSION) && (!$type || 'php' === $type);
     }
 
-    /**
-     * @param-immediately-invoked-callable $callback
-     */
-    protected function callConfigurator(callable $callback, string $path, string $file): RouteCollection
+    protected function callConfigurator(callable $result, string $path, string $file): RouteCollection
     {
         $collection = new RouteCollection();
 
-        $callback(new RoutingConfigurator($collection, $this, $path, $file, $this->env));
+        $result(new RoutingConfigurator($collection, $this, $path, $file, $this->env));
 
         return $collection;
     }
+}
+
+/**
+ * @internal
+ */
+final class ProtectedPhpFileLoader extends PhpFileLoader
+{
 }

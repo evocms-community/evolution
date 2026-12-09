@@ -6,7 +6,6 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Reflector;
 use InvalidArgumentException;
 use LogicException;
-use RuntimeException;
 use Throwable;
 
 class CallbackEvent extends Event
@@ -14,7 +13,7 @@ class CallbackEvent extends Event
     /**
      * The callback to call.
      *
-     * @var string|callable
+     * @var string
      */
     protected $callback;
 
@@ -26,24 +25,13 @@ class CallbackEvent extends Event
     protected $parameters;
 
     /**
-     * The result of the callback's execution.
-     *
-     * @var mixed
-     */
-    protected $result;
-
-    /**
-     * The exception that was thrown when calling the callback, if any.
-     *
-     * @var \Throwable|null
-     */
-    protected $exception;
-
-    /**
      * Create a new event instance.
      *
-     * @param  string|callable  $callback
+     * @param  \Illuminate\Console\Scheduling\EventMutex  $mutex
+     * @param  string  $callback
+     * @param  array  $parameters
      * @param  \DateTimeZone|string|null  $timezone
+     * @return void
      *
      * @throws \InvalidArgumentException
      */
@@ -62,80 +50,70 @@ class CallbackEvent extends Event
     }
 
     /**
-     * Run the callback event.
+     * Run the given event.
      *
+     * @param  \Illuminate\Contracts\Container\Container  $container
      * @return mixed
      *
-     * @throws \Throwable
+     * @throws \Exception
      */
     public function run(Container $container)
     {
-        parent::run($container);
-
-        if ($this->exception) {
-            throw $this->exception;
+        if ($this->description && $this->withoutOverlapping &&
+            ! $this->mutex->create($this)) {
+            return;
         }
 
-        return $this->result;
-    }
+        $pid = getmypid();
 
-    /**
-     * Determine if the event should skip because another process is overlapping.
-     *
-     * @return bool
-     */
-    public function shouldSkipDueToOverlapping()
-    {
-        return $this->description && parent::shouldSkipDueToOverlapping();
-    }
+        register_shutdown_function(function () use ($pid) {
+            if ($pid === getmypid()) {
+                $this->removeMutex();
+            }
+        });
 
-    /**
-     * Indicate that the callback should run in the background.
-     *
-     * @return void
-     *
-     * @throws \RuntimeException
-     */
-    public function runInBackground()
-    {
-        throw new RuntimeException('Scheduled closures can not be run in the background.');
-    }
-
-    /**
-     * Run the callback.
-     *
-     * @param  \Illuminate\Contracts\Container\Container  $container
-     * @return int
-     */
-    protected function execute($container)
-    {
-        $this->exception = null;
+        parent::callBeforeCallbacks($container);
 
         try {
-            $this->result = is_object($this->callback)
-                ? $container->call([$this->callback, '__invoke'], $this->parameters)
-                : $container->call($this->callback, $this->parameters);
+            $response = is_object($this->callback)
+                        ? $container->call([$this->callback, '__invoke'], $this->parameters)
+                        : $container->call($this->callback, $this->parameters);
 
-            return $this->result === false ? 1 : 0;
+            $this->exitCode = $response === false ? 1 : 0;
         } catch (Throwable $e) {
-            $this->exception = $e;
+            $this->exitCode = 1;
 
-            return 1;
+            throw $e;
+        } finally {
+            $this->removeMutex();
+
+            parent::callAfterCallbacks($container);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Clear the mutex for the event.
+     *
+     * @return void
+     */
+    protected function removeMutex()
+    {
+        if ($this->description && $this->withoutOverlapping) {
+            $this->mutex->forget($this);
         }
     }
 
     /**
      * Do not allow the event to overlap each other.
      *
-     * The expiration time of the underlying cache lock may be specified in minutes.
-     *
      * @param  int  $expiresAt
-     * @param  bool  $releaseOnTerminationSignals
      * @return $this
      *
      * @throws \LogicException
      */
-    public function withoutOverlapping($expiresAt = 1440, $releaseOnTerminationSignals = true)
+    public function withoutOverlapping($expiresAt = 1440)
     {
         if (! isset($this->description)) {
             throw new LogicException(
@@ -143,7 +121,13 @@ class CallbackEvent extends Event
             );
         }
 
-        return parent::withoutOverlapping($expiresAt, $releaseOnTerminationSignals);
+        $this->withoutOverlapping = true;
+
+        $this->expiresAt = $expiresAt;
+
+        return $this->skip(function () {
+            return $this->mutex->exists($this);
+        });
     }
 
     /**
@@ -161,7 +145,19 @@ class CallbackEvent extends Event
             );
         }
 
-        return parent::onOneServer();
+        $this->onOneServer = true;
+
+        return $this;
+    }
+
+    /**
+     * Get the mutex name for the scheduled command.
+     *
+     * @return string
+     */
+    public function mutexName()
+    {
+        return 'framework/schedule-'.sha1($this->description);
     }
 
     /**
@@ -176,27 +172,5 @@ class CallbackEvent extends Event
         }
 
         return is_string($this->callback) ? $this->callback : 'Callback';
-    }
-
-    /**
-     * Get the mutex name for the scheduled command.
-     *
-     * @return string
-     */
-    public function mutexName()
-    {
-        return 'framework/schedule-'.sha1($this->description ?? '');
-    }
-
-    /**
-     * Clear the mutex for the event.
-     *
-     * @return void
-     */
-    protected function removeMutex()
-    {
-        if ($this->description) {
-            parent::removeMutex();
-        }
     }
 }

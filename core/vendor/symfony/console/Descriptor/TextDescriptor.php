@@ -15,12 +15,9 @@ use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Helper;
-use Symfony\Component\Console\Helper\OutputWrapper;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\StreamOutput;
-use Symfony\Component\Console\Terminal;
 
 /**
  * Text descriptor.
@@ -31,47 +28,36 @@ use Symfony\Component\Console\Terminal;
  */
 class TextDescriptor extends Descriptor
 {
-    private const MIN_DESCRIPTION_WIDTH = 20;
-    private const FALLBACK_DESCRIPTION_INDENT = 6;
-
-    protected function describeInputArgument(InputArgument $argument, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeInputArgument(InputArgument $argument, array $options = [])
     {
         if (null !== $argument->getDefault() && (!\is_array($argument->getDefault()) || \count($argument->getDefault()))) {
-            $default = \sprintf('<comment> [default: %s]</comment>', $this->formatDefaultValue($argument->getDefault()));
+            $default = sprintf('<comment> [default: %s]</comment>', $this->formatDefaultValue($argument->getDefault()));
         } else {
             $default = '';
         }
 
         $totalWidth = $options['total_width'] ?? Helper::width($argument->getName());
-        $spacingWidth = $totalWidth - Helper::width($argument->getName());
-        $terminalWidth = $this->getTerminalWidth($options);
+        $spacingWidth = $totalWidth - \strlen($argument->getName());
 
-        $description = preg_replace('/\s*[\r\n]\s*/', "\n", $argument->getDescription());
-        $fullDescription = $description.$default;
-
-        // + 4 = 2 spaces before <info>, 2 spaces after </info>
-        $descriptionIndent = $totalWidth + 4;
-        $availableWidth = $terminalWidth - $descriptionIndent;
-
-        if ($availableWidth >= self::MIN_DESCRIPTION_WIDTH) {
-            $this->writeText(\sprintf('  <info>%s</info>  %s%s',
-                $argument->getName(),
-                str_repeat(' ', $spacingWidth),
-                $this->wrapText($fullDescription, $availableWidth, $descriptionIndent)
-            ), $options);
-        } else {
-            $this->writeText(\sprintf("  <info>%s</info>\n%s%s",
-                $argument->getName(),
-                str_repeat(' ', self::FALLBACK_DESCRIPTION_INDENT),
-                $this->wrapText($fullDescription, max(1, $terminalWidth - self::FALLBACK_DESCRIPTION_INDENT), self::FALLBACK_DESCRIPTION_INDENT)
-            ), $options);
-        }
+        $this->writeText(sprintf('  <info>%s</info>  %s%s%s',
+            $argument->getName(),
+            str_repeat(' ', $spacingWidth),
+            // + 4 = 2 spaces before <info>, 2 spaces after </info>
+            preg_replace('/\s*[\r\n]\s*/', "\n".str_repeat(' ', $totalWidth + 4), $argument->getDescription()),
+            $default
+        ), $options);
     }
 
-    protected function describeInputOption(InputOption $option, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeInputOption(InputOption $option, array $options = [])
     {
         if ($option->acceptValue() && null !== $option->getDefault() && (!\is_array($option->getDefault()) || \count($option->getDefault()))) {
-            $default = \sprintf('<comment> [default: %s]</comment>', $this->formatDefaultValue($option->getDefault()));
+            $default = sprintf('<comment> [default: %s]</comment>', $this->formatDefaultValue($option->getDefault()));
         } else {
             $default = '';
         }
@@ -86,57 +72,51 @@ class TextDescriptor extends Descriptor
         }
 
         $totalWidth = $options['total_width'] ?? $this->calculateTotalWidthForOptions([$option]);
-        $synopsis = \sprintf('%s%s',
-            null !== $option->getShortcut() ? \sprintf('-%s, ', $option->getShortcut()) : '    ',
-            \sprintf($option->isNegatable() ? '--%1$s|--no-%1$s' : '--%1$s%2$s', $option->getName(), $value)
+        $synopsis = sprintf('%s%s',
+            $option->getShortcut() ? sprintf('-%s, ', $option->getShortcut()) : '    ',
+            sprintf($option->isNegatable() ? '--%1$s|--no-%1$s' : '--%1$s%2$s', $option->getName(), $value)
         );
 
         $spacingWidth = $totalWidth - Helper::width($synopsis);
-        $terminalWidth = $this->getTerminalWidth($options);
 
-        $synopsis = \sprintf('<%1$s>%2$s</%1$s>', $option->isDeprecated() ? 'fg=gray' : 'info', $synopsis);
-
-        $prefix = ($option->isDeprecated() ? '[deprecated] ' : '').($option->isHidden() ? '[hidden] ' : '');
-        $description = preg_replace('/\s*[\r\n]\s*/', "\n", trim($prefix.$option->getDescription()));
-        $fullDescription = $description.$default.($option->isArray() ? '<comment> (multiple values allowed)</comment>' : '');
-
-        // + 4 = 2 spaces before the synopsis, 2 spaces after it
-        $descriptionIndent = $totalWidth + 4;
-        $availableWidth = $terminalWidth - $descriptionIndent;
-
-        if ($availableWidth >= self::MIN_DESCRIPTION_WIDTH) {
-            $this->writeText(\sprintf('  %s  %s%s', $synopsis, str_repeat(' ', $spacingWidth), $this->wrapText($fullDescription, $availableWidth, $descriptionIndent)), $options);
-        } else {
-            $this->writeText(\sprintf("  %s\n%s%s", $synopsis, str_repeat(' ', self::FALLBACK_DESCRIPTION_INDENT), $this->wrapText($fullDescription, max(1, $terminalWidth - self::FALLBACK_DESCRIPTION_INDENT), self::FALLBACK_DESCRIPTION_INDENT)), $options);
-        }
+        $this->writeText(sprintf('  <info>%s</info>  %s%s%s%s',
+            $synopsis,
+            str_repeat(' ', $spacingWidth),
+            // + 4 = 2 spaces before <info>, 2 spaces after </info>
+            preg_replace('/\s*[\r\n]\s*/', "\n".str_repeat(' ', $totalWidth + 4), $option->getDescription()),
+            $default,
+            $option->isArray() ? '<comment> (multiple values allowed)</comment>' : ''
+        ), $options);
     }
 
-    protected function describeInputDefinition(InputDefinition $definition, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeInputDefinition(InputDefinition $definition, array $options = [])
     {
-        $inputArguments = $definition->getArguments();
-        $inputOptions = $this->removeHiddenOptions($definition->getOptions(), $options);
-        $totalWidth = $this->calculateTotalWidthForOptions($inputOptions);
-        foreach ($inputArguments as $argument) {
+        $totalWidth = $this->calculateTotalWidthForOptions($definition->getOptions());
+        foreach ($definition->getArguments() as $argument) {
             $totalWidth = max($totalWidth, Helper::width($argument->getName()));
         }
 
-        if ($inputArguments) {
+        if ($definition->getArguments()) {
             $this->writeText('<comment>Arguments:</comment>', $options);
             $this->writeText("\n");
-            foreach ($inputArguments as $argument) {
+            foreach ($definition->getArguments() as $argument) {
                 $this->describeInputArgument($argument, array_merge($options, ['total_width' => $totalWidth]));
                 $this->writeText("\n");
             }
         }
 
-        if ($inputOptions) {
-            if ($inputArguments) {
-                $this->writeText("\n");
-            }
+        if ($definition->getArguments() && $definition->getOptions()) {
+            $this->writeText("\n");
+        }
+
+        if ($definition->getOptions()) {
             $laterOptions = [];
 
             $this->writeText('<comment>Options:</comment>', $options);
-            foreach ($inputOptions as $option) {
+            foreach ($definition->getOptions() as $option) {
                 if (\strlen($option->getShortcut() ?? '') > 1) {
                     $laterOptions[] = $option;
                     continue;
@@ -151,15 +131,17 @@ class TextDescriptor extends Descriptor
         }
     }
 
-    protected function describeCommand(Command $command, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    protected function describeCommand(Command $command, array $options = [])
     {
         $command->mergeApplicationDefinition(false);
-        $terminalWidth = $this->getTerminalWidth($options);
 
         if ($description = $command->getDescription()) {
             $this->writeText('<comment>Description:</comment>', $options);
             $this->writeText("\n");
-            $this->writeText('  '.$this->wrapText($description, $terminalWidth - 2, 2));
+            $this->writeText('  '.$description);
             $this->writeText("\n\n");
         }
 
@@ -171,7 +153,7 @@ class TextDescriptor extends Descriptor
         $this->writeText("\n");
 
         $definition = $command->getDefinition();
-        if ($this->removeHiddenOptions($definition->getOptions(), $options) || $definition->getArguments()) {
+        if ($definition->getOptions() || $definition->getArguments()) {
             $this->writeText("\n");
             $this->describeInputDefinition($definition, $options);
             $this->writeText("\n");
@@ -182,45 +164,15 @@ class TextDescriptor extends Descriptor
             $this->writeText("\n");
             $this->writeText('<comment>Help:</comment>', $options);
             $this->writeText("\n");
-            $this->writeText('  '.$this->wrapText($help, $terminalWidth - 2, 2), $options);
-            $this->writeText("\n");
-        }
-
-        if (($application = $command->getApplication()) && ($path = $command->getName()) && $children = $this->getSubCommands($application, $path)) {
-            $width = max(array_map(Helper::width(...), array_keys($children)));
-
-            $this->writeText("\n<comment>Available sub-commands:</comment>", $options);
-            foreach ($children as $segment => $childDescription) {
-                $this->writeText("\n");
-                $this->writeText(\sprintf('  <info>%s</info>%s%s', $segment, str_repeat(' ', $width - Helper::width($segment) + 2), $childDescription), $options);
-            }
+            $this->writeText('  '.str_replace("\n", "\n  ", $help), $options);
             $this->writeText("\n");
         }
     }
 
     /**
-     * @return array<string, string> the sub-command segments below the given path, with their description
+     * {@inheritdoc}
      */
-    private function getSubCommands(Application $application, string $path): array
-    {
-        $prefix = $path.':';
-        $children = [];
-        foreach ($application->all($path) as $name => $child) {
-            if ($name !== $child->getName() || $child->isHidden()) {
-                continue;
-            }
-            $segment = explode(':', substr($name, \strlen($prefix)))[0];
-            if ($prefix.$segment === $name) {
-                $children[$segment] = $child->getDescription();
-            } else {
-                $children[$segment] ??= '';
-            }
-        }
-
-        return $children;
-    }
-
-    protected function describeApplication(Application $application, array $options = []): void
+    protected function describeApplication(Application $application, array $options = [])
     {
         $describedNamespace = $options['namespace'] ?? null;
         $description = new ApplicationDescription($application, $describedNamespace);
@@ -229,12 +181,10 @@ class TextDescriptor extends Descriptor
             $width = $this->getColumnWidth($description->getCommands());
 
             foreach ($description->getCommands() as $command) {
-                $this->writeText(\sprintf("%-{$width}s %s", $command->getName(), $command->getDescription()), $options);
+                $this->writeText(sprintf("%-{$width}s %s", $command->getName(), $command->getDescription()), $options);
                 $this->writeText("\n");
             }
         } else {
-            $terminalWidth = $this->getTerminalWidth($options);
-
             if ('' != $help = $application->getHelp()) {
                 $this->writeText("$help\n\n", $options);
             }
@@ -249,21 +199,6 @@ class TextDescriptor extends Descriptor
 
             $commands = $description->getCommands();
             $namespaces = $description->getNamespaces();
-
-            if (!$describedNamespace) {
-                // a registered command collapses the tree below its name
-                foreach (array_keys($commands) as $name) {
-                    $prefix = '';
-                    foreach (explode(':', $name) as $segment) {
-                        if ('' !== $prefix && isset($commands[$prefix])) {
-                            unset($commands[$name]);
-                            break;
-                        }
-                        $prefix = '' === $prefix ? $segment : $prefix.':'.$segment;
-                    }
-                }
-            }
-
             if ($describedNamespace && $namespaces) {
                 // make sure all alias commands are included when describing a specific namespace
                 $describedNamespaceInfo = reset($namespaces);
@@ -273,16 +208,20 @@ class TextDescriptor extends Descriptor
             }
 
             // calculate max. width based on available commands per namespace
-            $width = $this->getColumnWidth(array_merge(...array_values(array_map(static fn ($namespace) => array_intersect($namespace['commands'], array_keys($commands)), array_values($namespaces)))));
+            $width = $this->getColumnWidth(array_merge(...array_values(array_map(function ($namespace) use ($commands) {
+                return array_intersect($namespace['commands'], array_keys($commands));
+            }, array_values($namespaces)))));
 
             if ($describedNamespace) {
-                $this->writeText(\sprintf('<comment>Available commands for the "%s" namespace:</comment>', $describedNamespace), $options);
+                $this->writeText(sprintf('<comment>Available commands for the "%s" namespace:</comment>', $describedNamespace), $options);
             } else {
                 $this->writeText('<comment>Available commands:</comment>', $options);
             }
 
             foreach ($namespaces as $namespace) {
-                $namespace['commands'] = array_filter($namespace['commands'], static fn ($name) => isset($commands[$name]));
+                $namespace['commands'] = array_filter($namespace['commands'], function ($name) use ($commands) {
+                    return isset($commands[$name]);
+                });
 
                 if (!$namespace['commands']) {
                     continue;
@@ -298,15 +237,7 @@ class TextDescriptor extends Descriptor
                     $spacingWidth = $width - Helper::width($name);
                     $command = $commands[$name];
                     $commandAliases = $name === $command->getName() ? $this->getCommandAliasesText($command) : '';
-                    $cmdDescription = $commandAliases.$command->getDescription();
-                    $descriptionIndent = $width + 2;
-                    $availableWidth = $terminalWidth - $descriptionIndent;
-
-                    if ($availableWidth > 0) {
-                        $cmdDescription = $this->wrapText($cmdDescription, $availableWidth, $descriptionIndent);
-                    }
-
-                    $this->writeText(\sprintf('  <info>%s</info>%s%s', $name, str_repeat(' ', $spacingWidth), $cmdDescription), $options);
+                    $this->writeText(sprintf('  <info>%s</info>%s%s', $name, str_repeat(' ', $spacingWidth), $commandAliases.$command->getDescription()), $options);
                 }
             }
 
@@ -314,7 +245,10 @@ class TextDescriptor extends Descriptor
         }
     }
 
-    private function writeText(string $content, array $options = []): void
+    /**
+     * {@inheritdoc}
+     */
+    private function writeText(string $content, array $options = [])
     {
         $this->write(
             isset($options['raw_text']) && $options['raw_text'] ? strip_tags($content) : $content,
@@ -339,8 +273,10 @@ class TextDescriptor extends Descriptor
 
     /**
      * Formats input option/argument default value.
+     *
+     * @param mixed $default
      */
-    private function formatDefaultValue(mixed $default): string
+    private function formatDefaultValue($default): string
     {
         if (\INF === $default) {
             return 'INF';
@@ -401,31 +337,5 @@ class TextDescriptor extends Descriptor
         }
 
         return $totalWidth;
-    }
-
-    private function getTerminalWidth(array $options): int
-    {
-        if (isset($options['terminal_width'])) {
-            return $options['terminal_width'];
-        }
-
-        if ($this->output instanceof StreamOutput && stream_isatty($this->output->getStream())) {
-            return (new Terminal())->getWidth();
-        }
-
-        return \PHP_INT_MAX;
-    }
-
-    private function wrapText(string $text, int $width, int $indent): string
-    {
-        // 65535 is the PCRE quantifier limit OutputWrapper builds its pattern from; wider means no wrapping anyway
-        if ($width > 0 && $width <= 65535) {
-            // measures the visible width: formatter tags and multibyte characters do not count
-            $text = (new OutputWrapper())->wrap($text, $width);
-        }
-
-        $text = str_replace("\r\n", "\n", $text);
-
-        return str_replace("\n", "\n".str_repeat(' ', $indent), $text);
     }
 }

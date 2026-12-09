@@ -2,26 +2,16 @@
 
 namespace Illuminate\Bus;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Container\Container;
-use Illuminate\Support\Str;
-use Illuminate\Support\Testing\Fakes\BatchFake;
 
 trait Batchable
 {
     /**
      * The batch ID (if applicable).
      *
-     * @var string|null
+     * @var string
      */
     public $batchId;
-
-    /**
-     * The fake batch, if applicable.
-     *
-     * @var \Illuminate\Support\Testing\Fakes\BatchFake|null
-     */
-    private $fakeBatch;
 
     /**
      * Get the batch instance for the job, if applicable.
@@ -30,12 +20,8 @@ trait Batchable
      */
     public function batch()
     {
-        if ($this->fakeBatch) {
-            return $this->fakeBatch;
-        }
-
         if ($this->batchId) {
-            return Container::getInstance()->make(BatchRepository::class)?->find($this->batchId);
+            return Container::getInstance()->make(BatchRepository::class)->find($this->batchId);
         }
     }
 
@@ -48,12 +34,13 @@ trait Batchable
     {
         $batch = $this->batch();
 
-        return $batch && ! $batch->finished() && ! $batch->cancelled();
+        return $batch && ! $batch->cancelled();
     }
 
     /**
      * Set the batch ID on the job.
      *
+     * @param  string  $batchId
      * @return $this
      */
     public function withBatchId(string $batchId)
@@ -61,37 +48,5 @@ trait Batchable
         $this->batchId = $batchId;
 
         return $this;
-    }
-
-    /**
-     * Indicate that the job should use a fake batch.
-     *
-     * @return array{0: $this, 1: \Illuminate\Support\Testing\Fakes\BatchFake}
-     */
-    public function withFakeBatch(string $id = '',
-                                  string $name = '',
-                                  int $totalJobs = 0,
-                                  int $pendingJobs = 0,
-                                  int $failedJobs = 0,
-                                  array $failedJobIds = [],
-                                  array $options = [],
-                                  ?CarbonImmutable $createdAt = null,
-                                  ?CarbonImmutable $cancelledAt = null,
-                                  ?CarbonImmutable $finishedAt = null)
-    {
-        $this->fakeBatch = new BatchFake(
-            empty($id) ? (string) Str::uuid() : $id,
-            $name,
-            $totalJobs,
-            $pendingJobs,
-            $failedJobs,
-            $failedJobIds,
-            $options,
-            $createdAt ?? CarbonImmutable::now(),
-            $cancelledAt,
-            $finishedAt,
-        );
-
-        return [$this, $this->fakeBatch];
     }
 }

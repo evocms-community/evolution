@@ -13,21 +13,18 @@ namespace Symfony\Component\Mime\Header;
 
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
-use Symfony\Component\Mime\Group;
 
 /**
  * A Mailbox list MIME Header for something like From, To, Cc, and Bcc (one or more named addresses).
- *
- * An entry is either a mailbox or, since RFC 6854, a group of mailboxes (RFC 5322, 3.4).
  *
  * @author Chris Corbyn
  */
 final class MailboxListHeader extends AbstractHeader
 {
-    private array $addresses = [];
+    private $addresses = [];
 
     /**
-     * @param array<Address|Group> $addresses
+     * @param Address[] $addresses
      */
     public function __construct(string $name, array $addresses)
     {
@@ -37,36 +34,17 @@ final class MailboxListHeader extends AbstractHeader
     }
 
     /**
-     * Normalizes an address-list, where an entry is either a mailbox or a group.
-     *
-     * @param array<Address|Group|string> $addresses
-     *
-     * @return list<Address|Group>
+     * @param Address[] $body
      *
      * @throws RfcComplianceException
      */
-    public static function createAddressList(array $addresses): array
-    {
-        $list = [];
-        foreach ($addresses as $address) {
-            $list[] = $address instanceof Group ? $address : Address::create($address);
-        }
-
-        return $list;
-    }
-
-    /**
-     * @param array<Address|Group> $body
-     *
-     * @throws RfcComplianceException
-     */
-    public function setBody(mixed $body): void
+    public function setBody($body)
     {
         $this->setAddresses($body);
     }
 
     /**
-     * @return list<Address>
+     * @return Address[]
      *
      * @throws RfcComplianceException
      */
@@ -78,11 +56,11 @@ final class MailboxListHeader extends AbstractHeader
     /**
      * Sets a list of addresses to be shown in this Header.
      *
-     * @param array<Address|Group> $addresses
+     * @param Address[] $addresses
      *
      * @throws RfcComplianceException
      */
-    public function setAddresses(array $addresses): void
+    public function setAddresses(array $addresses)
     {
         $this->addresses = [];
         $this->addAddresses($addresses);
@@ -91,11 +69,11 @@ final class MailboxListHeader extends AbstractHeader
     /**
      * Sets a list of addresses to be shown in this Header.
      *
-     * @param array<Address|Group> $addresses
+     * @param Address[] $addresses
      *
      * @throws RfcComplianceException
      */
-    public function addAddresses(array $addresses): void
+    public function addAddresses(array $addresses)
     {
         foreach ($addresses as $address) {
             $this->addAddress($address);
@@ -105,44 +83,21 @@ final class MailboxListHeader extends AbstractHeader
     /**
      * @throws RfcComplianceException
      */
-    public function addAddress(Address|Group $address): void
+    public function addAddress(Address $address)
     {
         $this->addresses[] = $address;
     }
 
     /**
-     * Gets every mailbox of this Header, the members of its groups included.
-     *
-     * @return list<Address>
+     * @return Address[]
      */
     public function getAddresses(): array
-    {
-        $mailboxes = [];
-        foreach ($this->addresses as $address) {
-            if ($address instanceof Group) {
-                foreach ($address->getAddresses() as $mailbox) {
-                    $mailboxes[] = $mailbox;
-                }
-            } else {
-                $mailboxes[] = $address;
-            }
-        }
-
-        return $mailboxes;
-    }
-
-    /**
-     * Gets the address-list of this Header, where an entry is either a mailbox or a group.
-     *
-     * @return list<Address|Group>
-     */
-    public function getAddressList(): array
     {
         return $this->addresses;
     }
 
     /**
-     * Gets the full mailbox list of this Header as an array of valid RFC 5322 strings.
+     * Gets the full mailbox list of this Header as an array of valid RFC 2822 strings.
      *
      * @return string[]
      *
@@ -152,19 +107,11 @@ final class MailboxListHeader extends AbstractHeader
     {
         $strings = [];
         foreach ($this->addresses as $address) {
-            if (!$address instanceof Group) {
-                $strings[] = $this->createMailboxString($address, !$strings);
-
-                continue;
+            $str = $address->getEncodedAddress();
+            if ($name = $address->getName()) {
+                $str = $this->createPhrase($this, $name, $this->getCharset(), !$strings).' <'.$str.'>';
             }
-
-            $name = $this->createPhrase($this, $address->getName(), $this->getCharset(), !$strings);
-            $mailboxes = [];
-            foreach ($address->getAddresses() as $mailbox) {
-                $mailboxes[] = $this->createMailboxString($mailbox, false);
-            }
-
-            $strings[] = $mailboxes ? $name.': '.implode(', ', $mailboxes).';' : $name.':;';
+            $strings[] = $str;
         }
 
         return $strings;
@@ -176,24 +123,11 @@ final class MailboxListHeader extends AbstractHeader
     }
 
     /**
-     * @throws RfcComplianceException
-     */
-    private function createMailboxString(Address $address, bool $shorten): string
-    {
-        $str = $address->getEncodedAddress();
-        if ('' !== $name = $address->getName()) {
-            $str = $this->createPhrase($this, $name, $this->getCharset(), $shorten).' <'.$str.'>';
-        }
-
-        return $str;
-    }
-
-    /**
      * Redefine the encoding requirements for addresses.
      *
      * All "specials" must be encoded as the full header value will not be quoted
      *
-     * @see RFC 5322 3.2.3
+     * @see RFC 2822 3.2.1
      */
     protected function tokenNeedsEncoding(string $token): bool
     {

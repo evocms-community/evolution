@@ -11,10 +11,6 @@
 
 namespace Symfony\Component\Console\Input;
 
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Completion\CompletionInput;
-use Symfony\Component\Console\Completion\CompletionSuggestions;
-use Symfony\Component\Console\Completion\Suggestion;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
 
@@ -25,59 +21,44 @@ use Symfony\Component\Console\Exception\LogicException;
  */
 class InputArgument
 {
-    /**
-     * Providing an argument is required (e.g. just 'app:foo' is not allowed).
-     */
     public const REQUIRED = 1;
-
-    /**
-     * Providing an argument is optional (e.g. 'app:foo' and 'app:foo bar' are both allowed). This is the default behavior of arguments.
-     */
     public const OPTIONAL = 2;
-
-    /**
-     * The argument accepts multiple values and turn them into an array (e.g. 'app:foo bar baz' will result in value ['bar', 'baz']).
-     */
     public const IS_ARRAY = 4;
 
-    private int $mode;
-    private mixed $default;
+    private $name;
+    private $mode;
+    private $default;
+    private $description;
 
     /**
-     * @param string                                                                        $name            The argument name
-     * @param int-mask-of<InputArgument::*>|null                                            $mode            The argument mode: a bit mask of self::REQUIRED, self::OPTIONAL and self::IS_ARRAY
-     * @param string                                                                        $description     A description text
-     * @param mixed                                                                         $default         The default value (for self::OPTIONAL mode only)
-     * @param array|\Closure(CompletionInput,CompletionSuggestions):list<string|Suggestion> $suggestedValues The values used for input completion
+     * @param string                           $name        The argument name
+     * @param int|null                         $mode        The argument mode: a bit mask of self::REQUIRED, self::OPTIONAL and self::IS_ARRAY
+     * @param string                           $description A description text
+     * @param string|bool|int|float|array|null $default     The default value (for self::OPTIONAL mode only)
      *
      * @throws InvalidArgumentException When argument mode is not valid
      */
-    public function __construct(
-        private string $name,
-        ?int $mode = null,
-        private string $description = '',
-        mixed $default = null,
-        private \Closure|array $suggestedValues = [],
-    ) {
-        // If not explicitly marked as required, we assume the value to be optional
-        $mode = self::REQUIRED === (self::REQUIRED & $mode) ? $mode : (self::OPTIONAL | $mode);
-        if ($mode >= (self::IS_ARRAY << 1) || $mode < 1) {
-            throw new InvalidArgumentException(\sprintf('Argument mode "%s" is not valid.', $mode));
+    public function __construct(string $name, ?int $mode = null, string $description = '', $default = null)
+    {
+        if (null === $mode) {
+            $mode = self::OPTIONAL;
+        } elseif ($mode > 7 || $mode < 1) {
+            throw new InvalidArgumentException(sprintf('Argument mode "%s" is not valid.', $mode));
         }
 
-        if ((self::REQUIRED | self::OPTIONAL) === ((self::REQUIRED | self::OPTIONAL) & $mode)) {
-            trigger_deprecation('symfony/console', '8.1', 'Argument "%s" mode should specify either required or optional.', $name);
-        }
-
+        $this->name = $name;
         $this->mode = $mode;
+        $this->description = $description;
 
         $this->setDefault($default);
     }
 
     /**
      * Returns the argument name.
+     *
+     * @return string
      */
-    public function getName(): string
+    public function getName()
     {
         return $this->name;
     }
@@ -87,7 +68,7 @@ class InputArgument
      *
      * @return bool true if parameter mode is self::REQUIRED, false otherwise
      */
-    public function isRequired(): bool
+    public function isRequired()
     {
         return self::REQUIRED === (self::REQUIRED & $this->mode);
     }
@@ -97,15 +78,19 @@ class InputArgument
      *
      * @return bool true if mode is self::IS_ARRAY, false otherwise
      */
-    public function isArray(): bool
+    public function isArray()
     {
         return self::IS_ARRAY === (self::IS_ARRAY & $this->mode);
     }
 
     /**
      * Sets the default value.
+     *
+     * @param string|bool|int|float|array|null $default
+     *
+     * @throws LogicException When incorrect default value is given
      */
-    public function setDefault(mixed $default): void
+    public function setDefault($default = null)
     {
         if ($this->isRequired() && null !== $default) {
             throw new LogicException('Cannot set a default value except for InputArgument::OPTIONAL mode.');
@@ -124,40 +109,20 @@ class InputArgument
 
     /**
      * Returns the default value.
+     *
+     * @return string|bool|int|float|array|null
      */
-    public function getDefault(): mixed
+    public function getDefault()
     {
         return $this->default;
     }
 
     /**
-     * Returns true if the argument has values for input completion.
-     */
-    public function hasCompletion(): bool
-    {
-        return [] !== $this->suggestedValues;
-    }
-
-    /**
-     * Supplies suggestions when command resolves possible completion options for input.
-     *
-     * @see Command::complete()
-     */
-    public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
-    {
-        $values = $this->suggestedValues;
-        if ($values instanceof \Closure && !\is_array($values = $values($input, $suggestions))) {
-            throw new LogicException(\sprintf('Closure for argument "%s" must return an array. Got "%s".', $this->name, get_debug_type($values)));
-        }
-        if ($values) {
-            $suggestions->suggestValues($values);
-        }
-    }
-
-    /**
      * Returns the description text.
+     *
+     * @return string
      */
-    public function getDescription(): string
+    public function getDescription()
     {
         return $this->description;
     }

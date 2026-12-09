@@ -2,43 +2,24 @@
 
 namespace Illuminate\Http\Client;
 
-use Closure;
-use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\Cookie\CookieJar;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Exception\ResponseException;
 use GuzzleHttp\Exception\TransferException;
 use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
-use GuzzleHttp\Promise\EachPromise;
-use GuzzleHttp\Promise\PromiseInterface;
-use GuzzleHttp\Psr7\Utils;
-use GuzzleHttp\UriTemplate\UriTemplate;
-use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Http\Client\Events\ConnectionFailed;
 use Illuminate\Http\Client\Events\RequestSending;
 use Illuminate\Http\Client\Events\ResponseReceived;
-use Illuminate\Http\Client\Promises\FluentPromise;
-use Illuminate\Http\Client\Promises\LazyPromise;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use Illuminate\Support\Stringable;
 use Illuminate\Support\Traits\Conditionable;
 use Illuminate\Support\Traits\Macroable;
-use InvalidArgumentException;
-use JsonSerializable;
 use Psr\Http\Message\MessageInterface;
 use Psr\Http\Message\RequestInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\StreamInterface;
 use Symfony\Component\VarDumper\VarDumper;
-use Throwable;
 
-/**
- * @template TAsync of bool = false
- */
 class PendingRequest
 {
     use Conditionable, Macroable;
@@ -53,16 +34,9 @@ class PendingRequest
     /**
      * The Guzzle client instance.
      *
-     * @var \GuzzleHttp\Client|null
+     * @var \GuzzleHttp\Client
      */
     protected $client;
-
-    /**
-     * The Guzzle HTTP handler.
-     *
-     * @var callable
-     */
-    protected $handler;
 
     /**
      * The base URL for the request.
@@ -70,13 +44,6 @@ class PendingRequest
      * @var string
      */
     protected $baseUrl = '';
-
-    /**
-     * The parameters that can be substituted into the URL.
-     *
-     * @var array
-     */
-    protected $urlParameters = [];
 
     /**
      * The request body format.
@@ -88,7 +55,7 @@ class PendingRequest
     /**
      * The raw body for the request.
      *
-     * @var \Psr\Http\Message\StreamInterface|string
+     * @var string
      */
     protected $pendingBody;
 
@@ -102,14 +69,14 @@ class PendingRequest
     /**
      * The request cookies.
      *
-     * @var \GuzzleHttp\Cookie\CookieJar
+     * @var array
      */
     protected $cookies;
 
     /**
      * The transfer stats for the request.
      *
-     * @var \GuzzleHttp\TransferStats
+     * \GuzzleHttp\TransferStats
      */
     protected $transferStats;
 
@@ -121,44 +88,23 @@ class PendingRequest
     protected $options = [];
 
     /**
-     * A callback to run when throwing if a server or client error occurs.
-     *
-     * @var \Closure
-     */
-    protected $throwCallback;
-
-    /**
-     * A callback to check if an exception should be thrown when a server or client error occurs.
-     *
-     * @var \Closure
-     */
-    protected $throwIfCallback;
-
-    /**
      * The number of times to try the request.
      *
-     * @var array<int, int>|int
+     * @var int
      */
     protected $tries = 1;
 
     /**
      * The number of milliseconds to wait between retries.
      *
-     * @var (Closure(int, mixed): int)|int
+     * @var int
      */
     protected $retryDelay = 100;
 
     /**
-     * Whether to throw an exception when all retries fail.
-     *
-     * @var bool
-     */
-    protected $retryThrow = true;
-
-    /**
      * The callback that will determine if the request should be retried.
      *
-     * @var (callable(\Throwable, static, string|null): bool)|null
+     * @var callable|null
      */
     protected $retryWhenCallback = null;
 
@@ -170,32 +116,11 @@ class PendingRequest
     protected $beforeSendingCallbacks;
 
     /**
-     * The callbacks that should execute after the Laravel Response is built.
-     *
-     * @var \Illuminate\Support\Collection<int, (callable(\Illuminate\Http\Client\Response, \Illuminate\Http\Client\Request): \Illuminate\Http\Client\Response|null)>
-     */
-    protected $afterResponseCallbacks;
-
-    /**
      * The stub callables that will handle requests.
      *
      * @var \Illuminate\Support\Collection|null
      */
     protected $stubCallbacks;
-
-    /**
-     * Indicates that an exception should be thrown if any request is not faked.
-     *
-     * @var bool
-     */
-    protected $preventStrayRequests = false;
-
-    /**
-     * A list of URL patterns that are allowed to bypass the stray request guard.
-     *
-     * @var array<int, string>
-     */
-    protected $allowedStrayRequestUrls = [];
 
     /**
      * The middleware callables added by users that will handle requests.
@@ -207,16 +132,9 @@ class PendingRequest
     /**
      * Whether the requests should be asynchronous.
      *
-     * @var TAsync
+     * @var bool
      */
     protected $async = false;
-
-    /**
-     * The attributes to track with the request.
-     *
-     * @var array<array-key, mixed>
-     */
-    protected $attributes = [];
 
     /**
      * The pending request promise.
@@ -233,11 +151,11 @@ class PendingRequest
     protected $request;
 
     /**
-     * The Guzzle request options that are mergeable via array_merge_recursive.
+     * The Guzzle request options that are mergable via array_merge_recursive.
      *
      * @var array
      */
-    protected $mergeableOptions = [
+    protected $mergableOptions = [
         'cookies',
         'form_params',
         'headers',
@@ -247,44 +165,34 @@ class PendingRequest
     ];
 
     /**
-     * The length at which request exceptions will be truncated.
-     *
-     * @var int<1, max>|false|null
-     */
-    protected $truncateExceptionsAt = null;
-
-    /**
      * Create a new HTTP Client instance.
      *
-     * @param  array  $middleware
+     * @param  \Illuminate\Http\Client\Factory|null  $factory
+     * @return void
      */
-    public function __construct(?Factory $factory = null, $middleware = [])
+    public function __construct(Factory $factory = null)
     {
         $this->factory = $factory;
-        $this->middleware = new Collection($middleware);
+        $this->middleware = new Collection;
 
         $this->asJson();
 
         $this->options = [
-            'connect_timeout' => 10,
-            'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT,
             'http_errors' => false,
-            'timeout' => 30,
         ];
 
-        $this->beforeSendingCallbacks = new Collection([static function (Request $request, array $options, PendingRequest $pendingRequest) {
+        $this->beforeSendingCallbacks = collect([function (Request $request, array $options, PendingRequest $pendingRequest) {
             $pendingRequest->request = $request;
             $pendingRequest->cookies = $options['cookies'];
 
             $pendingRequest->dispatchRequestSendingEvent();
         }]);
-
-        $this->afterResponseCallbacks = new Collection();
     }
 
     /**
      * Set the base URL for the pending request.
      *
+     * @param  string  $url
      * @return $this
      */
     public function baseUrl(string $url)
@@ -297,17 +205,13 @@ class PendingRequest
     /**
      * Attach a raw body to the request.
      *
-     * @param  \Psr\Http\Message\StreamInterface|string  $content
+     * @param  string  $content
      * @param  string  $contentType
      * @return $this
      */
-    public function withBody($content, $contentType = 'application/json')
+    public function withBody($content, $contentType)
     {
         $this->bodyFormat('body');
-
-        $content = $this->normalizeRequestOptionValue($content);
-
-        $this->ensureValidRequestBody($content);
 
         $this->pendingBody = $content;
 
@@ -342,6 +246,7 @@ class PendingRequest
      * @param  string|array  $name
      * @param  string|resource  $contents
      * @param  string|null  $filename
+     * @param  array  $headers
      * @return $this
      */
     public function attach($name, $contents = '', $filename = null, array $headers = [])
@@ -356,17 +261,12 @@ class PendingRequest
 
         $this->asMultipart();
 
-        $file = [
+        $this->pendingFiles[] = array_filter([
             'name' => $name,
             'contents' => $contents,
             'headers' => $headers,
-        ];
-
-        if ($filename !== null) {
-            $file['filename'] = $filename;
-        }
-
-        $this->pendingFiles[] = $file;
+            'filename' => $filename,
+        ]);
 
         return $this;
     }
@@ -384,39 +284,25 @@ class PendingRequest
     /**
      * Specify the body format of the request.
      *
+     * @param  string  $format
      * @return $this
      */
     public function bodyFormat(string $format)
     {
-        $this->bodyFormat = $format;
-
-        return $this;
-    }
-
-    /**
-     * Set the given query parameters in the request URI.
-     *
-     * @return $this
-     */
-    public function withQueryParameters(array $parameters)
-    {
-        $this->options = array_merge_recursive($this->options, [
-            'query' => $parameters,
-        ]);
-
-        return $this;
+        return tap($this, function ($request) use ($format) {
+            $this->bodyFormat = $format;
+        });
     }
 
     /**
      * Specify the request's content type.
      *
+     * @param  string  $contentType
      * @return $this
      */
     public function contentType(string $contentType)
     {
-        $this->options['headers']['Content-Type'] = $contentType;
-
-        return $this;
+        return $this->withHeaders(['Content-Type' => $contentType]);
     }
 
     /**
@@ -443,51 +329,30 @@ class PendingRequest
     /**
      * Add the given headers to the request.
      *
+     * @param  array  $headers
      * @return $this
      */
     public function withHeaders(array $headers)
     {
-        $this->options = array_merge_recursive($this->options, [
-            'headers' => $headers,
-        ]);
-
-        return $this;
-    }
-
-    /**
-     * Add the given header to the request.
-     *
-     * @param  string  $name
-     * @param  mixed  $value
-     * @return $this
-     */
-    public function withHeader($name, $value)
-    {
-        return $this->withHeaders([$name => $value]);
-    }
-
-    /**
-     * Replace the given headers on the request.
-     *
-     * @return $this
-     */
-    public function replaceHeaders(array $headers)
-    {
-        $this->options['headers'] = array_merge($this->options['headers'] ?? [], $headers);
-
-        return $this;
+        return tap($this, function ($request) use ($headers) {
+            return $this->options = array_merge_recursive($this->options, [
+                'headers' => $headers,
+            ]);
+        });
     }
 
     /**
      * Specify the basic authentication username and password for the request.
      *
+     * @param  string  $username
+     * @param  string  $password
      * @return $this
      */
-    public function withBasicAuth(string $username, #[\SensitiveParameter] string $password)
+    public function withBasicAuth(string $username, string $password)
     {
-        $this->options['auth'] = [$username, $password];
-
-        return $this;
+        return tap($this, function ($request) use ($username, $password) {
+            return $this->options['auth'] = [$username, $password];
+        });
     }
 
     /**
@@ -497,25 +362,11 @@ class PendingRequest
      * @param  string  $password
      * @return $this
      */
-    public function withDigestAuth($username, #[\SensitiveParameter] $password)
+    public function withDigestAuth($username, $password)
     {
-        $this->options['auth'] = [$username, $password, 'digest'];
-
-        return $this;
-    }
-
-    /**
-     * Specify the NTLM authentication username and password for the request.
-     *
-     * @param  string  $username
-     * @param  string  $password
-     * @return $this
-     */
-    public function withNtlmAuth($username, #[\SensitiveParameter] $password)
-    {
-        $this->options['auth'] = [$username, $password, 'ntlm'];
-
-        return $this;
+        return tap($this, function ($request) use ($username, $password) {
+            return $this->options['auth'] = [$username, $password, 'digest'];
+        });
     }
 
     /**
@@ -525,62 +376,40 @@ class PendingRequest
      * @param  string  $type
      * @return $this
      */
-    public function withToken(#[\SensitiveParameter] $token, $type = 'Bearer')
+    public function withToken($token, $type = 'Bearer')
     {
-        $this->options['headers']['Authorization'] = trim($type.' '.$token);
-
-        return $this;
+        return tap($this, function ($request) use ($token, $type) {
+            return $this->options['headers']['Authorization'] = trim($type.' '.$token);
+        });
     }
 
     /**
      * Specify the user agent for the request.
      *
-     * @param  string|bool  $userAgent
+     * @param  string  $userAgent
      * @return $this
      */
     public function withUserAgent($userAgent)
     {
-        $this->options['headers']['User-Agent'] = trim($userAgent);
-
-        return $this;
-    }
-
-    /**
-     * Specify the URL parameters that can be substituted into the request URL.
-     *
-     * @return $this
-     */
-    public function withUrlParameters(array $parameters = [])
-    {
-        $this->urlParameters = array_merge($this->urlParameters, $parameters);
-
-        return $this;
+        return tap($this, function ($request) use ($userAgent) {
+            return $this->options['headers']['User-Agent'] = trim($userAgent);
+        });
     }
 
     /**
      * Specify the cookies that should be included with the request.
      *
+     * @param  array  $cookies
+     * @param  string  $domain
      * @return $this
      */
     public function withCookies(array $cookies, string $domain)
     {
-        $this->options = array_merge_recursive($this->options, [
-            'cookies' => CookieJar::fromArray($cookies, $domain),
-        ]);
-
-        return $this;
-    }
-
-    /**
-     * Specify the maximum number of redirects to allow.
-     *
-     * @return $this
-     */
-    public function maxRedirects(int $max)
-    {
-        $this->options['allow_redirects']['max'] = $max;
-
-        return $this;
+        return tap($this, function ($request) use ($cookies, $domain) {
+            return $this->options = array_merge_recursive($this->options, [
+                'cookies' => CookieJar::fromArray($cookies, $domain),
+            ]);
+        });
     }
 
     /**
@@ -590,9 +419,9 @@ class PendingRequest
      */
     public function withoutRedirecting()
     {
-        $this->options['allow_redirects'] = false;
-
-        return $this;
+        return tap($this, function ($request) {
+            return $this->options['allow_redirects'] = false;
+        });
     }
 
     /**
@@ -602,9 +431,9 @@ class PendingRequest
      */
     public function withoutVerifying()
     {
-        $this->options['verify'] = false;
-
-        return $this;
+        return tap($this, function ($request) {
+            return $this->options['verify'] = false;
+        });
     }
 
     /**
@@ -615,48 +444,37 @@ class PendingRequest
      */
     public function sink($to)
     {
-        $this->options['sink'] = $to;
-
-        return $this;
+        return tap($this, function ($request) use ($to) {
+            return $this->options['sink'] = $to;
+        });
     }
 
     /**
      * Specify the timeout (in seconds) for the request.
      *
+     * @param  int  $seconds
      * @return $this
      */
-    public function timeout(int|float $seconds)
+    public function timeout(int $seconds)
     {
-        $this->options['timeout'] = $seconds;
-
-        return $this;
-    }
-
-    /**
-     * Specify the connect timeout (in seconds) for the request.
-     *
-     * @return $this
-     */
-    public function connectTimeout(int|float $seconds)
-    {
-        $this->options['connect_timeout'] = $seconds;
-
-        return $this;
+        return tap($this, function () use ($seconds) {
+            $this->options['timeout'] = $seconds;
+        });
     }
 
     /**
      * Specify the number of times the request should be attempted.
      *
-     * @param  (Closure(int, mixed): int)|int  $sleepMilliseconds
-     * @param  (callable(\Throwable, static, string|null): bool)|null  $when
+     * @param  int  $times
+     * @param  int  $sleep
+     * @param  callable|null  $when
      * @return $this
      */
-    public function retry(array|int $times, Closure|int $sleepMilliseconds = 0, ?callable $when = null, bool $throw = true)
+    public function retry(int $times, int $sleep = 0, ?callable $when = null)
     {
         $this->tries = $times;
-        $this->retryDelay = $sleepMilliseconds;
+        $this->retryDelay = $sleep;
         $this->retryWhenCallback = $when;
-        $this->retryThrow = $throw;
 
         return $this;
     }
@@ -664,63 +482,28 @@ class PendingRequest
     /**
      * Replace the specified options on the request.
      *
+     * @param  array  $options
      * @return $this
      */
     public function withOptions(array $options)
     {
-        $this->options = array_replace_recursive(
-            array_merge_recursive($this->options, Arr::only($options, $this->mergeableOptions)),
-            $options
-        );
-
-        return $this;
+        return tap($this, function ($request) use ($options) {
+            return $this->options = array_replace_recursive(
+                array_merge_recursive($this->options, Arr::only($options, $this->mergableOptions)),
+                $options
+            );
+        });
     }
 
     /**
      * Add new middleware the client handler stack.
      *
+     * @param  callable  $middleware
      * @return $this
      */
     public function withMiddleware(callable $middleware)
     {
         $this->middleware->push($middleware);
-
-        return $this;
-    }
-
-    /**
-     * Add new request middleware the client handler stack.
-     *
-     * @return $this
-     */
-    public function withRequestMiddleware(callable $middleware)
-    {
-        $this->middleware->push(Middleware::mapRequest($middleware));
-
-        return $this;
-    }
-
-    /**
-     * Add new response middleware the client handler stack.
-     *
-     * @return $this
-     */
-    public function withResponseMiddleware(callable $middleware)
-    {
-        $this->middleware->push(Middleware::mapResponse($middleware));
-
-        return $this;
-    }
-
-    /**
-     * Set arbitrary attributes to store with the request.
-     *
-     * @param  array<array-key, mixed>  $attributes
-     * @return $this
-     */
-    public function withAttributes($attributes)
-    {
-        $this->attributes = array_merge_recursive($this->attributes, $attributes);
 
         return $this;
     }
@@ -733,64 +516,9 @@ class PendingRequest
      */
     public function beforeSending($callback)
     {
-        $this->beforeSendingCallbacks[] = $callback;
-
-        return $this;
-    }
-
-    /**
-     * Add a new callback to execute after the response is built.
-     *
-     * @param  callable(\Illuminate\Http\Client\Response, \Illuminate\Http\Client\Request): (\Illuminate\Http\Client\Response|null)  $callback
-     * @return $this
-     */
-    public function afterResponse(callable $callback)
-    {
-        $this->afterResponseCallbacks[] = $callback;
-
-        return $this;
-    }
-
-    /**
-     * Throw an exception if a server or client error occurs.
-     *
-     * @return $this
-     */
-    public function throw(?callable $callback = null)
-    {
-        $this->throwCallback = $callback ?: static fn () => null;
-
-        return $this;
-    }
-
-    /**
-     * Throw an exception if a server or client error occurred and the given condition evaluates to true.
-     *
-     * @param  callable|bool  $condition
-     * @return $this
-     */
-    public function throwIf($condition)
-    {
-        if (is_callable($condition)) {
-            $this->throwIfCallback = $condition;
-        }
-
-        return $condition ? $this->throw(func_get_args()[1] ?? null) : $this;
-    }
-
-    /**
-     * Throw an exception if a server or client error occurred and the given condition evaluates to false.
-     *
-     * @param  callable|bool  $condition
-     * @return $this
-     */
-    public function throwUnless($condition)
-    {
-        return $this->throwIf(
-            is_callable($condition)
-                ? fn ($response) => ! $condition($response)
-                : ! $condition
-        );
+        return tap($this, function () use ($callback) {
+            $this->beforeSendingCallbacks[] = $callback;
+        });
     }
 
     /**
@@ -830,12 +558,9 @@ class PendingRequest
     /**
      * Issue a GET request to the given URL.
      *
+     * @param  string  $url
      * @param  array|string|null  $query
-     * @return \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface
-     *
-     * @phpstan-return (TAsync is false ?  \Illuminate\Http\Client\Response : \GuzzleHttp\Promise\PromiseInterface)
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
+     * @return \Illuminate\Http\Client\Response
      */
     public function get(string $url, $query = null)
     {
@@ -847,12 +572,9 @@ class PendingRequest
     /**
      * Issue a HEAD request to the given URL.
      *
+     * @param  string  $url
      * @param  array|string|null  $query
-     * @return \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface
-     *
-     * @phpstan-return (TAsync is false ?  \Illuminate\Http\Client\Response : \GuzzleHttp\Promise\PromiseInterface)
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
+     * @return \Illuminate\Http\Client\Response
      */
     public function head(string $url, $query = null)
     {
@@ -862,33 +584,13 @@ class PendingRequest
     }
 
     /**
-     * Issue a QUERY request to the given URL.
-     *
-     * @param  array|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable  $data
-     * @return \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface
-     *
-     * @phpstan-return (TAsync is false ?  \Illuminate\Http\Client\Response : \GuzzleHttp\Promise\PromiseInterface)
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
-     */
-    public function query(string $url, $data = [])
-    {
-        return $this->send('QUERY', $url, [
-            $this->bodyFormat => $data,
-        ]);
-    }
-
-    /**
      * Issue a POST request to the given URL.
      *
-     * @param  array|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable  $data
-     * @return \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface
-     *
-     * @phpstan-return (TAsync is false ?  \Illuminate\Http\Client\Response : \GuzzleHttp\Promise\PromiseInterface)
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
+     * @param  string  $url
+     * @param  array  $data
+     * @return \Illuminate\Http\Client\Response
      */
-    public function post(string $url, $data = [])
+    public function post(string $url, array $data = [])
     {
         return $this->send('POST', $url, [
             $this->bodyFormat => $data,
@@ -898,14 +600,11 @@ class PendingRequest
     /**
      * Issue a PATCH request to the given URL.
      *
-     * @param  array|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable  $data
-     * @return \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface
-     *
-     * @phpstan-return (TAsync is false ?  \Illuminate\Http\Client\Response : \GuzzleHttp\Promise\PromiseInterface)
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
+     * @param  string  $url
+     * @param  array  $data
+     * @return \Illuminate\Http\Client\Response
      */
-    public function patch(string $url, $data = [])
+    public function patch($url, $data = [])
     {
         return $this->send('PATCH', $url, [
             $this->bodyFormat => $data,
@@ -915,14 +614,11 @@ class PendingRequest
     /**
      * Issue a PUT request to the given URL.
      *
-     * @param  array|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable  $data
-     * @return \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface
-     *
-     * @phpstan-return (TAsync is false ?  \Illuminate\Http\Client\Response : \GuzzleHttp\Promise\PromiseInterface)
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
+     * @param  string  $url
+     * @param  array  $data
+     * @return \Illuminate\Http\Client\Response
      */
-    public function put(string $url, $data = [])
+    public function put($url, $data = [])
     {
         return $this->send('PUT', $url, [
             $this->bodyFormat => $data,
@@ -932,14 +628,11 @@ class PendingRequest
     /**
      * Issue a DELETE request to the given URL.
      *
-     * @param  array|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable  $data
-     * @return \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface
-     *
-     * @phpstan-return (TAsync is false ?  \Illuminate\Http\Client\Response : \GuzzleHttp\Promise\PromiseInterface)
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
+     * @param  string  $url
+     * @param  array  $data
+     * @return \Illuminate\Http\Client\Response
      */
-    public function delete(string $url, $data = [])
+    public function delete($url, $data = [])
     {
         return $this->send('DELETE', $url, empty($data) ? [] : [
             $this->bodyFormat => $data,
@@ -949,179 +642,36 @@ class PendingRequest
     /**
      * Send a pool of asynchronous requests concurrently.
      *
-     * @param  (callable(\Illuminate\Http\Client\Pool): mixed)  $callback
-     * @param  non-negative-int|null  $concurrency
-     * @return array<array-key, \Illuminate\Http\Client\Response|\Throwable>
+     * @param  callable  $callback
+     * @return array
      */
-    public function pool(callable $callback, ?int $concurrency = 0)
+    public function pool(callable $callback)
     {
         $results = [];
 
         $requests = tap(new Pool($this->factory), $callback)->getRequests();
 
-        if ($concurrency === null) {
-            (new Collection($requests))->each(static function ($item) {
-                if ($item instanceof static) {
-                    $item = $item->getPromise();
-                }
-
-                if ($item instanceof LazyPromise) {
-                    $item->buildPromise();
-                }
-            });
-
-            foreach ($requests as $key => $item) {
-                $results[$key] = $item instanceof static ? $item->getPromise()->wait() : $item->wait();
-            }
-
-            return $results;
+        foreach ($requests as $key => $item) {
+            $results[$key] = $item instanceof static ? $item->getPromise()->wait() : $item->wait();
         }
-
-        $concurrency = $concurrency === 0 ? count($requests) : $concurrency;
-
-        $promiseGenerator = static function () use ($requests) {
-            foreach ($requests as $key => $item) {
-                $promise = $item instanceof static ? $item->getPromise() : $item;
-                yield $key => $promise instanceof LazyPromise ? $promise->buildPromise() : $promise;
-            }
-        };
-
-        (new EachPromise($promiseGenerator(), [
-            'fulfilled' => function ($result, $key) use (&$results) {
-                $results[$key] = $result;
-            },
-            'rejected' => function ($reason, $key) use (&$results) {
-                $results[$key] = $reason;
-            },
-            'concurrency' => $concurrency,
-        ]))->promise()->wait();
 
         return $results;
     }
 
     /**
-     * Send a pool of asynchronous requests concurrently, with callbacks for introspection.
-     */
-    public function batch(callable $callback): Batch
-    {
-        return tap(new Batch($this->factory), $callback);
-    }
-
-    /**
      * Send the request to the given URL.
      *
-     * @return \Illuminate\Http\Client\Response|\Illuminate\Http\Client\Promises\LazyPromise
-     *
-     * @phpstan-return (TAsync is false ? \Illuminate\Http\Client\Response : \Illuminate\Http\Client\Promises\LazyPromise)
+     * @param  string  $method
+     * @param  string  $url
+     * @param  array  $options
+     * @return \Illuminate\Http\Client\Response
      *
      * @throws \Exception
-     * @throws \Illuminate\Http\Client\ConnectionException
      */
     public function send(string $method, string $url, array $options = [])
     {
-        if (! Str::startsWith($url, ['http://', 'https://'])) {
-            $url = ltrim(rtrim($this->baseUrl, '/').'/'.ltrim($url, '/'), '/');
-        }
+        $url = ltrim(rtrim($this->baseUrl, '/').'/'.ltrim($url, '/'), '/');
 
-        $url = $this->expandUrlParameters($url);
-
-        $options = $this->parseHttpOptions($options);
-
-        [$this->pendingBody, $this->pendingFiles] = [null, []];
-
-        if (isset($options['multipart']) && is_array($options['multipart'])) {
-            $options['multipart'] = $this->wrapMultipartStreams($options['multipart']);
-        }
-
-        if ($this->async) {
-            return $this->promise = new LazyPromise(
-                fn () => $this->makePromise($method, $url, $options)
-            );
-        }
-
-        $shouldRetry = null;
-
-        return retry($this->tries ?? 1, function ($attempt) use ($method, $url, $options, &$shouldRetry) {
-            if ($attempt > 1) {
-                $this->rewindMultipartStreams($options);
-            }
-
-            try {
-                return tap($this->newResponse($this->sendRequest($method, $url, $options)), function (&$response) use ($attempt, &$shouldRetry) {
-                    $this->populateResponse($response);
-
-                    $this->dispatchResponseReceivedEvent($response);
-                    $response = $this->runAfterResponseCallbacks($response);
-
-                    if ($response->successful()) {
-                        return;
-                    }
-
-                    try {
-                        $shouldRetry = $this->retryWhenCallback ? call_user_func($this->retryWhenCallback, $response->toException(), $this, $this->request->toPsrRequest()->getMethod()) : true;
-                    } catch (Exception $exception) {
-                        $shouldRetry = false;
-
-                        throw $exception;
-                    }
-
-                    if ($this->throwCallback &&
-                        ($this->throwIfCallback === null ||
-                         call_user_func($this->throwIfCallback, $response))) {
-                        $response->throw($this->throwCallback);
-                    }
-
-                    $potentialTries = is_array($this->tries)
-                        ? count($this->tries) + 1
-                        : $this->tries;
-
-                    if ($attempt < $potentialTries && $shouldRetry) {
-                        $response->throw();
-                    }
-
-                    if ($potentialTries > 1 && $this->retryThrow) {
-                        $response->throw();
-                    }
-                });
-            } catch (TransferException $e) {
-                if (($response = $this->responseFromException($e)) !== null) {
-                    $this->marshalTransportExceptionWithResponse($e, $response);
-                } elseif (method_exists($e, 'getRequest')) {
-                    $this->marshalTransportException($e);
-                }
-
-                throw $e;
-            }
-        }, $this->retryDelay ?? 100, function ($exception) use (&$shouldRetry) {
-            $result = $shouldRetry !== null ? $shouldRetry : ($this->retryWhenCallback ? call_user_func($this->retryWhenCallback, $exception, $this, $this->request?->toPsrRequest()->getMethod()) : true);
-
-            $shouldRetry = null;
-
-            return $result;
-        });
-    }
-
-    /**
-     * Substitute the URL parameters in the given URL.
-     *
-     * @return string
-     */
-    protected function expandUrlParameters(string $url)
-    {
-        if (empty($this->urlParameters) || ! str_contains($url, '{')) {
-            return $url;
-        }
-
-        return UriTemplate::expand($url, $this->urlParameters);
-    }
-
-    /**
-     * Parse the given HTTP options and set the appropriate additional options.
-     *
-     * @return array
-     */
-    protected function parseHttpOptions(array $options)
-    {
         if (isset($options[$this->bodyFormat])) {
             if ($this->bodyFormat === 'multipart') {
                 $options[$this->bodyFormat] = $this->parseMultipartBodyFormat($options[$this->bodyFormat]);
@@ -1138,205 +688,72 @@ class PendingRequest
             $options[$this->bodyFormat] = $this->pendingBody;
         }
 
-        return (new Collection($options))
-            ->map(function ($value, $key) {
-                if ($key === 'json' && $value instanceof JsonSerializable) {
-                    return $value;
-                }
+        [$this->pendingBody, $this->pendingFiles] = [null, []];
 
-                return $value instanceof Arrayable ? $value->toArray() : $value;
-            })
-            ->all();
+        if ($this->async) {
+            return $this->makePromise($method, $url, $options);
+        }
+
+        return retry($this->tries ?? 1, function () use ($method, $url, $options) {
+            try {
+                return tap(new Response($this->sendRequest($method, $url, $options)), function ($response) {
+                    $this->populateResponse($response);
+
+                    if ($this->tries > 1 && ! $response->successful()) {
+                        $response->throw();
+                    }
+
+                    $this->dispatchResponseReceivedEvent($response);
+                });
+            } catch (ConnectException $e) {
+                $this->dispatchConnectionFailedEvent();
+
+                throw new ConnectionException($e->getMessage(), 0, $e);
+            }
+        }, $this->retryDelay ?? 100, $this->retryWhenCallback);
     }
 
     /**
      * Parse multi-part form data.
      *
+     * @param  array  $data
      * @return array|array[]
      */
     protected function parseMultipartBodyFormat(array $data)
     {
-        return (new Collection($data))
-            ->map(function ($value, $key) {
-                // If the array has 'name' and 'contents' keys, it's already formatted for multipart...
-                if (is_array($value) && isset($value['name'], $value['contents'])) {
-                    return $value;
-                }
-
-                return ['name' => $key, 'contents' => $value];
-            })
-            ->values()
-            ->all();
-    }
-
-    /**
-     * Wrap the multipart stream resources in PSR-7 streams so they are not closed between retry attempts.
-     *
-     * @return array
-     */
-    protected function wrapMultipartStreams(array $multipart)
-    {
-        return array_map(function ($part) {
-            if (is_array($part) && isset($part['contents']) && is_resource($part['contents'])) {
-                $part['contents'] = Utils::streamFor($part['contents']);
-            }
-
-            return $part;
-        }, $multipart);
-    }
-
-    /**
-     * Rewind the seekable multipart streams so retried requests contain the full part contents.
-     *
-     * @return void
-     */
-    protected function rewindMultipartStreams(array $options)
-    {
-        if (! is_array($options['multipart'] ?? null)) {
-            return;
-        }
-
-        foreach ($options['multipart'] as $part) {
-            $contents = is_array($part) ? ($part['contents'] ?? null) : null;
-
-            if ($contents instanceof StreamInterface && $contents->isSeekable()) {
-                $contents->rewind();
-            }
-        }
+        return collect($data)->map(function ($value, $key) {
+            return is_array($value) ? $value : ['name' => $key, 'contents' => $value];
+        })->values()->all();
     }
 
     /**
      * Send an asynchronous request to the given URL.
      *
-     * @return \GuzzleHttp\Promise\PromiseInterface
-     */
-    protected function makePromise(string $method, string $url, array $options = [], int $attempt = 1)
-    {
-        if ($attempt > 1) {
-            $this->rewindMultipartStreams($options);
-        }
-
-        return $this->promise = $this->sendRequest($method, $url, $options)
-            ->then(function (MessageInterface $message) {
-                $response = $this->newResponse($message);
-
-                $this->populateResponse($response);
-                $this->dispatchResponseReceivedEvent($response);
-
-                return $this->runAfterResponseCallbacks($response);
-            })
-            ->otherwise(function (Throwable $e) {
-                if ($e instanceof StrayRequestException) {
-                    throw $e;
-                }
-
-                if (($response = $this->responseFromException($e)) !== null) {
-                    return $this->populateResponse($this->newResponse($response));
-                }
-
-                if ($e instanceof TransferException && method_exists($e, 'getRequest')) {
-                    $exception = new ConnectionException($e->getMessage(), 0, $e);
-
-                    $this->dispatchConnectionFailedEvent(
-                        (new Request($e->getRequest()))->setRequestAttributes($this->attributes),
-                        $exception
-                    );
-
-                    return $exception;
-                }
-
-                return $e;
-            })
-            ->then(function (Response|Throwable $response) use ($method, $url, $options, $attempt) {
-                return $this->handlePromiseResponse($response, $method, $url, $options, $attempt);
-            });
-    }
-
-    /**
-     * Handle the response of an asynchronous request.
-     *
      * @param  string  $method
      * @param  string  $url
      * @param  array  $options
-     * @param  int  $attempt
-     * @return mixed
+     * @return \GuzzleHttp\Promise\PromiseInterface
      */
-    protected function handlePromiseResponse(Response|Throwable $response, $method, $url, $options, $attempt)
+    protected function makePromise(string $method, string $url, array $options = [])
     {
-        if ($response instanceof Response && $response->successful()) {
-            return $response;
-        }
-
-        if ($response instanceof RequestException
-            && ($psrResponse = $this->responseFromException($response)) !== null) {
-            $response = $this->populateResponse($this->newResponse($psrResponse));
-        }
-
-        try {
-            $shouldRetry = $this->retryWhenCallback ? call_user_func(
-                $this->retryWhenCallback,
-                $response instanceof Response ? $response->toException() : $response,
-                $this,
-                $method,
-            ) : true;
-        } catch (Exception $exception) {
-            return $exception;
-        }
-
-        $exception = $response instanceof Response ? $response->toException() : $response;
-
-        if ($attempt < $this->getMaximumAttempts() && $shouldRetry) {
-            $options['delay'] = $this->retryDelayInMilliseconds($attempt, $exception);
-
-            return $this->makePromise($method, $url, $options, $attempt + 1);
-        }
-
-        if ($response instanceof Response &&
-            $this->throwCallback &&
-            ($this->throwIfCallback === null || call_user_func($this->throwIfCallback, $response))) {
-            try {
-                $response->throw($this->throwCallback);
-            } catch (Exception $exception) {
-                return $exception;
-            }
-        }
-
-        if ($this->getMaximumAttempts() > 1 && $this->retryThrow) {
-            return $response instanceof Response ? $response->toException() : $response;
-        }
-
-        return $response;
-    }
-
-    /**
-     * Get the maximum number of attempts for the request.
-     *
-     * @return int
-     */
-    protected function getMaximumAttempts()
-    {
-        return is_array($this->tries)
-            ? count($this->tries) + 1
-            : ($this->tries ?? 1);
-    }
-
-    /**
-     * Get the delay in milliseconds before the next retry attempt.
-     *
-     * @param  int  $attempt
-     * @param  mixed  $exception
-     * @return int|float
-     */
-    protected function retryDelayInMilliseconds($attempt, $exception)
-    {
-        return is_array($this->tries)
-            ? $this->tries[$attempt - 1] ?? 0
-            : value($this->retryDelay ?? 100, $attempt, $exception);
+        return $this->promise = $this->sendRequest($method, $url, $options)
+            ->then(function (MessageInterface $message) {
+                return tap(new Response($message), function ($response) {
+                    $this->populateResponse($response);
+                    $this->dispatchResponseReceivedEvent($response);
+                });
+            })
+            ->otherwise(function (TransferException $e) {
+                return $e instanceof RequestException ? $this->populateResponse(new Response($e->getResponse())) : $e;
+            });
     }
 
     /**
      * Send a request either synchronously or asynchronously.
      *
+     * @param  string  $method
+     * @param  string  $url
+     * @param  array  $options
      * @return \Psr\Http\Message\MessageInterface|\GuzzleHttp\Promise\PromiseInterface
      *
      * @throws \Exception
@@ -1347,26 +764,12 @@ class PendingRequest
 
         $laravelData = $this->parseRequestData($method, $url, $options);
 
-        $onStats = function ($transferStats) {
-            if (($callback = ($this->options['on_stats'] ?? false)) instanceof Closure) {
-                $transferStats = $callback($transferStats) ?: $transferStats;
-            }
-
-            $this->transferStats = $transferStats;
-        };
-
-        $mergedOptions = $this->normalizeRequestOptions($this->mergeOptions([
+        return $this->buildClient()->$clientMethod($method, $url, $this->mergeOptions([
             'laravel_data' => $laravelData,
-            'on_stats' => $onStats,
+            'on_stats' => function ($transferStats) {
+                $this->transferStats = $transferStats;
+            },
         ], $options));
-
-        $result = $this->buildClient()->$clientMethod($method, $url, $mergedOptions);
-
-        if ($result instanceof PromiseInterface && ! $result instanceof FluentPromise) {
-            $result = new FluentPromise($result);
-        }
-
-        return $result;
     }
 
     /**
@@ -1374,17 +777,14 @@ class PendingRequest
      *
      * @param  string  $method
      * @param  string  $url
+     * @param  array  $options
      * @return array
      */
     protected function parseRequestData($method, $url, array $options)
     {
-        if ($this->bodyFormat === 'body') {
-            return [];
-        }
-
         $laravelData = $options[$this->bodyFormat] ?? $options['query'] ?? [];
 
-        $urlString = (new Stringable($url));
+        $urlString = Str::of($url);
 
         if (empty($laravelData) && $method === 'GET' && $urlString->contains('?')) {
             $laravelData = (string) $urlString->after('?');
@@ -1396,229 +796,13 @@ class PendingRequest
             $laravelData = is_array($parsedData) ? $parsedData : [];
         }
 
-        if ($laravelData instanceof JsonSerializable) {
-            $laravelData = $laravelData->jsonSerialize();
-        }
-
-        if (is_array($laravelData) && $this->bodyFormat === 'multipart') {
-            return $this->normalizeMultipartOption($laravelData);
-        }
-
-        return is_array($laravelData) ? $laravelData : [];
-    }
-
-    /**
-     * Normalize the given request options.
-     *
-     * @return array
-     */
-    protected function normalizeRequestOptions(array $options)
-    {
-        foreach ($options as $key => $value) {
-            if ($key === 'headers' && is_array($value)) {
-                $options[$key] = $this->normalizeHeaderValues($value);
-
-                continue;
-            }
-
-            if (($key === 'query' || $key === 'form_params') && is_array($value)) {
-                $options[$key] = $this->normalizeNonFiniteFloatValues(
-                    $this->normalizeRequestOptionValue($value)
-                );
-
-                continue;
-            }
-
-            if ($key === 'multipart' && is_array($value)) {
-                $options[$key] = $this->normalizeMultipartOption($value);
-
-                continue;
-            }
-
-            if ($key === 'body') {
-                $options[$key] = $this->normalizeRequestOptionValue($value);
-
-                $this->ensureValidRequestBody($options[$key]);
-
-                continue;
-            }
-
-            $options[$key] = $this->normalizeRequestOptionValue($value);
-        }
-
-        return $options;
-    }
-
-    /**
-     * Normalize the given header values.
-     */
-    protected function normalizeHeaderValues(array $headers): array
-    {
-        foreach ($headers as $name => $value) {
-            $headers[$name] = $this->normalizeHeaderValue($value);
-        }
-
-        return $headers;
-    }
-
-    /**
-     * Normalize the given header value.
-     *
-     * @param  mixed  $value
-     *
-     * @throws \InvalidArgumentException
-     */
-    protected function normalizeHeaderValue($value): string|array
-    {
-        if (is_array($value)) {
-            if ($value === []) {
-                return '';
-            }
-
-            foreach ($value as $key => $item) {
-                $value[$key] = match (true) {
-                    $item === null => '',
-                    is_scalar($item) => $this->normalizeScalarString($item),
-                    $item instanceof Stringable => $item->toString(),
-                    default => throw new InvalidArgumentException('HTTP header values must be scalar, null, Laravel Stringable, or arrays of scalar, null, or Laravel Stringable values.'),
-                };
-            }
-
-            return $value;
-        }
-
-        return match (true) {
-            $value === null => '',
-            is_scalar($value) => $this->normalizeScalarString($value),
-            $value instanceof Stringable => $value->toString(),
-            default => throw new InvalidArgumentException('HTTP header values must be scalar, null, Laravel Stringable, or arrays of scalar, null, or Laravel Stringable values.'),
-        };
-    }
-
-    /**
-     * Normalize non-finite floats within a nested array.
-     */
-    protected function normalizeNonFiniteFloatValues(array $values): array
-    {
-        foreach ($values as $key => $value) {
-            if (is_array($value)) {
-                $values[$key] = $this->normalizeNonFiniteFloatValues($value);
-            } elseif (is_float($value) && ! is_finite($value)) {
-                $values[$key] = $this->normalizeScalarString($value);
-            }
-        }
-
-        return $values;
-    }
-
-    /**
-     * Normalize the given multipart option.
-     */
-    protected function normalizeMultipartOption(array $multipart): array
-    {
-        foreach ($multipart as $index => $part) {
-            if (! is_array($part)) {
-                $multipart[$index] = $this->normalizeRequestOptionValue($part);
-
-                continue;
-            }
-
-            foreach ($part as $key => $value) {
-                if ($key === 'headers' && is_array($value)) {
-                    continue;
-                }
-
-                $part[$key] = $this->normalizeRequestOptionValue($value);
-
-                if ($key === 'contents') {
-                    if (is_array($part[$key])) {
-                        $part[$key] = $this->normalizeNonFiniteFloatValues($part[$key]);
-                    } elseif (is_float($part[$key]) && ! is_finite($part[$key])) {
-                        $part[$key] = $this->normalizeScalarString($part[$key]);
-                    }
-                }
-            }
-
-            $multipart[$index] = $part;
-        }
-
-        return $this->normalizeMultipartHeaders($multipart);
-    }
-
-    /**
-     * Normalize the given multipart headers.
-     *
-     * @throws \InvalidArgumentException
-     */
-    protected function normalizeMultipartHeaders(array $multipart): array
-    {
-        foreach ($multipart as $index => $part) {
-            if (is_array($part) && isset($part['headers']) && is_array($part['headers'])) {
-                foreach ($part['headers'] as $name => $value) {
-                    $multipart[$index]['headers'][$name] = match (true) {
-                        $value === [] => '',
-                        $value === null => '',
-                        is_scalar($value) => $this->normalizeScalarString($value),
-                        $value instanceof Stringable => $value->toString(),
-                        default => throw new InvalidArgumentException('Multipart header values must be scalar, null, or Laravel Stringable.'),
-                    };
-                }
-            }
-        }
-
-        return $multipart;
-    }
-
-    /**
-     * Normalize the given request option value.
-     *
-     * @param  mixed  $value
-     * @return mixed
-     */
-    protected function normalizeRequestOptionValue($value)
-    {
-        return match (true) {
-            is_array($value) => array_map(fn ($item) => $this->normalizeRequestOptionValue($item), $value),
-            $value instanceof Stringable => $value->toString(),
-            default => $value,
-        };
-    }
-
-    /**
-     * Normalize a scalar to a string without triggering PHP 8.5 non-finite float warnings.
-     *
-     * @param  scalar  $value
-     */
-    protected function normalizeScalarString($value): string
-    {
-        if (is_float($value) && ! is_finite($value)) {
-            return match (true) {
-                is_nan($value) => 'NAN',
-                $value > 0 => 'INF',
-                default => '-INF',
-            };
-        }
-
-        return (string) $value;
-    }
-
-    /**
-     * Ensure the given request body can be passed to Guzzle.
-     *
-     * @param  mixed  $body
-     *
-     * @throws \InvalidArgumentException
-     */
-    protected function ensureValidRequestBody($body): void
-    {
-        if (! is_string($body) && ! is_null($body) && ! is_resource($body) && ! $body instanceof StreamInterface) {
-            throw new InvalidArgumentException('HTTP request body must be a string, resource, Psr\Http\Message\StreamInterface, or null.');
-        }
+        return $laravelData;
     }
 
     /**
      * Populate the given response with additional data.
      *
+     * @param  \Illuminate\Http\Client\Response  $response
      * @return \Illuminate\Http\Client\Response
      */
     protected function populateResponse(Response $response)
@@ -1637,7 +821,9 @@ class PendingRequest
      */
     public function buildClient()
     {
-        return $this->client ?? $this->createClient($this->buildHandlerStack());
+        return $this->requestsReusableClient()
+               ? $this->getReusableClient()
+               : $this->createClient($this->buildHandlerStack());
     }
 
     /**
@@ -1657,7 +843,7 @@ class PendingRequest
      */
     protected function getReusableClient()
     {
-        return $this->client ??= $this->createClient($this->buildHandlerStack());
+        return $this->client = $this->client ?: $this->createClient($this->buildHandlerStack());
     }
 
     /**
@@ -1681,7 +867,7 @@ class PendingRequest
      */
     public function buildHandlerStack()
     {
-        return $this->pushHandlers(HandlerStack::create($this->handler));
+        return $this->pushHandlers(HandlerStack::create());
     }
 
     /**
@@ -1693,13 +879,13 @@ class PendingRequest
     public function pushHandlers($handlerStack)
     {
         return tap($handlerStack, function ($stack) {
-            $this->middleware->each(function ($middleware) use ($stack) {
-                $stack->push($middleware);
-            });
-
             $stack->push($this->buildBeforeSendingHandler());
             $stack->push($this->buildRecorderHandler());
             $stack->push($this->buildStubHandler());
+
+            $this->middleware->each(function ($middleware) use ($stack) {
+                $stack->push($middleware);
+            });
         });
     }
 
@@ -1729,11 +915,9 @@ class PendingRequest
                 $promise = $handler($request, $options);
 
                 return $promise->then(function ($response) use ($request, $options) {
-                    $this->factory?->recordRequestResponsePair(
-                        (new Request($request))
-                            ->withData($options['laravel_data'] ?? [])
-                            ->setRequestAttributes($this->attributes),
-                        $this->newResponse($response)
+                    optional($this->factory)->recordRequestResponsePair(
+                        (new Request($request))->withData($options['laravel_data']),
+                        new Response($response)
                     );
 
                     return $response;
@@ -1746,29 +930,18 @@ class PendingRequest
      * Build the stub handler.
      *
      * @return \Closure
-     *
-     * @throws \Illuminate\Http\Client\StrayRequestException
      */
     public function buildStubHandler()
     {
         return function ($handler) {
             return function ($request, $options) use ($handler) {
-                $response = ($this->stubCallbacks ?? new Collection)
-                    ->map
-                    ->__invoke(
-                        (new Request($request))
-                            ->withData($options['laravel_data'] ?? [])
-                            ->setRequestAttributes($this->attributes),
-                        $options
-                    )
-                    ->filter()
-                    ->first();
+                $response = ($this->stubCallbacks ?? collect())
+                     ->map
+                     ->__invoke((new Request($request))->withData($options['laravel_data']), $options)
+                     ->filter()
+                     ->first();
 
                 if (is_null($response)) {
-                    if (! $this->isAllowedRequestUrl((string) $request->getUri())) {
-                        throw new StrayRequestException((string) $request->getUri());
-                    }
-
                     return $handler($request, $options);
                 }
 
@@ -1810,20 +983,16 @@ class PendingRequest
     /**
      * Execute the "before sending" callbacks.
      *
-     * @param  \Psr\Http\Message\RequestInterface  $request
-     * @return \Psr\Http\Message\RequestInterface
+     * @param  \GuzzleHttp\Psr7\RequestInterface  $request
+     * @param  array  $options
+     * @return \GuzzleHttp\Psr7\RequestInterface
      */
     public function runBeforeSendingCallbacks($request, array $options)
     {
         return tap($request, function (&$request) use ($options) {
             $this->beforeSendingCallbacks->each(function ($callback) use (&$request, $options) {
                 $callbackResult = call_user_func(
-                    $callback,
-                    (new Request($request))
-                        ->withData($options['laravel_data'] ?? [])
-                        ->setRequestAttributes($this->attributes),
-                    $options,
-                    $this
+                    $callback, (new Request($request))->withData($options['laravel_data']), $options, $this
                 );
 
                 if ($callbackResult instanceof RequestInterface) {
@@ -1838,117 +1007,35 @@ class PendingRequest
     /**
      * Replace the given options with the current request options.
      *
-     * @param  array  ...$options
+     * @param  array  $options
      * @return array
      */
     public function mergeOptions(...$options)
     {
         return array_replace_recursive(
-            array_merge_recursive($this->options, Arr::only($options, $this->mergeableOptions)),
+            array_merge_recursive($this->options, Arr::only($options, $this->mergableOptions)),
             ...$options
         );
     }
 
     /**
-     * Create a new response instance using the given PSR response.
-     *
-     * @param  \Psr\Http\Message\MessageInterface  $response
-     * @return Response
-     */
-    protected function newResponse($response)
-    {
-        return tap(new Response($response), function (Response $laravelResponse) {
-            if ($this->truncateExceptionsAt === null) {
-                return;
-            }
-
-            $this->truncateExceptionsAt === false
-                ? $laravelResponse->dontTruncateExceptions()
-                : $laravelResponse->truncateExceptionsAt($this->truncateExceptionsAt);
-        });
-    }
-
-    /**
-     * Execute the "after response" callbacks.
-     *
-     * @return \Illuminate\Http\Client\Response
-     */
-    protected function runAfterResponseCallbacks(Response $response)
-    {
-        foreach ($this->afterResponseCallbacks as $callback) {
-            $returnedResponse = $callback($response, $this->request);
-
-            if ($returnedResponse instanceof Response) {
-                $response = $returnedResponse;
-            }
-        }
-
-        return $response;
-    }
-
-    /**
      * Register a stub callable that will intercept requests and be able to return stub responses.
      *
-     * @param  callable|array<array-key, callable>|\Illuminate\Support\Collection<array-key, callable>  $callback
+     * @param  callable  $callback
      * @return $this
      */
     public function stub($callback)
     {
-        $this->stubCallbacks = new Collection($callback);
+        $this->stubCallbacks = collect($callback);
 
         return $this;
-    }
-
-    /**
-     * Indicate that an exception should be thrown if any request is not faked.
-     *
-     * @param  bool  $prevent
-     * @return $this
-     */
-    public function preventStrayRequests($prevent = true)
-    {
-        $this->preventStrayRequests = $prevent;
-
-        return $this;
-    }
-
-    /**
-     * Allow stray, unfaked requests entirely, or optionally allow only specific URLs.
-     *
-     * @param  array<int, string>  $only
-     * @return $this
-     */
-    public function allowStrayRequests(array $only)
-    {
-        $this->allowedStrayRequestUrls = array_values($only);
-
-        return $this;
-    }
-
-    /**
-     * Determine if the given URL is allowed as a stray request.
-     *
-     * @param  string  $url
-     * @return bool
-     */
-    public function isAllowedRequestUrl($url)
-    {
-        if (! $this->preventStrayRequests) {
-            return true;
-        }
-
-        return array_any($this->allowedStrayRequestUrls, fn ($pattern) => Str::is($pattern, $url));
     }
 
     /**
      * Toggle asynchronicity in requests.
      *
-     * @template T of bool = true
-     *
-     * @param  T  $async
-     * @return self<T>
-     *
-     * @phpstan-self-out self<T>
+     * @param  bool  $async
+     * @return $this
      */
     public function async(bool $async = true)
     {
@@ -1974,7 +1061,7 @@ class PendingRequest
      */
     protected function dispatchRequestSendingEvent()
     {
-        if ($dispatcher = $this->factory?->getDispatcher()) {
+        if ($dispatcher = optional($this->factory)->getDispatcher()) {
             $dispatcher->dispatch(new RequestSending($this->request));
         }
     }
@@ -1982,11 +1069,13 @@ class PendingRequest
     /**
      * Dispatch the ResponseReceived event if a dispatcher is available.
      *
+     * @param  \Illuminate\Http\Client\Response  $response
      * @return void
      */
     protected function dispatchResponseReceivedEvent(Response $response)
     {
-        if (! ($dispatcher = $this->factory?->getDispatcher()) || ! $this->request) {
+        if (! ($dispatcher = optional($this->factory)->getDispatcher()) ||
+            ! $this->request) {
             return;
         }
 
@@ -1998,103 +1087,17 @@ class PendingRequest
      *
      * @return void
      */
-    protected function dispatchConnectionFailedEvent(Request $request, ConnectionException $exception)
+    protected function dispatchConnectionFailedEvent()
     {
-        if ($dispatcher = $this->factory?->getDispatcher()) {
-            $dispatcher->dispatch(new ConnectionFailed($request, $exception));
+        if ($dispatcher = optional($this->factory)->getDispatcher()) {
+            $dispatcher->dispatch(new ConnectionFailed($this->request));
         }
-    }
-
-    /**
-     * Indicate that request exceptions should be truncated to the given length.
-     *
-     * @param  int<1, max>  $length
-     * @return $this
-     */
-    public function truncateExceptionsAt(int $length)
-    {
-        $this->truncateExceptionsAt = $length;
-
-        return $this;
-    }
-
-    /**
-     * Indicate that request exceptions should not be truncated.
-     *
-     * @return $this
-     */
-    public function dontTruncateExceptions()
-    {
-        $this->truncateExceptionsAt = false;
-
-        return $this;
-    }
-
-    /**
-     * Get the PSR-7 response carried by the given exception, if any.
-     *
-     * @return \Psr\Http\Message\ResponseInterface|null
-     */
-    protected function responseFromException(Throwable $e)
-    {
-        // Guzzle 8 uses ResponseException
-        if ($e instanceof ResponseException) {
-            return $e->getResponse();
-        }
-
-        // Guzzle 7 uses RequestException with hasResponse() true
-        if ($e instanceof RequestException && is_callable([$e, 'hasResponse']) && $e->hasResponse()) {
-            return $e->getResponse();
-        }
-
-        return null;
-    }
-
-    /**
-     * Handle the given transport exception.
-     *
-     * @return void
-     *
-     * @throws \Illuminate\Http\Client\ConnectionException
-     */
-    protected function marshalTransportException(TransferException $e)
-    {
-        $exception = new ConnectionException($e->getMessage(), 0, $e);
-
-        $request = (new Request($e->getRequest()))->setRequestAttributes($this->attributes);
-
-        $this->factory?->recordRequestResponsePair(
-            $request, null
-        );
-
-        $this->dispatchConnectionFailedEvent($request, $exception);
-
-        throw $exception;
-    }
-
-    /**
-     * Handle the given transport exception that carried a response.
-     *
-     * @return void
-     *
-     * @throws \Illuminate\Http\Client\RequestException
-     * @throws \Illuminate\Http\Client\ConnectionException
-     */
-    protected function marshalTransportExceptionWithResponse(TransferException $e, ResponseInterface $response)
-    {
-        $response = $this->populateResponse($this->newResponse($response));
-
-        $this->factory?->recordRequestResponsePair(
-            (new Request($e->getRequest()))->setRequestAttributes($this->attributes),
-            $response
-        );
-
-        throw $response->toException() ?? new ConnectionException($e->getMessage(), 0, $e);
     }
 
     /**
      * Set the client instance.
      *
+     * @param  \GuzzleHttp\Client  $client
      * @return $this
      */
     public function setClient(Client $client)
@@ -2112,7 +1115,9 @@ class PendingRequest
      */
     public function setHandler($handler)
     {
-        $this->handler = $handler;
+        $this->client = $this->createClient(
+            $this->pushHandlers(HandlerStack::create($handler))
+        );
 
         return $this;
     }

@@ -4,6 +4,7 @@ namespace Illuminate\Routing;
 
 use Illuminate\Container\Container;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class RouteCollection extends AbstractRouteCollection
 {
@@ -15,25 +16,11 @@ class RouteCollection extends AbstractRouteCollection
     protected $routes = [];
 
     /**
-     * Domain routes keyed by method, used to maintain domain-first ordering.
-     *
-     * @var array
-     */
-    protected $domainRoutes = [];
-
-    /**
      * A flattened array of all of the routes.
      *
      * @var \Illuminate\Routing\Route[]
      */
     protected $allRoutes = [];
-
-    /**
-     * Domain routes in the flattened array, used to maintain domain-first ordering.
-     *
-     * @var \Illuminate\Routing\Route[]
-     */
-    protected $allDomainRoutes = [];
 
     /**
      * A look-up table of routes by their names.
@@ -52,6 +39,7 @@ class RouteCollection extends AbstractRouteCollection
     /**
      * Add a Route instance to the collection.
      *
+     * @param  \Illuminate\Routing\Route  $route
      * @return \Illuminate\Routing\Route
      */
     public function add(Route $route)
@@ -71,23 +59,13 @@ class RouteCollection extends AbstractRouteCollection
      */
     protected function addToCollections($route)
     {
-        $methods = $route->methods();
         $domainAndUri = $route->getDomain().$route->uri();
-        $allRoutesKey = implode('|', $methods).$domainAndUri;
 
-        if ($route->getDomain()) {
-            foreach ($methods as $method) {
-                $this->domainRoutes[$method][$domainAndUri] = $route;
-            }
-
-            $this->allDomainRoutes[$allRoutesKey] = $route;
-        } else {
-            foreach ($methods as $method) {
-                $this->routes[$method][$domainAndUri] = $route;
-            }
-
-            $this->allRoutes[$allRoutesKey] = $route;
+        foreach ($route->methods() as $method) {
+            $this->routes[$method][$domainAndUri] = $route;
         }
+
+        $this->allRoutes[$method.$domainAndUri] = $route;
     }
 
     /**
@@ -98,10 +76,10 @@ class RouteCollection extends AbstractRouteCollection
      */
     protected function addLookups($route)
     {
-        // If the route has a name, we will add it to the name look-up table, so that we
-        // will quickly be able to find the route associated with a name and not have
-        // to iterate through every route every time we need to find a named route.
-        if (($name = $route->getName()) && ! $this->inNameLookup($name)) {
+        // If the route has a name, we will add it to the name look-up table so that we
+        // will quickly be able to find any route associate with a name and not have
+        // to iterate through every route every time we need to perform a look-up.
+        if ($name = $route->getName()) {
             $this->nameList[$name] = $route;
         }
 
@@ -110,7 +88,7 @@ class RouteCollection extends AbstractRouteCollection
         // processing a request and easily generate URLs to the given controllers.
         $action = $route->getAction();
 
-        if (($controller = $action['controller'] ?? null) && ! $this->inActionLookup($controller)) {
+        if (isset($action['controller'])) {
             $this->addToActionList($action, $route);
         }
     }
@@ -128,28 +106,6 @@ class RouteCollection extends AbstractRouteCollection
     }
 
     /**
-     * Determine if the given controller is in the action lookup table.
-     *
-     * @param  string  $controller
-     * @return bool
-     */
-    protected function inActionLookup($controller)
-    {
-        return array_key_exists($controller, $this->actionList);
-    }
-
-    /**
-     * Determine if the given name is in the name lookup table.
-     *
-     * @param  string  $name
-     * @return bool
-     */
-    protected function inNameLookup($name)
-    {
-        return array_key_exists($name, $this->nameList);
-    }
-
-    /**
      * Refresh the name look-up table.
      *
      * This is done in case any names are fluently defined or if routes are overwritten.
@@ -160,9 +116,9 @@ class RouteCollection extends AbstractRouteCollection
     {
         $this->nameList = [];
 
-        foreach ($this->allDomainRoutes + $this->allRoutes as $route) {
-            if (($name = $route->getName()) && ! $this->inNameLookup($name)) {
-                $this->nameList[$name] = $route;
+        foreach ($this->allRoutes as $route) {
+            if ($route->getName()) {
+                $this->nameList[$route->getName()] = $route;
             }
         }
     }
@@ -178,8 +134,8 @@ class RouteCollection extends AbstractRouteCollection
     {
         $this->actionList = [];
 
-        foreach ($this->allDomainRoutes + $this->allRoutes as $route) {
-            if (($controller = $route->getAction()['controller'] ?? null) && ! $this->inActionLookup($controller)) {
+        foreach ($this->allRoutes as $route) {
+            if (isset($route->getAction()['controller'])) {
                 $this->addToActionList($route->getAction(), $route);
             }
         }
@@ -188,6 +144,7 @@ class RouteCollection extends AbstractRouteCollection
     /**
      * Find the first route matching a given request.
      *
+     * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Routing\Route
      *
      * @throws \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException
@@ -213,9 +170,7 @@ class RouteCollection extends AbstractRouteCollection
      */
     public function get($method = null)
     {
-        return is_null($method)
-            ? $this->getRoutes()
-            : ($this->domainRoutes[$method] ?? []) + ($this->routes[$method] ?? []);
+        return is_null($method) ? $this->getRoutes() : Arr::get($this->routes, $method, []);
     }
 
     /**
@@ -258,7 +213,7 @@ class RouteCollection extends AbstractRouteCollection
      */
     public function getRoutes()
     {
-        return array_values($this->allDomainRoutes + $this->allRoutes);
+        return array_values($this->allRoutes);
     }
 
     /**
@@ -268,13 +223,7 @@ class RouteCollection extends AbstractRouteCollection
      */
     public function getRoutesByMethod()
     {
-        $result = $this->domainRoutes;
-
-        foreach ($this->routes as $method => $routes) {
-            $result[$method] = ($result[$method] ?? []) + $routes;
-        }
-
-        return $result;
+        return $this->routes;
     }
 
     /**
@@ -304,6 +253,8 @@ class RouteCollection extends AbstractRouteCollection
     /**
      * Convert the collection to a CompiledRouteCollection instance.
      *
+     * @param  \Illuminate\Routing\Router  $router
+     * @param  \Illuminate\Container\Container  $container
      * @return \Illuminate\Routing\CompiledRouteCollection
      */
     public function toCompiledRouteCollection(Router $router, Container $container)

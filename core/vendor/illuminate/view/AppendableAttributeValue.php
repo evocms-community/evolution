@@ -2,17 +2,24 @@
 
 namespace Illuminate\View;
 
-use Stringable;
-
-class AppendableAttributeValue implements Stringable
+class AppendableAttributeValue
 {
+    /**
+     * The attribute value.
+     *
+     * @var mixed
+     */
+    public $value;
+
     /**
      * Create a new appendable attribute value.
      *
-     * @param  mixed  $value  The attribute value.
+     * @param  mixed  $value
+     * @return void
      */
-    public function __construct(public $value)
+    public function __construct($value)
     {
+        $this->value = $value;
     }
 
     /**
