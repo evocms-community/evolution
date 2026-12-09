@@ -1,10 +1,4 @@
 <?php
-/*
-@TODO:
-— auto backup system files
-— rollback option for updater
-*/
-
 use Illuminate\Support\Facades\Http;
 
 if (!defined('MODX_BASE_PATH')) {
@@ -47,8 +41,6 @@ if ($role != 1 && $wdgVisibility == 'AdminOnly') {
     }
 
     if ($e->name == 'OnManagerWelcomeHome') {
-        $_SESSION['updatelink'] = md5(time());
-
         $output = '';
 
         $currentVersion = evo()->getVersionData()['version'];
@@ -69,46 +61,31 @@ if ($role != 1 && $wdgVisibility == 'AdminOnly') {
         });
         if(empty($info)) return;
         $updateData = [];
-
         foreach ($info as $item) {
-            $_version = explode('.', $item['tag_name']);
-            if ($_version[0] !== $_currentVersion[0] || $_version[1] !== $_currentVersion[1]) {
+            $version = $item['tag_name'] ?? '';
+            if (!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/D', $version) || !empty($item['draft']) || !empty($item['prerelease'])
+                || explode('.', $version)[0] !== $_currentVersion[0] || version_compare($version, $currentVersion, '<=')
+                || ($updateData && version_compare($version, $updateData['version'], '<='))) {
                 continue;
             }
-            if (strpos($item['tag_name'], 'alpha') !== false || strpos($item['tag_name'],
-                    'beta') !== false || strpos($item['tag_name'], 'RC') !== false) {
-                continue;
-            }
-            if (version_compare($currentVersion, $item['tag_name'], '<')) {
-                $url = "https://github.com/" . evo()->getConfig('UpgradeRepository', 'evocms-community/evolution') . "/archive/" . $item['tag_name'] . ".zip";
-                if(!empty($item['assets'])) {
-                    foreach ($item['assets'] as $asset) {
-                        if($asset['name'] == 'release.zip') {
-                            $url = $asset['browser_download_url'];
-                            break;
-                        }
-                    }
-                }
-                $updateData = [
-                    'version' => $item['tag_name'],
-                    'url'     => $url,
-                ];
-                break;
-            }
+            $assets = array_column($item['assets'] ?? [], 'browser_download_url', 'name');
+            $updateData = ['version' => $version, 'url' => $assets['web-install.zip'] ?? '', 'sums' => $assets['SHA256SUMS'] ?? ''];
         }
 
-        if(!empty($updateData)) {
-            $_SESSION['updatedata'] = $updateData;
-            $role = $_SESSION['mgrRole'];
-            if (file_exists(MODX_BASE_PATH.'core/custom/composer.json') || ($role != 1 && $showButton == 'AdminOnly') || $showButton == 'hide') {
-                if (file_exists(MODX_BASE_PATH.'core/custom/composer.json')) {
-                    $updateButton = '<div class="alert alert-danger" role="alert">'.$_lang['artisan_update'].'</div>';
-                }else{
-                    $updateButton = '';
+        if ($updateData) {
+            $updateButton = '';
+            if (($role == 1 || $showButton !== 'AdminOnly') && $showButton !== 'hide') {
+                if (file_exists(MODX_BASE_PATH . 'core/custom/composer.json')) {
+                    $updateButton = $_lang['web_custom_build'];
+                } elseif (!$updateData['url'] || !$updateData['sums']) {
+                    $updateButton = $_lang['web_package_missing'];
+                } else {
+                    $url = htmlspecialchars($updateData['url'], ENT_QUOTES, 'UTF-8');
+                    $sums = htmlspecialchars($updateData['sums'], ENT_QUOTES, 'UTF-8');
+                    $guide = MODX_SITE_URL . 'assets/plugins/updater/web-update.' . (evo()->getLocale() === 'ru' ? 'ru' : 'en') . '.html';
+                    $updateButton = '<p><a class="btn btn-sm btn-primary" href="' . $url . '">' . $_lang['web_package'] . '</a> '
+                        . '<a href="' . $sums . '">SHA-256</a></p><a href="' . $guide . '">' . $_lang['web_update_guide'] . '</a>';
                 }
-
-            } else {
-                $updateButton = '<a target="_parent" onclick="return confirm(\'' . $_lang['are_you_sure_update'] . '\')" href="' . MODX_SITE_URL . $_SESSION['updatelink'] . '" class="btn btn-sm btn-danger">' . $_lang['updateButton_txt'] . ' ' . $updateData['version'] . '</a><br><br>';
             }
             $output = '<div class="card-body">' . $_lang['cms_outdated_msg'] . ' <strong>' . $updateData['version'] . '</strong> <br><br>
                 ' . $updateButton . '
@@ -127,26 +104,4 @@ if ($role != 1 && $wdgVisibility == 'AdminOnly') {
         }
     }
 
-    if ($e->name == 'OnPageNotFound' && isset($_GET['q'])) {
-        if (empty($_SESSION['mgrInternalKey']) || empty($_SESSION['updatelink']) || empty($_SESSION['updatedata'])) {
-            return;
-        }
-        if ($_GET['q'] == $_SESSION['updatelink']) {
-            $tpl = file_get_contents(MODX_BASE_PATH . 'assets/plugins/updater/updater.tpl');
-            $tpl = str_replace(['[+update_url+]', '[+site_url+]'], [$_SESSION['updatedata']['url'], MODX_SITE_URL], $tpl);
-            $result = file_put_contents(MODX_BASE_PATH . 'update.php', $tpl);
-            if ($result === false) {
-                echo 'Update failed: cannot write to ' . MODX_BASE_PATH . 'update.php';
-            } else {
-                $version = $_SESSION['updatedata']['version'];
-                echo '<html><head></head><body><h2>Evolution Updater</h2>
-                  <p>Downloading version: <strong>' . $version . '</strong>.</p>
-                  <p>You will be redirected to the update wizard shortly.</p>
-                  <p>Please wait...</p>
-                  <script>window.location = "' . MODX_SITE_URL . 'update.php?version=' . $version . '";</script>
-                  </body></html>';
-            }
-            die();
-        }
-    }
 }

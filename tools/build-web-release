@@ -1,0 +1,37 @@
+#!/bin/sh
+# Run on the release builder from a trusted Git checkout.
+set -eu
+if [ "$#" != 2 ]; then
+    echo "Usage: sh tools/build-web-release REVISION NEW_OUTPUT_DIRECTORY" >&2
+    exit 2
+fi
+revision=$(git rev-parse --verify --end-of-options "$1^{commit}")
+out=$2
+if [ -e "$out" ]; then
+    echo "Output directory already exists: $out" >&2
+    exit 1
+fi
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+mkdir "$stage/evolution"
+git archive --format=tar --output="$stage/source.tar" "$revision"
+tar -xf "$stage/source.tar" -C "$stage/evolution"
+core="$stage/evolution/core"
+rm -rf "$core/vendor"
+test -f "$core/composer.lock"
+cp "$core/composer.lock" "$stage/expected.lock"
+(
+    cd "$core"
+    composer install --no-dev --no-scripts --prefer-dist --no-interaction
+    composer check-platform-reqs --no-dev
+    php -r 'require "vendor/autoload.php";'
+)
+cmp "$core/composer.lock" "$stage/expected.lock"
+(cd "$stage" && zip -q -r web-install.zip evolution)
+unzip -tq "$stage/web-install.zip"
+mkdir "$stage/output"
+mv "$stage/web-install.zip" "$stage/output/"
+(cd "$stage/output" && php -r 'echo hash_file("sha256", "web-install.zip"), "  web-install.zip\n";' > SHA256SUMS)
+mkdir "$out"
+cp "$stage/output/web-install.zip" "$stage/output/SHA256SUMS" "$out/"

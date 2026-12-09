@@ -1,0 +1,21 @@
+name: Build web installation package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, gd, intl, mbstring, pdo_mysql, simplexml, zip
+          tools: composer:v2
+      - run: sh tools/build-web-release "$GITHUB_SHA" "$RUNNER_TEMP/web-package"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-package
+          path: ${{ runner.temp }}/web-package/
+          if-no-files-found: error

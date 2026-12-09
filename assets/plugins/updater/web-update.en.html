@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install or upgrade Evolution CMS using a hosting panel</title>
+<h1>Install or upgrade using a hosting panel</h1>
+<p>Download <code>web-install.zip</code> and <code>SHA256SUMS</code> from the same release. Check the ZIP's SHA-256 locally or in the panel. Dependencies are included. The hosting account needs neither SSH nor Composer.</p>
+<h2>New site</h2>
+<p>Extract the ZIP into an empty directory. Set the document root to its <code>evolution</code> directory containing <code>index.php</code>. Visit <code>/install/</code>, select a new installation, use an empty database and create the administrator. Close the wizard with installer removal selected.</p>
+<h2>Existing site</h2>
+<ol>
+<li>Check web PHP, extensions and space for a second release and database. Verify your backup and restore procedure. Sites with modified core files, custom Composer dependencies, external directories or special permissions need a site-specific build.</li>
+<li>Create a separate directory outside the live site, an empty database with matching character set and collation, and an account with access only to the new database. Extract the ZIP. Configure a password-protected staging host with the same PHP version before exposing the wizard.</li>
+<li>Copy site-owned uploads, extensions, templates, configuration and <code>core/.install</code>. Compare local edits with the original distribution. Keep the target vendor and fresh Blade and provider caches. Avoid overlaying entire directories. Keep SQL dumps outside web roots.</li>
+<li>Export and import the database with the panel or phpMyAdmin. Point the staged site at the new database with the original prefix. Check <code>core/config/database/connections/default.php</code>, custom connection overrides and <code>core/custom/.env</code>. Isolate email, payments, scheduled tasks and queues.</li>
+<li>Open <code>/install/</code> on staging. Choose upgrade, or advanced upgrade to enter credentials. Deselect extras you do not want reinstalled. Verify the database and prefix, complete the wizard and remove the installer. Check a public document, manager login and editor, uploads, extensions and business data.</li>
+<li>Before switching, stop writes and background jobs and drain requests on the old site. If the live site changed during rehearsal, repeat the procedure on a fresh copy of the latest data. Switch the domain's document root in the panel. Verify the live hostname before reopening writes and resuming jobs. Update backups to include the new database.</li>
+</ol>
+<p>If a migration times out, keep the original site and database and retry on a fresh copy. Once the new site accepts writes, restoring the old database requires reconciling them. The host must support a second directory and database, database import, and document-root changes. Measure the web wizard's migration time on staging and arrange more time with the host if necessary.</p>
+</html>

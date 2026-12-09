@@ -29,3 +29,7 @@ $_lang['error_overwrite'] = 'Evolution CMS files are not available for overwriti
 $_lang['error_failedtogetfeed'] = 'Failed to retrieve feed';
 
 $_lang['artisan_update'] = 'For update run console command from <b>core</b> folder: <b>php artisan make:update</b>';
+$_lang['web_package'] = 'Download the web installation package';
+$_lang['web_update_guide'] = 'Update a copy of the site using the hosting panel';
+$_lang['web_package_missing'] = 'This release has no web package with a checksum yet.';
+$_lang['web_custom_build'] = 'This site needs a build that includes its custom Composer dependencies.';
