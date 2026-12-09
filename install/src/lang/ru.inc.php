@@ -16,6 +16,7 @@ $_lang['not_installed_title'] = 'Установка Evolution CMS';
 $_lang['not_installed_header'] = 'Evolution CMS: требуется инсталляция';
 $_lang['not_installed_message'] = 'Запустите мастер установки для развёртывания базовых компонентов и инициализации базы данных. ';
 $_lang['install_now'] = 'Установить';
+$_lang['install_illuminate_dependencies'] = 'Для Evolution CMS требуется Illuminate 13. Распакуйте релизный архив с зависимостями или выполните composer install в каталоге core и обновите страницу.';
 
 $_lang["agree_to_terms"] = 'Согласиться с условиями лицензии и приступить к установке';
 $_lang["alert_database_test_connection"] = 'Вы должны создать базу данных или выбрать базу данных для проверки!';
