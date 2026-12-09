@@ -17,7 +17,6 @@ use Composer\Filter\PlatformRequirementFilter\PlatformRequirementFilterFactory;
 use Composer\Filter\PlatformRequirementFilter\PlatformRequirementFilterInterface;
 use Composer\IO\IOInterface;
 use Composer\Package\BasePackage;
-use Composer\Semver\Constraint\Constraint;
 
 /**
  * @author Nils Adermann <naderman@naderman.de>
@@ -50,7 +49,7 @@ class Solver
     protected $problems = [];
     /** @var array<Rule[]> */
     protected $learnedPool = [];
-    /** @var array<string, int> */
+    /** @var array<int, int> */
     protected $learnedWhy = [];
 
     /** @var bool */
@@ -186,8 +185,8 @@ class Solver
     protected function checkForFilterListRemovedLockedPackages(Request $request): void
     {
         foreach ($request->getLockedPackages() as $package) {
-            $constraint = new Constraint(Constraint::STR_OP_EQ, $package->getVersion());
-            if (!$this->pool->isFilterListRemovedPackageVersion($package->getName(), $constraint)) {
+            $reason = $this->pool->getPolicyRemovalReason($package->getName(), $package->getVersion());
+            if ($reason === null || $reason->getType() !== PolicyRemovalReason::FILTER_LIST) {
                 continue;
             }
 
@@ -340,7 +339,7 @@ class Solver
 
             $this->rules->add($newRule, RuleSet::TYPE_LEARNED);
 
-            $this->learnedWhy[spl_object_hash($newRule)] = $why;
+            $this->learnedWhy[spl_object_id($newRule)] = $why;
 
             $ruleNode = new RuleWatchNode($newRule);
             $ruleNode->watch2OnHighest($this->decisions);
@@ -518,11 +517,11 @@ class Solver
     }
 
     /**
-     * @param array<string, true> $ruleSeen
+     * @param array<int, true> $ruleSeen
      */
     private function analyzeUnsolvableRule(Problem $problem, Rule $conflictRule, array &$ruleSeen): void
     {
-        $why = spl_object_hash($conflictRule);
+        $why = spl_object_id($conflictRule);
         $ruleSeen[$why] = true;
 
         if ($conflictRule->getType() === RuleSet::TYPE_LEARNED) {
@@ -530,7 +529,7 @@ class Solver
             $problemRules = $this->learnedPool[$learnedWhy];
 
             foreach ($problemRules as $problemRule) {
-                if (!isset($ruleSeen[spl_object_hash($problemRule)])) {
+                if (!isset($ruleSeen[spl_object_id($problemRule)])) {
                     $this->analyzeUnsolvableRule($problem, $problemRule, $ruleSeen);
                 }
             }
@@ -695,12 +694,11 @@ class Solver
                 }
 
                 $rule = $this->rules->ruleById[$i];
-                $literals = $rule->getLiterals();
-
                 if ($rule->isDisabled()) {
                     continue;
                 }
 
+                $literals = $rule->getLiterals();
                 $decisionQueue = [];
 
                 // make sure that

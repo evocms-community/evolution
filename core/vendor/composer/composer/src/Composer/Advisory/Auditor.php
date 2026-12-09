@@ -18,6 +18,7 @@ use Composer\FilterList\FilterListProvider\FilterListProviderSet;
 use Composer\IO\ConsoleIO;
 use Composer\IO\IOInterface;
 use Composer\Json\JsonFile;
+use Composer\Package\AliasPackage;
 use Composer\Package\BasePackage;
 use Composer\Package\CompletePackageInterface;
 use Composer\Package\PackageInterface;
@@ -60,6 +61,14 @@ class Auditor
     public const STATUS_OK = 0;
     public const STATUS_FAILED = 1;
 
+    /** @var CooldownAuditor */
+    private $cooldownAuditor;
+
+    public function __construct(?CooldownAuditor $cooldownAuditor = null)
+    {
+        $this->cooldownAuditor = $cooldownAuditor ?? new CooldownAuditor();
+    }
+
     /**
      * @param PolicyConfig $policyConfig Source of truth for ignore lists, severity filters, and per-list audit settings.
      * @param PackageInterface[] $packages
@@ -74,25 +83,34 @@ class Auditor
         $ignoreList = $policyConfig->advisories->getIgnoreListForOperation('audit');
         $ignoredSeverities = $policyConfig->advisories->getIgnoreSeverityForOperation('audit');
 
-        $result = $repoSet->getMatchingSecurityAdvisories($packages, $format === self::FORMAT_SUMMARY, $policyConfig->ignoreUnreachable->audit);
-        $allAdvisories = $result['advisories'];
-        $unreachableRepos = $result['unreachableRepos'];
-
-        // we need the CVE & remote IDs set to filter ignores correctly so if we have any matches using the optimized codepath above
-        // and ignores are set then we need to query again the full data to make sure it can be filtered
-        if ($format === self::FORMAT_SUMMARY && $this->needsCompleteAdvisoryLoad($allAdvisories, $ignoreList)) {
-            $result = $repoSet->getMatchingSecurityAdvisories($packages, false, $policyConfig->ignoreUnreachable->audit);
+        $allAdvisories = [];
+        $unreachableRepos = [];
+        if ($policyConfig->advisories->audit !== ListPolicyConfig::AUDIT_IGNORE) {
+            $result = $repoSet->getMatchingSecurityAdvisories($packages, $format === self::FORMAT_SUMMARY, $policyConfig->ignoreUnreachable->audit);
             $allAdvisories = $result['advisories'];
-            $unreachableRepos = array_merge($unreachableRepos, $result['unreachableRepos']);
+            $unreachableRepos = $result['unreachableRepos'];
+
+            // we need the CVE & remote IDs set to filter ignores correctly so if we have any matches using the optimized codepath above
+            // and ignores are set then we need to query again the full data to make sure it can be filtered
+            if ($format === self::FORMAT_SUMMARY && $this->needsCompleteAdvisoryLoad($allAdvisories, $ignoreList)) {
+                $result = $repoSet->getMatchingSecurityAdvisories($packages, false, $policyConfig->ignoreUnreachable->audit);
+                $allAdvisories = $result['advisories'];
+                $unreachableRepos = array_merge($unreachableRepos, $result['unreachableRepos']);
+            }
         }
         ['advisories' => $advisories, 'ignoredAdvisories' => $ignoredAdvisories] = $this->processAdvisories($allAdvisories, $ignoreList, $ignoredSeverities);
 
         $abandonedCount = 0;
         $affectedPackagesCount = count($advisories);
+        $failedAdvisoriesCount = $policyConfig->advisories->audit === ListPolicyConfig::AUDIT_FAIL ? $affectedPackagesCount : 0;
         if ($policyConfig->abandoned->audit === ListPolicyConfig::AUDIT_IGNORE) {
             $abandonedPackages = [];
         } else {
-            $abandonedPackages = $this->filterAbandonedPackages($packages, $policyConfig->abandoned->getFlatIgnoreForOperation('audit'));
+            // abandonment is per package, so aliases would only report it twice
+            $canonicalPackages = array_filter($packages, static function (PackageInterface $package): bool {
+                return !$package instanceof AliasPackage;
+            });
+            $abandonedPackages = $this->filterAbandonedPackages($canonicalPackages, $policyConfig->abandoned->getFlatIgnoreForOperation('audit'));
             if ($policyConfig->abandoned->audit === ListPolicyConfig::AUDIT_FAIL) {
                 $abandonedCount = count($abandonedPackages);
             }
@@ -115,6 +133,10 @@ class Auditor
             foreach ($packages as $package) {
                 $matchingEntries = $filterAuditor->getMatchingAuditEntries($package, $filterResult['filter'], $policyConfig);
                 foreach ($matchingEntries as $entry) {
+                    // an alias can match the same entry as the package it aliases
+                    if (in_array($entry, $filteredPackages[$package->getName()] ?? [], true)) {
+                        continue;
+                    }
                     $filteredPackages[$package->getName()][] = $entry;
 
                     if (isset($failingListNames[$entry->listName])) {
@@ -124,10 +146,23 @@ class Auditor
             }
         }
 
-        $auditResult = (0 < $affectedPackagesCount || 0 < $abandonedCount || 0 < $filteredCount) ? self::STATUS_FAILED : self::STATUS_OK;
+        $cooldownPackages = [];
+        $cooldownCount = 0;
+        if ($policyConfig->cooldown->audit !== ListPolicyConfig::AUDIT_IGNORE) {
+            $cooldownPackages = $this->cooldownAuditor->collect($packages, $policyConfig->cooldown);
+            if ($policyConfig->cooldown->audit === ListPolicyConfig::AUDIT_FAIL) {
+                $cooldownCount = count($cooldownPackages);
+            }
+        }
+
+        $auditResult = (0 < $failedAdvisoriesCount || 0 < $abandonedCount || 0 < $filteredCount || 0 < $cooldownCount) ? self::STATUS_FAILED : self::STATUS_OK;
 
         if (self::FORMAT_JSON === $format) {
-            $json = ['advisories' => $advisories];
+            $json = [];
+            // an empty list would read as "checked, nothing found"
+            if ($policyConfig->advisories->audit !== ListPolicyConfig::AUDIT_IGNORE) {
+                $json['advisories'] = $advisories;
+            }
             if ($ignoredAdvisories !== []) {
                 $json['ignored-advisories'] = $ignoredAdvisories;
             }
@@ -147,13 +182,14 @@ class Auditor
                     return $data;
                 }, $entries);
             }, $filteredPackages);
+            $json['cooldown'] = $cooldownPackages;
 
             $io->write(JsonFile::encode($json));
 
             return $auditResult;
         }
 
-        $errorOrWarn = $warningOnly ? 'warning' : 'error';
+        $errorOrWarn = !$warningOnly && $failedAdvisoriesCount > 0 ? 'error' : 'warning';
         if ($affectedPackagesCount > 0 || count($ignoredAdvisories) > 0) {
             $passes = [
                 [$ignoredAdvisories, "<info>Found %d ignored security vulnerability advisor%s affecting %d package%s%s</info>"],
@@ -173,7 +209,7 @@ class Auditor
             if ($format === self::FORMAT_SUMMARY) {
                 $io->write('Run "composer audit" for a full list of advisories.');
             }
-        } else {
+        } elseif ($policyConfig->advisories->audit !== ListPolicyConfig::AUDIT_IGNORE) {
             $io->write('<info>No security vulnerability advisories found.</info>');
         }
 
@@ -199,7 +235,37 @@ class Auditor
             }
         }
 
+        if (count($cooldownPackages) > 0) {
+            $plurality = count($cooldownPackages) === 1 ? '' : 's';
+            $punctuation = $format === self::FORMAT_SUMMARY ? '.' : ':';
+            $style = $cooldownCount > 0 ? 'error' : 'warning';
+
+            $io->write(sprintf('<%s>Found %d package%s still in the cooldown period configured in "policy.cooldown"%s</%s>', $style, count($cooldownPackages), $plurality, $punctuation, $style));
+            if ($format !== self::FORMAT_SUMMARY) {
+                $this->outputCooldownPackages($io, $cooldownPackages);
+            }
+        }
+
         return $auditResult;
+    }
+
+    /**
+     * @param array<string, array{prettyVersion: string, releaseDate: string, availableIn: string, source: string}> $cooldownPackages
+     */
+    private function outputCooldownPackages(IOInterface $io, array $cooldownPackages): void
+    {
+        foreach ($cooldownPackages as $name => $info) {
+            $io->write(sprintf(
+                '  - %s (%s) published %s, available in %s',
+                $name,
+                $info['prettyVersion'],
+                $info['releaseDate'],
+                $info['availableIn']
+            ));
+            if ($info['source'] === 'time') {
+                $io->write('    The cooldown policy relied on the package-supplied time field because the repository provides no published-time.');
+            }
+        }
     }
 
     /**
@@ -326,7 +392,7 @@ class Auditor
     }
 
     /**
-     * @param array<string, array<SecurityAdvisory>> $advisories
+     * @param array<string, array<PartialSecurityAdvisory>> $advisories
      * @param self::FORMAT_* $format The format that will be used to output audit results.
      */
     private function outputAdvisories(IOInterface $io, array $advisories, string $format): void
@@ -352,40 +418,17 @@ class Auditor
     }
 
     /**
-     * @param array<string, array<SecurityAdvisory>> $advisories
+     * @param array<string, array<PartialSecurityAdvisory>> $advisories
      */
     private function outputAdvisoriesTable(ConsoleIO $io, array $advisories): void
     {
         foreach ($advisories as $packageAdvisories) {
             foreach ($packageAdvisories as $advisory) {
-                $headers = [
-                    'Package',
-                    'Severity',
-                    'Advisory ID',
-                    'CVE',
-                    'Title',
-                    'URL',
-                    'Affected versions',
-                    'Reported at',
-                ];
-                $row = [
-                    $advisory->packageName,
-                    $this->getSeverity($advisory),
-                    $this->getAdvisoryId($advisory),
-                    $this->getCVE($advisory),
-                    $advisory->title,
-                    $this->getURL($advisory),
-                    $advisory->affectedVersions->getPrettyString(),
-                    $advisory->reportedAt->format(DATE_ATOM),
-                ];
-                if ($advisory instanceof IgnoredSecurityAdvisory) {
-                    $headers[] = 'Ignore reason';
-                    $row[] = $advisory->ignoreReason ?? 'None specified';
-                }
+                $fields = $this->getAdvisoryFields($advisory);
                 $io->getTable()
                     ->setHorizontal()
-                    ->setHeaders($headers)
-                    ->addRow(ConsoleIO::sanitize($row))
+                    ->setHeaders(array_keys($fields))
+                    ->addRow(ConsoleIO::sanitize(array_values($fields)))
                     ->setColumnWidth(1, 80)
                     ->setColumnMaxWidth(1, 80)
                     ->render();
@@ -394,7 +437,7 @@ class Auditor
     }
 
     /**
-     * @param array<string, array<SecurityAdvisory>> $advisories
+     * @param array<string, array<PartialSecurityAdvisory>> $advisories
      */
     private function outputAdvisoriesPlain(IOInterface $io, array $advisories): void
     {
@@ -405,21 +448,45 @@ class Auditor
                 if (!$firstAdvisory) {
                     $error[] = '--------';
                 }
-                $error[] = "Package: ".$advisory->packageName;
-                $error[] = "Severity: ".$this->getSeverity($advisory);
-                $error[] = "Advisory ID: ".$this->getAdvisoryId($advisory);
-                $error[] = "CVE: ".$this->getCVE($advisory);
-                $error[] = "Title: ".OutputFormatter::escape($advisory->title);
-                $error[] = "URL: ".$this->getURL($advisory);
-                $error[] = "Affected versions: ".OutputFormatter::escape($advisory->affectedVersions->getPrettyString());
-                $error[] = "Reported at: ".$advisory->reportedAt->format(DATE_ATOM);
-                if ($advisory instanceof IgnoredSecurityAdvisory) {
-                    $error[] = "Ignore reason: ".($advisory->ignoreReason ?? 'None specified');
+                foreach ($this->getAdvisoryFields($advisory) as $label => $value) {
+                    $error[] = $label.': '.(in_array($label, ['Title', 'Affected versions'], true) ? OutputFormatter::escape($value) : $value);
                 }
                 $firstAdvisory = false;
             }
         }
         $io->write($error);
+    }
+
+    /**
+     * A partial advisory only has the fields its repository provided, so the others are left out
+     *
+     * @return array<string, string>
+     */
+    private function getAdvisoryFields(PartialSecurityAdvisory $advisory): array
+    {
+        if (!$advisory instanceof SecurityAdvisory) {
+            return [
+                'Package' => $advisory->packageName,
+                'Advisory ID' => $this->getAdvisoryId($advisory),
+                'Affected versions' => $advisory->affectedVersions->getPrettyString(),
+            ];
+        }
+
+        $fields = [
+            'Package' => $advisory->packageName,
+            'Severity' => $this->getSeverity($advisory),
+            'Advisory ID' => $this->getAdvisoryId($advisory),
+            'CVE' => $this->getCVE($advisory),
+            'Title' => $advisory->title,
+            'URL' => $this->getURL($advisory),
+            'Affected versions' => $advisory->affectedVersions->getPrettyString(),
+            'Reported at' => $advisory->reportedAt->format(DATE_ATOM),
+        ];
+        if ($advisory instanceof IgnoredSecurityAdvisory) {
+            $fields['Ignore reason'] = $advisory->ignoreReason ?? 'None specified';
+        }
+
+        return $fields;
     }
 
     /**
@@ -433,7 +500,7 @@ class Auditor
         if ($format === self::FORMAT_PLAIN) {
             foreach ($packages as $pkg) {
                 $replacement = $pkg->getReplacementPackage() !== null
-                    ? 'Use '.$pkg->getReplacementPackage().' instead'
+                    ? 'Use '.OutputFormatter::escape($pkg->getReplacementPackage()).' instead'
                     : 'No replacement was suggested';
                 $io->write(sprintf(
                     '%s is abandoned. %s.',
@@ -455,7 +522,7 @@ class Auditor
             ->setColumnMaxWidth(1, 80);
 
         foreach ($packages as $pkg) {
-            $replacement = $pkg->getReplacementPackage() !== null ? $pkg->getReplacementPackage() : 'none';
+            $replacement = $pkg->getReplacementPackage() !== null ? OutputFormatter::escape($pkg->getReplacementPackage()) : 'none';
             $table->addRow(ConsoleIO::sanitize([$this->getPackageNameWithLink($pkg), $replacement]));
         }
 
@@ -478,7 +545,7 @@ class Auditor
         return $advisory->severity;
     }
 
-    private function getAdvisoryId(SecurityAdvisory $advisory): string
+    private function getAdvisoryId(PartialSecurityAdvisory $advisory): string
     {
         if (str_starts_with($advisory->advisoryId, 'PKSA-')) {
             return '<href=https://packagist.org/security-advisories/'.$advisory->advisoryId.'>'.$advisory->advisoryId.'</>';
@@ -522,6 +589,9 @@ class Auditor
                     }
                     if ($entry->url !== null) {
                         $parts[] = 'URL: ' . $entry->url;
+                    }
+                    if ($entry->source !== null) {
+                        $parts[] = 'Source: ' . $entry->source;
                     }
                     $io->write(implode('. ', $parts) . '.');
                 }

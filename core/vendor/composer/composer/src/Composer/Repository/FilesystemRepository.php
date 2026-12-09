@@ -42,6 +42,8 @@ class FilesystemRepository extends WritableArrayRepository
     private $filesystem;
     /** @var bool|null */
     private $devMode = null;
+    /** @var ?RepositoryManager */
+    private $repositoryManager = null;
 
     /**
      * Initializes filesystem repository.
@@ -59,6 +61,16 @@ class FilesystemRepository extends WritableArrayRepository
         if ($dumpVersions && !$rootPackage) {
             throw new \InvalidArgumentException('Expected a root package instance if $dumpVersions is true');
         }
+    }
+
+    /**
+     * Enables keeping http headers out of the repository file, they are restored from the repository config when loading it
+     *
+     * @internal
+     */
+    public function setRepositoryManager(RepositoryManager $repositoryManager): void
+    {
+        $this->repositoryManager = $repositoryManager;
     }
 
     /**
@@ -105,6 +117,9 @@ class FilesystemRepository extends WritableArrayRepository
         $loader = new ArrayLoader(null, true);
         foreach ($packages as $packageData) {
             $package = $loader->load($packageData);
+            if ($this->repositoryManager !== null) {
+                $this->repositoryManager->restoreHttpHeaders($package);
+            }
             $this->addPackage($package);
         }
     }
@@ -134,6 +149,9 @@ class FilesystemRepository extends WritableArrayRepository
 
         foreach ($this->getCanonicalPackages() as $package) {
             $pkgArray = $dumper->dump($package);
+            if ($this->repositoryManager !== null) {
+                $pkgArray = $this->repositoryManager->removeRestorableHttpHeaders($package, $pkgArray);
+            }
             $path = $installationManager->getInstallPath($package);
             $installPath = null;
             if ('' !== $path && null !== $path) {
@@ -213,7 +231,16 @@ class FilesystemRepository extends WritableArrayRepository
 ^<\?php\s++return\s++(?&array)\s*+;$}ix
 REGEX;
         if (is_string($installedVersionsData) && Preg::isMatch($pattern, trim($installedVersionsData))) {
-            \Composer\InstalledVersions::reload(eval('?>'.Preg::replace('{=>\s*+__DIR__\s*+\.\s*+([\'"])}', '=> '.var_export(dirname($path), true).' . $1', $installedVersionsData)));
+            $dir = var_export(dirname($path), true);
+            // callback so backslashes/$n in the path are not treated as replacement references
+            $code = Preg::replaceCallback('{=>\s*+__DIR__\s*+\.\s*+([\'"])}', static function (array $m) use ($dir): string {
+                return '=> '.$dir.' . '.$m[1];
+            }, $installedVersionsData);
+            // the rewrite is not string-aware, so validate the code that is actually evaluated
+            if (!Preg::isMatch($pattern, trim($code))) {
+                return false;
+            }
+            \Composer\InstalledVersions::reload(eval('?>'.$code));
 
             return true;
         }
@@ -226,7 +253,18 @@ REGEX;
      */
     private function dumpToPhpCode(array $array = [], int $level = 0): string
     {
-        $lines = "array(\n";
+        $lines = '';
+        $this->appendPhpCode($array, $level, $lines);
+
+        return $lines;
+    }
+
+    /**
+     * @param array<mixed> $array
+     */
+    private function appendPhpCode(array $array, int $level, string &$lines): void
+    {
+        $lines .= "array(\n";
         $level++;
 
         foreach ($array as $key => $value) {
@@ -235,7 +273,7 @@ REGEX;
 
             if (is_array($value)) {
                 if (!empty($value)) {
-                    $lines .= $this->dumpToPhpCode($value, $level);
+                    $this->appendPhpCode($value, $level, $lines);
                 } else {
                     $lines .= "array(),\n";
                 }
@@ -257,8 +295,6 @@ REGEX;
         }
 
         $lines .= str_repeat('    ', $level - 1) . ')' . ($level - 1 === 0 ? '' : ",\n");
-
-        return $lines;
     }
 
     /**

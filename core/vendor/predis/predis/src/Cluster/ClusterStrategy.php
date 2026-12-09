@@ -82,6 +82,7 @@ abstract class ClusterStrategy implements StrategyInterface
             'BITOP' => [$this, 'getKeyFromBitOp'],
             'BITCOUNT' => $getKeyFromFirstArgument,
             'BITFIELD' => $getKeyFromFirstArgument,
+            'BITRANGEINTARRAY' => $getKeyFromFirstArgument,
 
             /* commands operating on lists */
             'LINSERT' => $getKeyFromFirstArgument,
@@ -139,6 +140,16 @@ abstract class ClusterStrategy implements StrategyInterface
             'SPOP' => $getKeyFromFirstArgument,
             'SRANDMEMBER' => $getKeyFromFirstArgument,
             'SREM' => $getKeyFromFirstArgument,
+            'SADDEX' => $getKeyFromFirstArgument,
+            'SEXPIRE' => $getKeyFromFirstArgument,
+            'SEXPIREAT' => $getKeyFromFirstArgument,
+            'SPEXPIRE' => $getKeyFromFirstArgument,
+            'SPEXPIREAT' => $getKeyFromFirstArgument,
+            'STTL' => $getKeyFromFirstArgument,
+            'SPTTL' => $getKeyFromFirstArgument,
+            'SEXPIRETIME' => $getKeyFromFirstArgument,
+            'SPEXPIRETIME' => $getKeyFromFirstArgument,
+            'SPERSIST' => $getKeyFromFirstArgument,
 
             /* commands operating on sorted sets */
             'ZADD' => $getKeyFromFirstArgument,
@@ -157,6 +168,9 @@ abstract class ClusterStrategy implements StrategyInterface
             'ZREVRANK' => $getKeyFromFirstArgument,
             'ZSCORE' => $getKeyFromFirstArgument,
             'ZMSCORE' => $getKeyFromFirstArgument,
+            'ZMOVE' => [$this, 'getKeyFromFirstTwoKeys'],
+            'BZMOVE' => [$this, 'getKeyFromFirstTwoKeys'],
+            'ZMOVEMEMBER' => [$this, 'getKeyFromFirstTwoKeys'],
             'ZUNIONSTORE' => [$this, 'getKeyFromZsetAggregationCommands'],
             'ZSCAN' => $getKeyFromFirstArgument,
             'ZLEXCOUNT' => $getKeyFromFirstArgument,
@@ -213,6 +227,9 @@ abstract class ClusterStrategy implements StrategyInterface
             'XREVRANGE' => $getKeyFromFirstArgument,
             'XSETID' => $getKeyFromFirstArgument,
             'XTRIM' => $getKeyFromFirstArgument,
+
+            /* commands operating on blessings */
+            'BLESS' => [$this, 'getKeyFromBlessCommands'],
 
             /* commands operating on vector sets */
             'VADD' => $getKeyFromFirstArgument,
@@ -480,6 +497,28 @@ abstract class ClusterStrategy implements StrategyInterface
         }
 
         return $arguments[1];
+    }
+
+    /**
+     * Extracts the key from BLESS commands.
+     *
+     * BLESS GET/SET/CLEAR operate on a key at position 1, after the subcommand.
+     * BLESS SCAN takes a cursor and a flag instead of a key, so it has no slot
+     * and this returns null.
+     *
+     * @param CommandInterface $command Command instance.
+     *
+     * @return string|null
+     */
+    protected function getKeyFromBlessCommands(CommandInterface $command)
+    {
+        $arguments = $command->getArguments();
+
+        if (isset($arguments[0], $arguments[1]) && in_array(strtoupper($arguments[0]), ['GET', 'SET', 'CLEAR'], true)) {
+            return $arguments[1];
+        }
+
+        return null;
     }
 
     /**

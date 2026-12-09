@@ -14,9 +14,30 @@ class SchemaStorage implements SchemaStorageInterface
 {
     public const INTERNAL_PROVIDED_SCHEMA_URI = 'internal://provided-schema/';
 
+    /**
+     * Keywords whose value is a map of subschemas keyed by an arbitrary name, so a member
+     * named after a keyword is a schema rather than that keyword's value.
+     */
+    private const SCHEMA_MAP_KEYWORDS = [
+        'properties',
+        'patternProperties',
+        'definitions',
+        '$defs',
+        'dependencies',
+        'dependentSchemas',
+    ];
+
     protected $uriRetriever;
     protected $uriResolver;
     protected $schemas = [];
+
+    /**
+     * Schemas named by a plain-name fragment, keyed by the absolute uri including that fragment:
+     * a fragment-only id in draft-04 to draft-07, or an $anchor in draft 2019-09.
+     *
+     * @var array<string, object>
+     */
+    private $anchors = [];
 
     public function __construct(
         ?UriRetrieverInterface $uriRetriever = null,
@@ -70,7 +91,13 @@ class SchemaStorage implements SchemaStorageInterface
             }
         }
 
-        $this->scanForSubschemas($schema, $id);
+        // an id on the document root changes the base uri for the whole document
+        $baseId = $id;
+        if (is_object($schema)) {
+            $baseId = $this->registerIdentifiers($schema, $id);
+        }
+
+        $this->scanMembersForSubschemas($schema, $baseId);
 
         // resolve references
         $this->expandRefs($schema, $id);
@@ -81,42 +108,55 @@ class SchemaStorage implements SchemaStorageInterface
     /**
      * Recursively resolve all references against the provided base
      *
+     * $refSeesSiblingId tells whether a $ref is resolved against an id next to it. Since draft
+     * 2019-09 it is, while up to draft-07 a $ref makes its siblings ignored, the id among them.
+     *
      * @param mixed        $schema
      * @param list<string> $propertyStack
      */
-    private function expandRefs(&$schema, ?string $parentId = null, array $propertyStack = []): void
+    private function expandRefs(&$schema, ?string $parentId = null, array $propertyStack = [], bool $refSeesSiblingId = false): void
     {
         if (!is_object($schema)) {
             if (is_array($schema)) {
                 foreach ($schema as &$member) {
-                    $this->expandRefs($member, $parentId);
+                    $this->expandRefs($member, $parentId, [], $refSeesSiblingId);
                 }
             }
 
             return;
         }
 
+        if (property_exists($schema, '$schema') && is_string($schema->{'$schema'})) {
+            $refSeesSiblingId = in_array(
+                rtrim($schema->{'$schema'}, '#'),
+                [DraftIdentifiers::DRAFT_2019_09, DraftIdentifiers::DRAFT_2020_12],
+                true
+            );
+        }
+
+        $childId = is_string($parentId) ? $this->baseUriOf($schema, $parentId) : $parentId;
+
         if (property_exists($schema, '$ref') && is_string($schema->{'$ref'})) {
-            $refPointer = new JsonPointer($this->uriResolver->resolve($schema->{'$ref'}, $parentId));
-            $schema->{'$ref'} = (string) $refPointer;
+            $ref = $this->uriResolver->resolve($schema->{'$ref'}, $refSeesSiblingId ? $childId : $parentId);
+            if (!$this->isAnchorReference($ref)) {
+                $ref = (string) new JsonPointer($ref);
+            }
+            $schema->{'$ref'} = $ref;
         }
 
         $parentProperty = array_slice($propertyStack, -1)[0] ?? '';
         foreach ($schema as $propertyName => &$member) {
-            if ($parentProperty !== 'properties' && in_array($propertyName, ['enum', 'const'])) {
+            if (
+                in_array($propertyName, ['enum', 'const'], true)
+                && !in_array($parentProperty, self::SCHEMA_MAP_KEYWORDS, true)
+            ) {
                 // Enum and const don't allow $ref as a keyword, see https://github.com/json-schema-org/JSON-Schema-Test-Suite/pull/445
                 continue;
             }
 
-            $schemaId = $this->findSchemaIdInObject($schema);
-            $childId = $parentId;
-            if (is_string($schemaId) && $childId !== $schemaId) {
-                $childId = $this->uriResolver->resolve($schemaId, $childId);
-            }
-
             $clonedPropertyStack = $propertyStack;
             $clonedPropertyStack[] = $propertyName;
-            $this->expandRefs($member, $childId, $clonedPropertyStack);
+            $this->expandRefs($member, $childId, $clonedPropertyStack, $refSeesSiblingId);
         }
     }
 
@@ -137,6 +177,10 @@ class SchemaStorage implements SchemaStorageInterface
      */
     public function resolveRef(string $ref, $resolveStack = [])
     {
+        if ($this->isAnchorReference($ref)) {
+            return $this->resolveAnchor($ref, $resolveStack);
+        }
+
         $jsonPointer = new JsonPointer($ref);
 
         // resolve filename for pointer
@@ -193,42 +237,139 @@ class SchemaStorage implements SchemaStorageInterface
     }
 
     /**
+     * Walk the members of one container - a schema object, or an array such as allOf or a
+     * tuple items - handing each member to registerAndScanSubschema().
+     *
+     * $parentProperty is the keyword the container itself sits under, which is what decides
+     * whether a member named 'enum' or 'const' is that keyword's value or a schema.
+     *
      * @param mixed $schema
      */
-    private function scanForSubschemas($schema, string $parentId): void
+    private function scanMembersForSubschemas($schema, string $parentId, string $parentProperty = ''): void
     {
         if (!$schema instanceof \stdClass  && !is_array($schema)) {
             return;
         }
 
-        foreach ($schema as $propertyName => $potentialSubSchema) {
-            if (!is_object($potentialSubSchema)) {
-                if (is_array($potentialSubSchema)) {
-                    foreach ($potentialSubSchema as $potentialSubSchemaItem) {
-                        $this->scanForSubschemas($potentialSubSchemaItem, $parentId);
-                    }
+        foreach ($schema as $propertyName => $member) {
+            // Enum and const don't allow id as a keyword, see https://github.com/json-schema-org/JSON-Schema-Test-Suite/pull/471
+            // Their values are skipped entirely, but a subschema may legitimately be named
+            // 'enum' or 'const', so the enclosing keyword decides which of the two this is.
+            if (
+                in_array($propertyName, ['enum', 'const'], true)
+                && !in_array($parentProperty, self::SCHEMA_MAP_KEYWORDS, true)
+            ) {
+                continue;
+            }
+
+            if (is_array($member)) {
+                foreach ($member as $item) {
+                    $this->registerAndScanSubschema($item, $parentId, (string) $propertyName);
                 }
                 continue;
             }
 
-            $potentialSubSchemaId = $this->findSchemaIdInObject($potentialSubSchema);
-            if (is_string($potentialSubSchemaId) && property_exists($potentialSubSchema, 'type')) {
-                // Enum and const don't allow id as a keyword, see https://github.com/json-schema-org/JSON-Schema-Test-Suite/pull/471
-                if (in_array($propertyName, ['enum', 'const'])) {
-                    continue;
-                }
-
-                // $id in unknow keywords is not valid
-                if (in_array($propertyName, [])) {
-                    continue;
-                }
-
-                // Found sub schema
-                $this->addSchema($this->uriResolver->resolve($potentialSubSchemaId, $parentId), $potentialSubSchema);
-            }
-
-            $this->scanForSubschemas($potentialSubSchema, $parentId);
+            $this->registerAndScanSubschema($member, $parentId, (string) $propertyName);
         }
+    }
+
+    /**
+     * Handle a single member. An object declaring an id is registered under the base uri that
+     * id establishes, and everything below it is then scanned against that base uri.
+     *
+     * @param mixed $subSchema
+     */
+    private function registerAndScanSubschema($subSchema, string $parentId, string $parentProperty): void
+    {
+        if (!is_object($subSchema)) {
+            $this->scanMembersForSubschemas($subSchema, $parentId, $parentProperty);
+
+            return;
+        }
+
+        $childId = $this->registerIdentifiers($subSchema, $parentId);
+
+        $this->scanMembersForSubschemas($subSchema, $childId, $parentProperty);
+    }
+
+    /**
+     * Register every name a schema object declares and return the base uri for its members
+     *
+     * An id that is more than a fragment establishes a new base uri, under which the object is
+     * registered directly rather than through addSchema(), which would resolve the already
+     * resolved id against itself a second time. A plain-name fragment, whether the whole of a
+     * draft-04 to draft-07 id or a draft 2019-09 $anchor, names the object without moving the base.
+     */
+    private function registerIdentifiers(object $schema, string $parentId): string
+    {
+        $baseId = $this->baseUriOf($schema, $parentId);
+
+        $schemaId = $this->findSchemaIdInObject($schema);
+        if (is_string($schemaId) && $schemaId !== '') {
+            $resolvedId = $this->uriResolver->resolve($schemaId, $parentId);
+            if ($schemaId[0] !== '#') {
+                $this->schemas[$baseId] = $schema;
+            }
+            if ($this->isAnchorReference($resolvedId)) {
+                $this->anchors[$resolvedId] = $schema;
+            }
+        }
+
+        if (property_exists($schema, '$anchor') && is_string($schema->{'$anchor'})) {
+            $this->anchors[$this->uriResolver->resolve('#' . $schema->{'$anchor'}, $baseId)] = $schema;
+        }
+
+        return $baseId;
+    }
+
+    /**
+     * The base uri for the members of a schema object: its id resolved against the base uri it
+     * sits under, without a fragment, as a fragment names a schema but never forms a base.
+     */
+    private function baseUriOf(object $schema, string $parentId): string
+    {
+        $schemaId = $this->findSchemaIdInObject($schema);
+        if (!is_string($schemaId) || $schemaId === '' || $schemaId === $parentId) {
+            return $parentId;
+        }
+
+        return explode('#', $this->uriResolver->resolve($schemaId, $parentId), 2)[0];
+    }
+
+    /**
+     * Whether the fragment of a uri is a plain name (an anchor) rather than a JSON pointer
+     */
+    private function isAnchorReference(string $uri): bool
+    {
+        $fragment = explode('#', $uri, 2)[1] ?? '';
+
+        return $fragment !== '' && $fragment[0] !== '/';
+    }
+
+    /**
+     * Resolve a reference whose fragment is a plain name (an anchor) rather than a JSON pointer
+     *
+     * @param list<object> $resolveStack
+     *
+     * @return mixed
+     */
+    private function resolveAnchor(string $ref, array $resolveStack)
+    {
+        // load the document first, as retrieving it is what registers the anchors it declares
+        $fileName = explode('#', $ref, 2)[0];
+        if ($fileName !== '') {
+            $this->getSchema($fileName);
+        }
+
+        if (!array_key_exists($ref, $this->anchors)) {
+            throw new UnresolvableJsonPointerException(sprintf(
+                'File: %s is found, but could not resolve anchor: %s',
+                $fileName,
+                '#' . explode('#', $ref, 2)[1]
+            ));
+        }
+
+        return $this->resolveRefSchema($this->anchors[$ref], $resolveStack);
     }
 
     private function findSchemaIdInObject(object $schema): ?string
