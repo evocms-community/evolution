@@ -771,15 +771,6 @@ $_lang["import_files_found"] = '<b>有 %s 文档需要输入...</b>';
 $_lang["import_params"] = '输入模块的共享参数';
 $_lang["import_params_msg"] = '你可通过从上面的下拉菜单中选择模块的名字来输入他的参数或设置. <b>注意:</b>为了模块能显示在菜单中，这个插件或切片必须是在模块的以来性列表中，并且模块的参数分享也必须激活. ';
 $_lang["import_parent_resource"] = '上级文档（父本）:';
-$_lang["update_tree"] = '重建树';
-$_lang["update_tree_description"] = '<ul>
-<li>Closure table database design pattern that makes working with the document tree more convenient and fast </li>
-<li>If the data in the tree is updated not through models, then there is a possibility of an incorrect linking of documents in the database </li>
-<li>This operation fixes the problem when site_content is not updated through the model (save, create) and the links (Closure table) are not updated </li>
-<li>It is also possible to perform this operation in CLI mode via the \'php artisan closuretable: rebuild\' command </li>
-</ul>';
-$_lang["update_tree_danger"] = 'If you have more than 1000 resources, it is better to perform this operation in CLI mode using the \'php artisan closuretable: rebuild command\'';
-$_lang["update_tree_time"] = 'Rebuild tree finished. Documents processed: <b>%s</b><br>Import took <b>%s</b> seconds to complete.';
 $_lang["info"] = '信息';
 $_lang["information"] = '信息';
 $_lang["inline"] = '一行内';

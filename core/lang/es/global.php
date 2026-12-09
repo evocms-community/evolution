@@ -782,15 +782,6 @@ $_lang["import_params"] = 'Parámetros compartidos del módulo para importar';
 $_lang["import_params_msg"] = 'Puede importar los parámetros o la configuración del módulo con la seleccion su nombre en el menú desplegable arriba.
 <b>Nota:</b> Para asegurar que los módulos aparezcan dentro del menú este plugin/snippet debe ser la parte de la lista de dependencias del módulo y el módulo debe tener habilitado el compartir parametros.';
 $_lang["import_parent_resource"] = 'El principal de recurso:';
-$_lang["update_tree"] = 'Reconstruir el árbol';
-$_lang["update_tree_description"] = '<ul>
-<li>Closure table es el diseño de la base de datos que hace el trabajo con el árbol de recursos más conveniente y rápido</li>
-<li>Si los datos en el árbol no se actualizan a través de modelos, entonces existe la posibilidad de una vinculación incorrecta de recursos en la base de datos.</li>
-<li>Esta operación soluciona el problema cuando el contenido del sitio no se actualiza a través del modelo (guardar, crear) y los enlaces (Closure table) no se actualizan</li>
-<li>También es posible realizar esta operación en modo CLI a través del comando \'php artisan closuretable:rebuild\'</li>
-</ul>';
-$_lang["update_tree_danger"] = 'Si tiene más que mil recursos será mejor hacer esta operación en CLI a través del comando \'php artisan closuretable:rebuild\' command';
-$_lang["update_tree_time"] = 'La reconstrucción del árbol está terminada. <b>%s</b><br>La importación tardó <b>%s</b> segundos hasta completar.';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Información';
 $_lang["inline"] = 'En linea';

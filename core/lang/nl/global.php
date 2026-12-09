@@ -771,15 +771,6 @@ $_lang["import_files_found"] = '<b>%s Pagina\'s gevonden om te importeren...</b>
 $_lang["import_params"] = 'Gedeelde Module parameters importeren';
 $_lang["import_params_msg"] = 'De parameters en instellingen van een Module kunnen worden ge&iuml;mporteerd door de naam van de Module te selecteren uit het bovenstaande menu. <b>NB:</b> Modules verschijnen in het menu wanneer de Module is ingesteld voor het \'delen van parameters\' en wanneer bij de Module is opgegeven dat de Module afhankelijk is van deze Snippet/Plug-in.';
 $_lang["import_parent_resource"] = 'Hoofdpagina:';
-$_lang["update_tree"] = 'Herbouw de boom';
-$_lang["update_tree_description"] = '<ul>
-                   <li> - Closure table database design pattern maakt het werken met de boomstructuur handiger en sneller </li>
-                     <li> - Als de gegevens in de boomstructuur niet via modellen worden bijgewerkt, bestaat de kans op een onjuiste koppeling van documenten in de database </li>
-                     <li> - Deze bewerking lost het probleem op wanneer site_content niet wordt bijgewerkt via het model (opslaan, maken) en de links (afsluitingstabel) niet worden bijgewerkt </li>
-                     <li> - Het is ook mogelijk om deze bewerking in CLI-modus uit te voeren via de opdracht \'php artisan closuretable: rebuild\' </li>
-                     </ul>';
-$_lang["update_tree_danger"] = 'Als je meer dan 1000 bronnen hebt, is het beter om deze operatie uit te voeren in CLI-modus met behulp van de \'php artisan closuretable: rebuild commando\'';
-$_lang["update_tree_time"] = 'Rebuild tree voltooid. Documenten verwerkt: <b>%s</b><br>Import nam <b>%s</b> seconden in beslag.';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Informatie';
 $_lang["inline"] = 'Ge&iuml;ntegreerd';

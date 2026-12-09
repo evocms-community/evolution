@@ -96,13 +96,6 @@ class SiteContent extends Eloquent\Model
     const CHILDREN_RELATION_NAME = 'children';
 
     /**
-     * ClosureTable model instance.
-     *
-     * @var ClosureTable
-     */
-    protected $closure = ClosureTable::class;
-
-    /**
      * Cached "previous" (i.e. before the model is moved) direct ancestor id of this model.
      *
      * @var int
@@ -115,13 +108,6 @@ class SiteContent extends Eloquent\Model
      * @var int
      */
     private $previousPosition;
-
-    /**
-     * Whether this node is being moved to another parent node.
-     *
-     * @var bool
-     */
-    private $isMoved = false;
 
     /**
      * Indicates if the model should soft delete.
@@ -171,16 +157,6 @@ class SiteContent extends Eloquent\Model
             $attributes[$position] = 0;
         }
 
-        $this->closure = new $this->closure;
-
-        // The default class name of the closure table was not changed
-        // so we define and set default closure table name automagically.
-        // This can prevent useless copy paste of closure table models.
-        if (get_class($this->closure) === ClosureTable::class) {
-            $table = $this->getTable() . '_closure';
-            $this->closure->setTable($table);
-        }
-
         parent::__construct($attributes);
     }
 
@@ -200,17 +176,6 @@ class SiteContent extends Eloquent\Model
                 $entity->menuindex = static::getLatestPosition($entity);
             }
         });
-        // When entity is created, the appropriate
-        // data will be put into the closure table.
-        static::created(static function (SiteContent $entity) {
-            $entity->previousParentId = null;
-            $entity->previousPosition = null;
-
-            $descendant = $entity->getKey();
-            $ancestor = isset($entity->parent) ? $entity->parent : $descendant;
-
-            $entity->closure->insertNode($ancestor, $descendant);
-        });
 
         static::updated(static function (SiteContent $entity) {
             $parentIdChanged = $entity->isDirty($entity->getParentIdColumn());
@@ -218,18 +183,6 @@ class SiteContent extends Eloquent\Model
             if ($parentIdChanged || $entity->isDirty($entity->getPositionColumn())) {
                 $entity->reorderSiblings();
             }
-
-            if ($entity->closure->ancestor === null) {
-                $primaryKey = $entity->getKey();
-                $entity->closure->ancestor = $primaryKey;
-                $entity->closure->descendant = $primaryKey;
-                $entity->closure->depth = 0;
-            }
-
-            if ($parentIdChanged) {
-                $entity->closure->moveNodeTo($entity->parent);
-            }
-
         });
 
         // add in custom deleting
@@ -589,16 +542,6 @@ class SiteContent extends Eloquent\Model
     }
 
     /**
-     * Gets the fully qualified "real depth" column.
-     *
-     * @return string
-     */
-    public function getQualifiedRealDepthColumn()
-    {
-        return $this->getTable() . '.' . $this->getRealDepthColumn();
-    }
-
-    /**
      * Indicates whether the model is a parent.
      *
      * @return bool
@@ -690,24 +633,77 @@ class SiteContent extends Eloquent\Model
      */
     private function buildAncestorsQuery(Builder $builder, $id, $withSelf)
     {
-        $depthOperator = $withSelf ? '>=' : '>';
+        $ids = $this->getAncestorIds($id);
 
-        return $builder
-            ->join(
-                $this->closure->getTable(),
-                $this->closure->getAncestorColumn(),
-                '=',
-                $this->getQualifiedKeyName()
-            )
-            ->where($this->closure->getDescendantColumn(), '=', $id)
-            ->where($this->closure->getDepthColumn(), $depthOperator, 0);
+        if ($withSelf && $id !== null) {
+            array_unshift($ids, (int) $id);
+        }
+
+        return $this->applyIdsConstraint($builder, $ids);
+    }
+
+    /**
+     * Retrieves identifiers of all ancestors of the given node.
+     *
+     * @param mixed $id
+     *
+     * @return array
+     */
+    private function getAncestorIds($id): array
+    {
+        $ids = [];
+        $visited = [];
+        $id = (int) $id;
+
+        while ($id > 0 && !isset($visited[$id])) {
+            $visited[$id] = true;
+
+            $parentId = $this->newQuery()
+                ->withTrashed()
+                ->where($this->getKeyName(), $id)
+                ->value($this->getParentIdColumn());
+
+            if ($parentId === null) {
+                break;
+            }
+
+            $parentId = (int) $parentId;
+
+            if ($parentId <= 0 || isset($visited[$parentId])) {
+                break;
+            }
+
+            $ids[] = $parentId;
+            $id = $parentId;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Applies a list of identifiers to the given query builder.
+     *
+     * @param Builder $builder
+     * @param array $ids
+     *
+     * @return Builder
+     */
+    private function applyIdsConstraint(Builder $builder, array $ids): Builder
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        if (empty($ids)) {
+            return $builder->whereRaw('1 = 0');
+        }
+
+        return $builder->whereIn($this->getQualifiedKeyName(), $ids);
     }
 
     /**
      * Retrieves all ancestors of a model.
      *
      * @param array $columns
-     * @return \Franzose\ClosureTable\Extensions\Collection
+     * @return Collection
      */
     public function getAncestors(array $columns = ['*'])
     {
@@ -796,17 +792,57 @@ class SiteContent extends Eloquent\Model
      */
     private function buildDescendantsQuery(Builder $builder, $id, $withSelf)
     {
-        $depthOperator = $withSelf ? '>=' : '>';
+        $ids = $this->getDescendantIds($id);
 
-        return $builder
-            ->join(
-                $this->closure->getTable(),
-                $this->closure->getDescendantColumn(),
-                '=',
-                $this->getQualifiedKeyName()
-            )
-            ->where($this->closure->getAncestorColumn(), '=', $id)
-            ->where($this->closure->getDepthColumn(), $depthOperator, 0);
+        if ($withSelf && $id !== null) {
+            array_unshift($ids, (int) $id);
+        }
+
+        return $this->applyIdsConstraint($builder, $ids);
+    }
+
+    /**
+     * Retrieves identifiers of all descendants of the given node.
+     *
+     * @param mixed $id
+     *
+     * @return array
+     */
+    private function getDescendantIds($id): array
+    {
+        $id = (int) $id;
+
+        if ($id <= 0) {
+            return [];
+        }
+
+        $ids = [];
+        $visited = [$id => true];
+        $current = [$id];
+
+        while (!empty($current)) {
+            $children = $this->newQuery()
+                ->withTrashed()
+                ->whereIn($this->getParentIdColumn(), $current)
+                ->pluck($this->getKeyName())
+                ->all();
+
+            $current = [];
+
+            foreach ($children as $childId) {
+                $childId = (int) $childId;
+
+                if (isset($visited[$childId])) {
+                    continue;
+                }
+
+                $visited[$childId] = true;
+                $ids[] = $childId;
+                $current[] = $childId;
+            }
+        }
+
+        return $ids;
     }
 
     /**
@@ -1930,9 +1966,7 @@ class SiteContent extends Eloquent\Model
         $this->parent = $parentId;
         $this->menuindex = $position;
 
-        $this->isMoved = true;
         $this->save();
-        $this->isMoved = false;
 
         return $this;
     }
@@ -1991,16 +2025,31 @@ class SiteContent extends Eloquent\Model
      */
     public function deleteSubtree($withSelf = false, $forceDelete = false)
     {
-        $action = ($forceDelete === true ? 'forceDelete' : 'delete');
+        $ids = $this->getDescendantIds($this->getKey());
 
-        $query = $withSelf ? $this->descendantsWithSelf() : $this->descendants();
-        $ids = $query->pluck($this->getKeyName());
-
-        if ($forceDelete) {
-            $this->closure->whereIn($this->closure->getDescendantColumn(), $ids)->delete();
+        if ($withSelf) {
+            array_unshift($ids, (int) $this->getKey());
         }
 
-        $this->whereIn($this->getKeyName(), $ids)->$action();
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        if (empty($ids)) {
+            return;
+        }
+
+        $query = $this->newQuery()->withTrashed()->whereIn($this->getKeyName(), $ids);
+
+        if ($forceDelete === true) {
+            $query->forceDelete();
+
+            return;
+        }
+
+        $query->update([
+            $this->getDeletedColumn() => 1,
+            $this->getDeletedAtColumn() => $this->freshTimestampString(),
+            'deletedby' => evolutionCMS()->getLoginUserID(),
+        ]);
     }
 
     /**
@@ -2202,13 +2251,34 @@ class SiteContent extends Eloquent\Model
      */
     public function scopeGetRootTree($query, $depth = 0)
     {
-        return $query->select('t2.*')
-            ->leftJoin('site_content_closure', function ($join) use ($depth) {
-                $join->on('site_content.id', '=', 'site_content_closure.ancestor');
-                $join->on('site_content_closure.depth', '<', \DB::raw($depth));
-            })
-            ->join('site_content as t2', 't2.id', '=', 'site_content_closure.descendant')
-            ->where('site_content.parent', 0);
+        $depth = (int) $depth;
+
+        if ($depth <= 0) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $ids = static::query()
+            ->where($this->getParentIdColumn(), 0)
+            ->pluck($this->getKeyName())
+            ->all();
+
+        $resultIds = $ids;
+        $currentIds = $ids;
+
+        for ($level = 1; $level < $depth; $level++) {
+            if (empty($currentIds)) {
+                break;
+            }
+
+            $currentIds = static::query()
+                ->whereIn($this->getParentIdColumn(), $currentIds)
+                ->pluck($this->getKeyName())
+                ->all();
+
+            $resultIds = array_merge($resultIds, $currentIds);
+        }
+
+        return $this->applyIdsConstraint($query, $resultIds);
     }
 
     //return tvs array [$docid => tvs array()]

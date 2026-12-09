@@ -206,8 +206,7 @@ class Frame extends AbstractController implements ManagerTheme\PageControllerInt
             ->menuRefreshSite()
             ->menuSearch()
             ->menuBkManager()
-            ->menuRemoveLocks()
-            ->menuUpdateTree();
+            ->menuRemoveLocks();
 
         $menu = $this->managerTheme->getCore()->invokeEvent('OnManagerMenuPrerender', ['menu' => $this->sitemenu]);
         if (\is_array($menu)) {
@@ -819,22 +818,4 @@ class Frame extends AbstractController implements ManagerTheme\PageControllerInt
         return $this;
     }
 
-    protected function menuUpdateTree()
-    {
-        $this->sitemenu['update_tree'] = [
-            'update_tree',
-            'tools',
-            '<i class="' . $this->managerTheme->getStyle('icon_sitemap') . '"></i>' . $this->managerTheme->getLexicon('update_tree'),
-            'index.php?a=95',
-            $this->managerTheme->getLexicon('update_tree'),
-            '',
-            'update_tree',
-            'main',
-            0,
-            30,
-            '',
-        ];
-
-        return $this;
-    }
 }

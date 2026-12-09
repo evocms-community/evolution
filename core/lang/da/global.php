@@ -771,15 +771,6 @@ $_lang["import_files_found"] = '<b>Fandt %s ressourcer til importering...</b>';
 $_lang["import_params"] = 'Importer modulets delte parametere';
 $_lang["import_params_msg"] = 'Du kan importere et moduls parametre eller indstillinger ved at vælge modulets navn fra overstående dropdown menu.<b>Bemærk:</b>For at moduler kan vises i menuen, skal denne plugin/snippet være en del af modulets liste over afhængigheder, og modulet skal have parameter deling aktiveret. ';
 $_lang["import_parent_resource"] = 'Start ressource:';
-$_lang["update_tree"] = 'Genopbyg træet';
-$_lang["update_tree_description"] = '<ul>
-<li>Closure table database design pattern that makes working with the document tree more convenient and fast </li>
-<li>If the data in the tree is updated not through models, then there is a possibility of an incorrect linking of documents in the database </li>
-<li>This operation fixes the problem when site_content is not updated through the model (save, create) and the links (Closure table) are not updated </li>
-<li>It is also possible to perform this operation in CLI mode via the \'php artisan closuretable: rebuild\' command </li>
-</ul>';
-$_lang["update_tree_danger"] = 'If you have more than 1000 resources, it is better to perform this operation in CLI mode using the \'php artisan closuretable: rebuild command\'';
-$_lang["update_tree_time"] = 'Rebuild tree finished. Documents processed: <b>%s</b><br>Import took <b>%s</b> seconds to complete.';
 $_lang["info"] = 'Information';
 $_lang["information"] = 'Information';
 $_lang["inline"] = 'Inline';

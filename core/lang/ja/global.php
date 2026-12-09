@@ -775,15 +775,6 @@ $_lang["import_files_found"] = '<b>インポート対象のリソースが %s個
 $_lang["import_params"] = 'パラメータの関連付け';
 $_lang["import_params_msg"] = 'ドロップダウンメニューからモジュール名を選択することにより、モジュール側から設定値を与えることができます。<br />※対象モジュール側で共有パラメータの設定と関連付けをしておく必要があります。';
 $_lang["import_parent_resource"] = '親リソース';
-$_lang["update_tree"] = 'ツリーの再構築';
-$_lang["update_tree_description"] = '<ul>
-<li>Closure table database design pattern that makes working with the document tree more convenient and fast </li>
-<li>If the data in the tree is updated not through models, then there is a possibility of an incorrect linking of documents in the database </li>
-<li>This operation fixes the problem when site_content is not updated through the model (save, create) and the links (Closure table) are not updated </li>
-<li>It is also possible to perform this operation in CLI mode via the \'php artisan closuretable: rebuild\' command </li>
-</ul>';
-$_lang["update_tree_danger"] = '1000以上のリソースがある場合、CLIモード（\'php artisan closuretable: rebuild command\'）による操作で実行する方が良いです。';
-$_lang["update_tree_time"] = 'ツリーの再構築が終了しました。ドキュメント処理: <b>%s</b><br>インポートに <b>%s</b> 秒かかりました。';
 $_lang["info"] = '情報';
 $_lang["information"] = '情報';
 $_lang["inline"] = 'ブラウザ内に通常表示';

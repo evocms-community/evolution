@@ -771,15 +771,6 @@ $_lang["import_files_found"] = '<b>%s Ressourcen für den Import gefunden …</b
 $_lang["import_params"] = 'Importieren von gemeinsamen Parametern';
 $_lang["import_params_msg"] = 'Sie können die Parameter und Einstellungen mittels obiger Auswahlliste importieren. <b>Hinweis:</b> Damit Module in dieser Liste erscheinen, muss das jeweilige Plugin/Snippet in der Abhängigkeitsliste des Moduls stehen und das Modul muss die Option „Gemeinsame Parameter“ aktiviert haben. ';
 $_lang["import_parent_resource"] = 'Container:';
-$_lang["update_tree"] = 'Baue den Baum wieder auf';
-$_lang["update_tree_description"] = ' <ul>
-<li>- Entwurfsmuster für eine geschlossene Tabelle, das die Arbeit mit dem Dokumentenbaum bequemer und schneller macht </li>
-<li>- Wenn die Daten im Baum nicht über Modelle aktualisiert werden, besteht die Möglichkeit einer falschen Verknüpfung von Dokumenten in der Datenbank</li> 
-<li>- Diese Operation behebt das Problem, wenn site_content nicht über das Modell aktualisiert wird (speichern, erstellen) und die Verknüpfungen (Closure-Tabelle) nicht aktualisiert werden. </li>
-<li>- Dieser Vorgang kann auch im CLI-Modus mit dem Befehl "php artisan closuretable: rebuild" durchgeführt werden.</li> 
-</ul>';
-$_lang["update_tree_danger"] = 'Wenn Sie mehr als 1000 Ressourcen haben, ist es besser, diesen Vorgang im CLI-Modus mit dem Befehl \'php artisan closuretable: rebuild\' durchzuführen.';
-$_lang["update_tree_time"] = 'Neuaufbau des Baums abgeschlossen. Dokumente verarbeitet: <b>%s</b><br>Der Import hat <b>%s</b>Sekunden gedauert.';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Information';
 $_lang["inline"] = 'Browser-Fenster';

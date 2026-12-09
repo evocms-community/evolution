@@ -771,15 +771,6 @@ $_lang["import_files_found"] = '<b>تعداد %s پرونده برای وارد 
 $_lang["import_params"] = 'پارامترهای مشترک ماژولها وارد شود';
 $_lang["import_params_msg"] = 'شما میتوانید پارامترها و یا تنظیمات ماژول را وارد کنید از طریق انتخاب اسم ماژول از فهرست کشویی بالا. <b>تذکر:</b> برای نمایش ماژولها در داخل فهرست یا منو, این پلاگین / اسنیپت حتما باید به نحوی این قابلیت فهرست شدن را فراهم آورده باشد ضمن اینکه در تنظیمات ماژول بایستی اشتراک گذاری پارامترها فعال شده باشد یا پارامتری را برای اشتراک فراهم کرده باشد. ';
 $_lang["import_parent_resource"] = 'پرونده ی سرگروه: ';
-$_lang["update_tree"] = 'درخت را از نو بسازید';
-$_lang["update_tree_description"] = '<ul>
-<li>Closure table database design pattern that makes working with the document tree more convenient and fast </li>
-<li>If the data in the tree is updated not through models, then there is a possibility of an incorrect linking of documents in the database </li>
-<li>This operation fixes the problem when site_content is not updated through the model (save, create) and the links (Closure table) are not updated </li>
-<li>It is also possible to perform this operation in CLI mode via the \'php artisan closuretable: rebuild\' command </li>
-</ul>';
-$_lang["update_tree_danger"] = 'If you have more than 1000 resources, it is better to perform this operation in CLI mode using the \'php artisan closuretable: rebuild command\'';
-$_lang["update_tree_time"] = 'Rebuild tree finished. Documents processed: <b>%s</b><br>Import took <b>%s</b> seconds to complete.';
 $_lang["info"] = 'مشخصات';
 $_lang["information"] = 'اطلاعات';
 $_lang["inline"] = 'این لاین یا داخل صفحه';

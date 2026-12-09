@@ -771,15 +771,6 @@ $_lang["import_files_found"] = '<b>Trovate %s Risorse da importare...</b>';
 $_lang["import_params"] = 'Importa i parametri condivisi del Modulo';
 $_lang["import_params_msg"] = 'Potete importare i parametri e le impostazioni di un Modulo selezionando il nome del Modulo dalla lista sottostante. <b>NOTA:</b> Affinchè un Modulo appaia nel menu questo Plugin/Snippet deve essere incluso nell\'elenco di dipendenza del Modulo ed il Modulo deve avere la attiva la condivisione dei parametri. ';
 $_lang["import_parent_resource"] = 'Risorsa genitore:';
-$_lang["update_tree"] = 'Ricostruisci l\'albero';
-$_lang["update_tree_description"] = '<ul>
-                   <li> - Closure table database design che rende più veloce e conveniente lavorare con l\'abero dei documenti</li>
-                     <li> - Se i dati nell\'albero non sono aggiornati attraverso dei modelli c\'è la possibilità di collegamenti errati dei documenti nel database </li>
-                     <li> - Questa operazione corregge i problemi quando site_content non è aggiornato attaverso il modello (save, create) e i collegamenti (Closure table) non vengono aggiornati</li>
-                     <li> - Si può anche compiere questa operazione da riga di comando con \'php artisan closuretable: rebuild \' </li>
-                     </ul>';
-$_lang["update_tree_danger"] = 'Se si hanno più di 1000 Risorse è preferibile eseguire l\'operazione da riga comando con \'php artisan closuretable: rebuild command\'';
-$_lang["update_tree_time"] = 'Ricostruzione dell\'albero terminata. Documenti elaborati: <b>%s</b><br>L\'importaziona ha richiesto <b>%s</b> secondi.';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Informazioni';
 $_lang["inline"] = 'In linea';

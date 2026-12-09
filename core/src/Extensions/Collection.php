@@ -6,7 +6,6 @@ use EvolutionCMS\Models\SiteContent;
  * Extended Collection class. Provides some useful methods.
  *
  * @method Entity|null get($key, $default = null)
- * @package Franzose\ClosureTable\Extensions
  */
 class Collection extends EloquentCollection
 {

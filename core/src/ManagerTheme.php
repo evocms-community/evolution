@@ -162,8 +162,6 @@ class ManagerTheme implements ManagerThemeInterface
         93,
         /** Duplicate Document */
         94,
-        /** Update Tree for Closure Table */
-        95 => Controllers\UpdateTree::class,
         /** Template Variables - Based on Apodigm's Docvars */
         300 => Controllers\Tmplvar::class,
         301 => Controllers\Tmplvar::class,

@@ -12,14 +12,7 @@ return new class extends Migration {
      */
     public function up()
     {
-        Schema::create('site_content_closure', function (Blueprint $table) {
-            $table->increments('closure_id');
-
-            $table->integer('ancestor', false, true);
-            $table->integer('descendant', false, true);
-            $table->integer('depth', false, true);
-
-        });
+        Schema::dropIfExists('site_content_closure');
     }
 
     /**
@@ -29,6 +22,12 @@ return new class extends Migration {
      */
     public function down()
     {
-        Schema::dropIfExists('site_content_closure');
+        Schema::create('site_content_closure', function (Blueprint $table) {
+            $table->increments('closure_id');
+
+            $table->integer('ancestor', false, true);
+            $table->integer('descendant', false, true);
+            $table->integer('depth', false, true);
+        });
     }
 };

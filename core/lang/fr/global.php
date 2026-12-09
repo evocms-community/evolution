@@ -771,15 +771,6 @@ $_lang["import_files_found"] = '<b>%s Ressources trouvées pour importation...</
 $_lang["import_params"] = 'Importer les paramètres partagés du Module';
 $_lang["import_params_msg"] = 'Vous pouvez importer les paramètres ou réglages d\'un Module en sélectionnant le nom du Module dans le menu déroulant ci-dessus. <b>NOTE:</b> Pour que les Modules apparaissent dans le menu, ce Plugin/Snippet doit faire partie des dépendances du Module et le partage des paramètres doit être activé pour ce Module. ';
 $_lang["import_parent_resource"] = 'Ressource parente:';
-$_lang["update_tree"] = 'Reconstruisez l\'arbre';
-$_lang["update_tree_description"] = '<ul>
-                   <li> - Closure table database design pattern rend le travail avec l\'arborescence des documents plus pratique et plus rapide </li>
-                     <li> - Si les données de l\'arborescence ne sont pas mises à jour par le biais de modèles, il est possible d\'établir un lien incorrect entre les documents de la base de données. </li>
-                     <li> - Cette opération corrige le problème lorsque site_content n\'est pas mis à jour via le modèle (enregistrer, créer) et que les liens (Table de fermeture) ne sont pas mis à jour. </li>
-                     <li> - Il est également possible d\'effectuer cette opération en mode CLI via la commande \'php artisan closuretable: rebuild \' </li>
-                     </ul>';
-$_lang["update_tree_danger"] = 'Si vous disposez de plus de 1000 ressources, il est préférable d’effectuer cette opération en mode CLI en utilisant la commande \'php artisan closuretable: rebuild\'';
-$_lang["update_tree_time"] = 'La reconstruction de la table est terminée. Documents traités: <b>%s</b><br>L’importation a pris <b>%s</b> secondes.';
 $_lang["info"] = 'Informations';
 $_lang["information"] = 'Information';
 $_lang["inline"] = 'Élément en ligne';
