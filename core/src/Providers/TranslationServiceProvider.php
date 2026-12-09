@@ -2,7 +2,7 @@
 
 namespace EvolutionCMS\Providers;
 
-use EvolutionCMS\Translation\FileLoader;
+use Illuminate\Translation\FileLoader;
 
 class TranslationServiceProvider extends \Illuminate\Translation\TranslationServiceProvider
 {
