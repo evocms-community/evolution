@@ -2,6 +2,7 @@
 
 namespace Illuminate\Http\Client\Events;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 
 class ConnectionFailed
@@ -14,13 +15,18 @@ class ConnectionFailed
     public $request;
 
     /**
-     * Create a new event instance.
+     * The exception instance.
      *
-     * @param  \Illuminate\Http\Client\Request  $request
-     * @return void
+     * @var \Illuminate\Http\Client\ConnectionException
      */
-    public function __construct(Request $request)
+    public $exception;
+
+    /**
+     * Create a new event instance.
+     */
+    public function __construct(Request $request, ConnectionException $exception)
     {
         $this->request = $request;
+        $this->exception = $exception;
     }
 }

@@ -2,10 +2,15 @@
 
 namespace Illuminate\Bus;
 
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Queue\Attributes\UniqueFor;
+use Illuminate\Support\Traits\ReadsClassAttributes;
 
 class UniqueLock
 {
+    use ReadsClassAttributes;
+
     /**
      * The cache repository implementation.
      *
@@ -15,9 +20,6 @@ class UniqueLock
 
     /**
      * Create a new unique lock manager instance.
-     *
-     * @param  \Illuminate\Contracts\Cache\Repository  $cache
-     * @return void
      */
     public function __construct(Cache $cache)
     {
@@ -32,17 +34,71 @@ class UniqueLock
      */
     public function acquire($job)
     {
-        $uniqueId = method_exists($job, 'uniqueId')
-                    ? $job->uniqueId()
-                    : ($job->uniqueId ?? '');
+        $uniqueFor = method_exists($job, 'uniqueFor')
+            ? $job->uniqueFor()
+            : ($this->getAttributeValue($job, UniqueFor::class, 'uniqueFor') ?? 0);
 
         $cache = method_exists($job, 'uniqueVia')
-                    ? $job->uniqueVia()
-                    : $this->cache;
+            ? ($job->uniqueVia() ?? $this->cache)
+            : $this->cache;
 
-        return (bool) $cache->lock(
-            $key = 'laravel_unique_job:'.get_class($job).$uniqueId,
-            $job->uniqueFor ?? 0
-        )->get();
+        $lock = $cache->lock(self::getKey($job), $uniqueFor);
+
+        if (! $lock->get()) {
+            return false;
+        }
+
+        if (isset(class_uses_recursive($job)[Queueable::class]) &&
+            $cache->getStore() instanceof LockProvider) {
+            $job->uniqueLockOwner = $lock->owner();
+        }
+
+        return true;
+    }
+
+    /**
+     * Release the lock for the given job.
+     *
+     * @param  mixed  $job
+     * @return void
+     */
+    public function release($job)
+    {
+        $cache = method_exists($job, 'uniqueVia')
+            ? ($job->uniqueVia() ?? $this->cache)
+            : $this->cache;
+
+        $owner = isset(class_uses_recursive($job)[Queueable::class])
+            ? ($job->uniqueLockOwner ?? '')
+            : '';
+
+        if (is_string($owner) && $owner !== '') {
+            if ($cache->getStore() instanceof LockProvider) {
+                $cache->restoreLock(self::getKey($job), $owner)->release();
+            }
+
+            return;
+        }
+
+        $cache->lock(self::getKey($job))->forceRelease();
+    }
+
+    /**
+     * Generate the lock key for the given job.
+     *
+     * @param  mixed  $job
+     * @return string
+     */
+    public static function getKey($job)
+    {
+        $uniqueId = method_exists($job, 'uniqueId')
+            ? $job->uniqueId()
+            : ($job->uniqueId ?? '');
+
+        $jobName = method_exists($job, 'displayName')
+            ? hash('xxh128', $job->displayName())
+            : $job::class;
+
+        return 'laravel_unique_job:'.$jobName.':'.$uniqueId;
     }
 }

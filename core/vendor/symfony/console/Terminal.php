@@ -11,18 +11,78 @@
 
 namespace Symfony\Component\Console;
 
+use Symfony\Component\Console\Output\AnsiColorMode;
+
 class Terminal
 {
-    private static $width;
-    private static $height;
-    private static $stty;
+    public const DEFAULT_COLOR_MODE = AnsiColorMode::Ansi4;
+
+    private static ?AnsiColorMode $colorMode = null;
+    private static ?int $width = null;
+    private static ?int $height = null;
+    private static ?bool $stty = null;
+    private static ?bool $kittyGraphics = null;
+    private static ?bool $iterm2Images = null;
 
     /**
-     * Gets the terminal width.
-     *
-     * @return int
+     * About Ansi color types: https://en.wikipedia.org/wiki/ANSI_escape_code#Colors
+     * For more information about true color support with terminals https://github.com/termstandard/colors/.
      */
-    public function getWidth()
+    public static function getColorMode(): AnsiColorMode
+    {
+        // Use Cache from previous run (or user forced mode)
+        if (null !== self::$colorMode) {
+            return self::$colorMode;
+        }
+
+        // Try with $COLORTERM first
+        if (\is_string($colorterm = getenv('COLORTERM'))) {
+            $colorterm = strtolower($colorterm);
+
+            if (str_contains($colorterm, 'truecolor')) {
+                self::setColorMode(AnsiColorMode::Ansi24);
+
+                return self::$colorMode;
+            }
+
+            if (str_contains($colorterm, '256color')) {
+                self::setColorMode(AnsiColorMode::Ansi8);
+
+                return self::$colorMode;
+            }
+        }
+
+        // Try with $TERM
+        if (\is_string($term = getenv('TERM'))) {
+            $term = strtolower($term);
+
+            if (str_contains($term, 'truecolor')) {
+                self::setColorMode(AnsiColorMode::Ansi24);
+
+                return self::$colorMode;
+            }
+
+            if (str_contains($term, '256color')) {
+                self::setColorMode(AnsiColorMode::Ansi8);
+
+                return self::$colorMode;
+            }
+        }
+
+        self::setColorMode(self::DEFAULT_COLOR_MODE);
+
+        return self::$colorMode;
+    }
+
+    /**
+     * Force a terminal color mode rendering.
+     */
+    public static function setColorMode(?AnsiColorMode $colorMode): void
+    {
+        self::$colorMode = $colorMode;
+    }
+
+    public function getWidth(): int
     {
         $width = getenv('COLUMNS');
         if (false !== $width) {
@@ -36,12 +96,7 @@ class Terminal
         return self::$width ?: 80;
     }
 
-    /**
-     * Gets the terminal height.
-     *
-     * @return int
-     */
-    public function getHeight()
+    public function getHeight(): int
     {
         $height = getenv('LINES');
         if (false !== $height) {
@@ -69,10 +124,60 @@ class Terminal
             return false;
         }
 
-        return self::$stty = (bool) shell_exec('stty 2> '.('\\' === \DIRECTORY_SEPARATOR ? 'NUL' : '/dev/null'));
+        return self::$stty = (bool) @shell_exec('stty 2> '.('\\' === \DIRECTORY_SEPARATOR ? 'NUL' : '/dev/null'));
     }
 
-    private static function initDimensions()
+    public static function supportsKittyGraphics(): bool
+    {
+        if (null !== self::$kittyGraphics) {
+            return self::$kittyGraphics;
+        }
+
+        $termProgram = getenv('TERM_PROGRAM') ?: '';
+        if (\in_array($termProgram, ['kitty', 'WezTerm', 'ghostty'], true)) {
+            return self::$kittyGraphics = true;
+        }
+
+        if (str_contains(getenv('TERM') ?: '', 'kitty')) {
+            return self::$kittyGraphics = true;
+        }
+
+        if (false !== getenv('GHOSTTY_RESOURCES_DIR')) {
+            return self::$kittyGraphics = true;
+        }
+
+        if (false !== getenv('KONSOLE_VERSION')) {
+            return self::$kittyGraphics = true;
+        }
+
+        return self::$kittyGraphics = false;
+    }
+
+    public static function supportsITerm2Images(): bool
+    {
+        if (null !== self::$iterm2Images) {
+            return self::$iterm2Images;
+        }
+
+        return self::$iterm2Images = 'iTerm.app' === getenv('TERM_PROGRAM');
+    }
+
+    public static function supportsImageProtocol(): bool
+    {
+        return self::supportsKittyGraphics() || self::supportsITerm2Images();
+    }
+
+    public static function setKittyGraphicsSupport(?bool $supported): void
+    {
+        self::$kittyGraphics = $supported;
+    }
+
+    public static function setITerm2ImagesSupport(?bool $supported): void
+    {
+        self::$iterm2Images = $supported;
+    }
+
+    private static function initDimensions(): void
     {
         if ('\\' === \DIRECTORY_SEPARATOR) {
             $ansicon = getenv('ANSICON');
@@ -81,7 +186,7 @@ class Terminal
                 // or [w, h] from "wxh"
                 self::$width = (int) $matches[1];
                 self::$height = isset($matches[4]) ? (int) $matches[4] : (int) $matches[2];
-            } elseif (!self::hasVt100Support() && self::hasSttyAvailable()) {
+            } elseif (!sapi_windows_vt100_support(fopen('php://stdout', 'w')) && self::hasSttyAvailable()) {
                 // only use stty on Windows if the terminal does not support vt100 (e.g. Windows 7 + git-bash)
                 // testing for stty in a Windows 10 vt100-enabled console will implicitly disable vt100 support on STDOUT
                 self::initDimensionsUsingStty();
@@ -90,30 +195,24 @@ class Terminal
                 self::$width = (int) $dimensions[0];
                 self::$height = (int) $dimensions[1];
             }
-        } else {
+        } elseif (!\defined('STDIN') || (\is_resource(\STDIN) && @stream_isatty(\STDIN))) {
+            // stty reads the size of the terminal on the STDIN it inherits, so it always fails when STDIN is not a TTY
             self::initDimensionsUsingStty();
         }
+
+        // remember a failed probe too, so that the next call doesn't run it again
+        self::$width ??= 0;
+        self::$height ??= 0;
     }
 
-    /**
-     * Returns whether STDOUT has vt100 support (some Windows 10+ configurations).
-     */
-    private static function hasVt100Support(): bool
-    {
-        return \function_exists('sapi_windows_vt100_support') && sapi_windows_vt100_support(fopen('php://stdout', 'w'));
-    }
-
-    /**
-     * Initializes dimensions using the output of an stty columns line.
-     */
-    private static function initDimensionsUsingStty()
+    private static function initDimensionsUsingStty(): void
     {
         if ($sttyString = self::getSttyColumns()) {
-            if (preg_match('/rows.(\d+);.columns.(\d+);/i', $sttyString, $matches)) {
+            if (preg_match('/rows.(\d+);.columns.(\d+);/is', $sttyString, $matches)) {
                 // extract [w, h] from "rows h; columns w;"
                 self::$width = (int) $matches[2];
                 self::$height = (int) $matches[1];
-            } elseif (preg_match('/;.(\d+).rows;.(\d+).columns/i', $sttyString, $matches)) {
+            } elseif (preg_match('/;.(\d+).rows;.(\d+).columns/is', $sttyString, $matches)) {
                 // extract [w, h] from "; h rows; w columns"
                 self::$width = (int) $matches[2];
                 self::$height = (int) $matches[1];
@@ -137,15 +236,12 @@ class Terminal
         return [(int) $matches[2], (int) $matches[1]];
     }
 
-    /**
-     * Runs and parses stty -a if it's available, suppressing any error output.
-     */
     private static function getSttyColumns(): ?string
     {
-        return self::readFromProcess('stty -a | grep columns');
+        return self::readFromProcess(['stty', '-a']);
     }
 
-    private static function readFromProcess(string $command): ?string
+    private static function readFromProcess(string|array $command): ?string
     {
         if (!\function_exists('proc_open')) {
             return null;

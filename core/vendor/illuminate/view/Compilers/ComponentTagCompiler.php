@@ -6,6 +6,7 @@ use Illuminate\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\View\AnonymousComponent;
 use Illuminate\View\DynamicComponent;
@@ -49,11 +50,6 @@ class ComponentTagCompiler
 
     /**
      * Create a new component tag compiler.
-     *
-     * @param  array  $aliases
-     * @param  array  $namespaces
-     * @param  \Illuminate\View\Compilers\BladeCompiler|null  $blade
-     * @return void
      */
     public function __construct(array $aliases = [], array $namespaces = [], ?BladeCompiler $blade = null)
     {
@@ -66,7 +62,6 @@ class ComponentTagCompiler
     /**
      * Compile the component and slot tags within the given string.
      *
-     * @param  string  $value
      * @return string
      */
     public function compile(string $value)
@@ -79,7 +74,6 @@ class ComponentTagCompiler
     /**
      * Compile the tags within the given string.
      *
-     * @param  string  $value
      * @return string
      *
      * @throws \InvalidArgumentException
@@ -96,7 +90,6 @@ class ComponentTagCompiler
     /**
      * Compile the opening tags within the given string.
      *
-     * @param  string  $value
      * @return string
      *
      * @throws \InvalidArgumentException
@@ -112,11 +105,23 @@ class ComponentTagCompiler
                         \s+
                         (?:
                             (?:
+                                @(?:class)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                @(?:style)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
                                 \{\{\s*\\\$attributes(?:[^}]+?)?\s*\}\}
                             )
                             |
                             (?:
-                                [\w\-:.@]+
+                                (\:\\\$)(\w+)
+                            )
+                            |
+                            (?:
+                                [\w\-:.@%]+
                                 (
                                     =
                                     (?:
@@ -148,7 +153,6 @@ class ComponentTagCompiler
     /**
      * Compile the self-closing tags within the given string.
      *
-     * @param  string  $value
      * @return string
      *
      * @throws \InvalidArgumentException
@@ -165,11 +169,23 @@ class ComponentTagCompiler
                         \s+
                         (?:
                             (?:
+                                @(?:class)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                @(?:style)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
                                 \{\{\s*\\\$attributes(?:[^}]+?)?\s*\}\}
                             )
                             |
                             (?:
-                                [\w\-:.@]+
+                                (\:\\\$)(\w+)
+                            )
+                            |
+                            (?:
+                                [\w\-:.@%]+
                                 (
                                     =
                                     (?:
@@ -200,8 +216,6 @@ class ComponentTagCompiler
     /**
      * Compile the Blade component string for the given component and attributes.
      *
-     * @param  string  $component
-     * @param  array  $attributes
      * @return string
      *
      * @throws \InvalidArgumentException
@@ -216,13 +230,17 @@ class ComponentTagCompiler
             return [Str::camel($key) => $value];
         });
 
-        // If the component doesn't exists as a class we'll assume it's a class-less
+        // If the component doesn't exist as a class, we'll assume it's a class-less
         // component and pass the component as a view parameter to the data so it
         // can be accessed within the component and we can render out the view.
         if (! class_exists($class)) {
+            $view = Str::startsWith($component, 'mail::')
+                ? "\$__env->getContainer()->make(Illuminate\\View\\Factory::class)->make('{$component}')"
+                : "'$class'";
+
             $parameters = [
-                'view' => "'$class'",
-                'data' => '['.$this->attributesToString($data->all(), $escapeBound = false).']',
+                'view' => $view,
+                'data' => '['.$this->attributesToString($data->all(), escapeBound: false).']',
             ];
 
             $class = AnonymousComponent::class;
@@ -230,14 +248,24 @@ class ComponentTagCompiler
             $parameters = $data->all();
         }
 
-        return "##BEGIN-COMPONENT-CLASS##@component('{$class}', '{$component}', [".$this->attributesToString($parameters, $escapeBound = false).'])
-<?php $component->withAttributes(['.$this->attributesToString($attributes->all(), $escapeAttributes = $class !== DynamicComponent::class).']); ?>';
+        $escapeAttributes = $class !== DynamicComponent::class;
+
+        $boundAttributes = $escapeAttributes ? '' : '<?php $component->withBoundAttributes(['.$attributes->keys()
+            ->filter(fn ($key) => isset($this->boundAttributes[$key]))
+            ->map(fn ($key) => "'{$key}'")
+            ->implode(',').']); ?>
+';
+
+        return "##BEGIN-COMPONENT-CLASS##@component('{$class}', '{$component}', [".$this->attributesToString($parameters, escapeBound: false).'])
+<?php if (isset($attributes) && $attributes instanceof Illuminate\View\ComponentAttributeBag): ?>
+<?php $attributes = $attributes->except(\\'.$class.'::ignoredParameterNames()); ?>
+<?php endif; ?>
+'.$boundAttributes.'<?php $component->withAttributes(['.$this->attributesToString($attributes->all(), $escapeAttributes).']); ?>';
     }
 
     /**
      * Get the component class for a given component alias.
      *
-     * @param  string  $component
      * @return string
      *
      * @throws \InvalidArgumentException
@@ -268,12 +296,17 @@ class ComponentTagCompiler
             return $class;
         }
 
-        if ($viewFactory->exists($view = $this->guessViewName($component))) {
-            return $view;
+        if (class_exists($class = $class.'\\'.Str::afterLast($class, '\\'))) {
+            return $class;
         }
 
-        if ($viewFactory->exists($view = $this->guessViewName($component).'.index')) {
-            return $view;
+        if (! is_null($guess = $this->guessAnonymousComponentUsingNamespaces($viewFactory, $component)) ||
+            ! is_null($guess = $this->guessAnonymousComponentUsingPaths($viewFactory, $component))) {
+            return $guess;
+        }
+
+        if (Str::startsWith($component, 'mail::')) {
+            return $component;
         }
 
         throw new InvalidArgumentException(
@@ -282,9 +315,77 @@ class ComponentTagCompiler
     }
 
     /**
+     * Attempt to find an anonymous component using the registered anonymous component paths.
+     *
+     * @return string|null
+     */
+    protected function guessAnonymousComponentUsingPaths(Factory $viewFactory, string $component)
+    {
+        $delimiter = ViewFinderInterface::HINT_PATH_DELIMITER;
+
+        foreach ($this->blade->getAnonymousComponentPaths() as $path) {
+            try {
+                if (str_contains($component, $delimiter) &&
+                    ! str_starts_with($component, $path['prefix'].$delimiter)) {
+                    continue;
+                }
+
+                $formattedComponent = str_starts_with($component, $path['prefix'].$delimiter)
+                    ? Str::after($component, $delimiter)
+                    : $component;
+
+                if (! is_null($guess = match (true) {
+                    $viewFactory->exists($guess = $path['prefixHash'].$delimiter.$formattedComponent) => $guess,
+                    $viewFactory->exists($guess = $path['prefixHash'].$delimiter.$formattedComponent.'.index') => $guess,
+                    $viewFactory->exists($guess = $path['prefixHash'].$delimiter.$formattedComponent.'.'.Str::afterLast($formattedComponent, '.')) => $guess,
+                    default => null,
+                })) {
+                    return $guess;
+                }
+            } catch (InvalidArgumentException) {
+                //
+            }
+        }
+    }
+
+    /**
+     * Attempt to find an anonymous component using the registered anonymous component namespaces.
+     *
+     * @return string|null
+     */
+    protected function guessAnonymousComponentUsingNamespaces(Factory $viewFactory, string $component)
+    {
+        return (new Collection($this->blade->getAnonymousComponentNamespaces()))
+            ->filter(function ($directory, $prefix) use ($component) {
+                return Str::startsWith($component, $prefix.'::');
+            })
+            ->prepend('components', $component)
+            ->reduce(function ($carry, $directory, $prefix) use ($component, $viewFactory) {
+                if (! is_null($carry)) {
+                    return $carry;
+                }
+
+                $componentName = Str::after($component, $prefix.'::');
+
+                if ($viewFactory->exists($view = $this->guessViewName($componentName, $directory))) {
+                    return $view;
+                }
+
+                if ($viewFactory->exists($view = $this->guessViewName($componentName, $directory).'.index')) {
+                    return $view;
+                }
+
+                $lastViewSegment = Str::afterLast(Str::afterLast($componentName, '.'), ':');
+
+                if ($viewFactory->exists($view = $this->guessViewName($componentName, $directory).'.'.$lastViewSegment)) {
+                    return $view;
+                }
+            });
+    }
+
+    /**
      * Find the class for the given component using the registered namespaces.
      *
-     * @param  string  $component
      * @return string|null
      */
     public function findClassByComponent(string $component)
@@ -293,11 +394,15 @@ class ComponentTagCompiler
 
         $prefix = $segments[0];
 
-        if (! isset($this->namespaces[$prefix]) || ! isset($segments[1])) {
+        if (! isset($this->namespaces[$prefix], $segments[1])) {
             return;
         }
 
         if (class_exists($class = $this->namespaces[$prefix].'\\'.$this->formatClassName($segments[1]))) {
+            return $class;
+        }
+
+        if (class_exists($class = $class.'\\'.Str::afterLast($class, '\\'))) {
             return $class;
         }
     }
@@ -305,14 +410,13 @@ class ComponentTagCompiler
     /**
      * Guess the class name for the given component.
      *
-     * @param  string  $component
      * @return string
      */
     public function guessClassName(string $component)
     {
         $namespace = Container::getInstance()
-                    ->make(Application::class)
-                    ->getNamespace();
+            ->make(Application::class)
+            ->getNamespace();
 
         $class = $this->formatClassName($component);
 
@@ -322,7 +426,6 @@ class ComponentTagCompiler
     /**
      * Format the class name for the given component.
      *
-     * @param  string  $component
      * @return string
      */
     public function formatClassName(string $component)
@@ -338,15 +441,18 @@ class ComponentTagCompiler
      * Guess the view name for the given component.
      *
      * @param  string  $name
+     * @param  string  $prefix
      * @return string
      */
-    public function guessViewName($name)
+    public function guessViewName($name, $prefix = 'components.')
     {
-        $prefix = 'components.';
+        if (! Str::endsWith($prefix, '.')) {
+            $prefix .= '.';
+        }
 
         $delimiter = ViewFinderInterface::HINT_PATH_DELIMITER;
 
-        if (Str::contains($name, $delimiter)) {
+        if (str_contains($name, $delimiter)) {
             return Str::replaceFirst($delimiter, $delimiter.$prefix, $name);
         }
 
@@ -357,33 +463,31 @@ class ComponentTagCompiler
      * Partition the data and extra attributes from the given array of attributes.
      *
      * @param  string  $class
-     * @param  array  $attributes
      * @return array
      */
     public function partitionDataAndAttributes($class, array $attributes)
     {
-        // If the class doesn't exists, we'll assume it's a class-less component and
+        // If the class doesn't exist, we'll assume it is a class-less component and
         // return all of the attributes as both data and attributes since we have
         // now way to partition them. The user can exclude attributes manually.
         if (! class_exists($class)) {
-            return [collect($attributes), collect($attributes)];
+            return [new Collection($attributes), new Collection($attributes)];
         }
 
         $constructor = (new ReflectionClass($class))->getConstructor();
 
         $parameterNames = $constructor
-                    ? collect($constructor->getParameters())->map->getName()->all()
-                    : [];
+            ? (new Collection($constructor->getParameters()))->map->getName()->all()
+            : [];
 
-        return collect($attributes)->partition(function ($value, $key) use ($parameterNames) {
-            return in_array(Str::camel($key), $parameterNames);
-        })->all();
+        return (new Collection($attributes))
+            ->partition(fn ($value, $key) => in_array(Str::camel($key), $parameterNames))
+            ->all();
     }
 
     /**
      * Compile the closing tags within the given string.
      *
-     * @param  string  $value
      * @return string
      */
     protected function compileClosingTags(string $value)
@@ -394,7 +498,6 @@ class ComponentTagCompiler
     /**
      * Compile the slot tags within the given string.
      *
-     * @param  string  $value
      * @return string
      */
     public function compileSlots(string $value)
@@ -403,12 +506,21 @@ class ComponentTagCompiler
             <
                 \s*
                 x[\-\:]slot
-                \s+
-                (:?)name=(?<name>(\"[^\"]+\"|\\\'[^\\\']+\\\'|[^\s>]+))
+                (?:\:(?<inlineName>\w+(?:-\w+)*))?
+                (?:\s+name=(?<name>(\"[^\"]+\"|\\\'[^\\\']+\\\'|[^\s>]+)))?
+                (?:\s+\:name=(?<boundName>(\"[^\"]+\"|\\\'[^\\\']+\\\'|[^\s>]+)))?
                 (?<attributes>
                     (?:
                         \s+
                         (?:
+                            (?:
+                                @(?:class)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
+                            (?:
+                                @(?:style)(\( (?: (?>[^()]+) | (?-1) )* \))
+                            )
+                            |
                             (?:
                                 \{\{\s*\\\$attributes(?:[^}]+?)?\s*\}\}
                             )
@@ -435,15 +547,27 @@ class ComponentTagCompiler
         /x";
 
         $value = preg_replace_callback($pattern, function ($matches) {
-            $name = $this->stripQuotes($matches['name']);
+            $name = $this->stripQuotes($matches['inlineName'] ?: $matches['name'] ?: $matches['boundName']) ?: "'slot'";
 
-            if ($matches[1] !== ':') {
+            if (Str::contains($name, '-') && ! empty($matches['inlineName'])) {
+                $name = Str::camel($name);
+            }
+
+            // If the name was given as a simple string, we will wrap it in quotes as if it was bound for convenience...
+            if (! empty($matches['inlineName']) || ! empty($matches['name'])) {
                 $name = "'{$name}'";
             }
 
             $this->boundAttributes = [];
 
             $attributes = $this->getAttributesFromAttributeString($matches['attributes']);
+
+            // If an inline name was provided and a name or bound name was *also* provided, we will assume the name should be an attribute...
+            if (! empty($matches['inlineName']) && (! empty($matches['name']) || ! empty($matches['boundName']))) {
+                $attributes = ! empty($matches['name'])
+                    ? array_merge($attributes, $this->getAttributesFromAttributeString('name='.$matches['name']))
+                    : array_merge($attributes, $this->getAttributesFromAttributeString(':name='.$matches['boundName']));
+            }
 
             return " @slot({$name}, null, [".$this->attributesToString($attributes).']) ';
         }, $value);
@@ -454,17 +578,18 @@ class ComponentTagCompiler
     /**
      * Get an array of attributes from the given attribute string.
      *
-     * @param  string  $attributeString
      * @return array
      */
     protected function getAttributesFromAttributeString(string $attributeString)
     {
+        $attributeString = $this->parseShortAttributeSyntax($attributeString);
         $attributeString = $this->parseAttributeBag($attributeString);
-
+        $attributeString = $this->parseComponentTagClassStatements($attributeString);
+        $attributeString = $this->parseComponentTagStyleStatements($attributeString);
         $attributeString = $this->parseBindAttributes($attributeString);
 
         $pattern = '/
-            (?<attribute>[\w\-:.@]+)
+            (?<attribute>[\w\-:.@%]+)
             (
                 =
                 (?<value>
@@ -483,7 +608,7 @@ class ComponentTagCompiler
             return [];
         }
 
-        return collect($matches)->mapWithKeys(function ($match) {
+        return (new Collection($matches))->mapWithKeys(function ($match) {
             $attribute = $match['attribute'];
             $value = $match['value'] ?? null;
 
@@ -495,7 +620,7 @@ class ComponentTagCompiler
 
             $value = $this->stripQuotes($value);
 
-            if (Str::startsWith($attribute, 'bind:')) {
+            if (str_starts_with($attribute, 'bind:')) {
                 $attribute = Str::after($attribute, 'bind:');
 
                 $this->boundAttributes[$attribute] = true;
@@ -503,7 +628,7 @@ class ComponentTagCompiler
                 $value = "'".$this->compileAttributeEchos($value)."'";
             }
 
-            if (Str::startsWith($attribute, '::')) {
+            if (str_starts_with($attribute, '::')) {
                 $attribute = substr($attribute, 1);
             }
 
@@ -512,9 +637,22 @@ class ComponentTagCompiler
     }
 
     /**
+     * Parses a short attribute syntax like :$foo into a fully-qualified syntax like :foo="$foo".
+     *
+     * @return string
+     */
+    protected function parseShortAttributeSyntax(string $value)
+    {
+        $pattern = "/\s\:\\\$(\w+)/x";
+
+        return preg_replace_callback($pattern, function (array $matches) {
+            return " :{$matches[1]}=\"\${$matches[1]}\"";
+        }, $value);
+    }
+
+    /**
      * Parse the attribute bag in a given attribute string into its fully-qualified syntax.
      *
-     * @param  string  $attributeString
      * @return string
      */
     protected function parseAttributeBag(string $attributeString)
@@ -528,9 +666,48 @@ class ComponentTagCompiler
     }
 
     /**
+     * Parse @class statements in a given attribute string into their fully-qualified syntax.
+     *
+     * @return string
+     */
+    protected function parseComponentTagClassStatements(string $attributeString)
+    {
+        return preg_replace_callback(
+            '/@(class)(\( ( (?>[^()]+) | (?2) )* \))/x', function ($match) {
+                if ($match[1] === 'class') {
+                    $match[2] = str_replace('"', "'", $match[2]);
+
+                    return ":class=\"\Illuminate\Support\Arr::toCssClasses{$match[2]}\"";
+                }
+
+                return $match[0];
+            }, $attributeString
+        );
+    }
+
+    /**
+     * Parse @style statements in a given attribute string into their fully-qualified syntax.
+     *
+     * @return string
+     */
+    protected function parseComponentTagStyleStatements(string $attributeString)
+    {
+        return preg_replace_callback(
+            '/@(style)(\( ( (?>[^()]+) | (?2) )* \))/x', function ($match) {
+                if ($match[1] === 'style') {
+                    $match[2] = str_replace('"', "'", $match[2]);
+
+                    return ":style=\"\Illuminate\Support\Arr::toCssStyles{$match[2]}\"";
+                }
+
+                return $match[0];
+            }, $attributeString
+        );
+    }
+
+    /**
      * Parse the "bind" attributes in a given attribute string into their fully-qualified syntax.
      *
-     * @param  string  $attributeString
      * @return string
      */
     protected function parseBindAttributes(string $attributeString)
@@ -550,7 +727,6 @@ class ComponentTagCompiler
      *
      * These echo statements need to be converted to string concatenation statements.
      *
-     * @param  string  $attributeString
      * @return string
      */
     protected function compileAttributeEchos(string $attributeString)
@@ -568,50 +744,47 @@ class ComponentTagCompiler
     /**
      * Escape the single quotes in the given string that are outside of PHP blocks.
      *
-     * @param  string  $value
      * @return string
      */
     protected function escapeSingleQuotesOutsideOfPhpBlocks(string $value)
     {
-        return collect(token_get_all($value))->map(function ($token) {
+        return (new Collection(token_get_all($value)))->map(function ($token) {
             if (! is_array($token)) {
                 return $token;
             }
 
             return $token[0] === T_INLINE_HTML
-                        ? str_replace("'", "\\'", $token[1])
-                        : $token[1];
+                ? str_replace("'", "\\'", $token[1])
+                : $token[1];
         })->implode('');
     }
 
     /**
      * Convert an array of attributes to a string.
      *
-     * @param  array  $attributes
      * @param  bool  $escapeBound
      * @return string
      */
     protected function attributesToString(array $attributes, $escapeBound = true)
     {
-        return collect($attributes)
-                ->map(function (string $value, string $attribute) use ($escapeBound) {
-                    return $escapeBound && isset($this->boundAttributes[$attribute]) && $value !== 'true' && ! is_numeric($value)
-                                ? "'{$attribute}' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute({$value})"
-                                : "'{$attribute}' => {$value}";
-                })
-                ->implode(',');
+        return (new Collection($attributes))
+            ->map(function (string $value, string $attribute) use ($escapeBound) {
+                return $escapeBound && isset($this->boundAttributes[$attribute]) && $value !== 'true' && ! is_numeric($value)
+                    ? "'{$attribute}' => \Illuminate\View\Compilers\BladeCompiler::sanitizeComponentAttribute({$value})"
+                    : "'{$attribute}' => {$value}";
+            })
+            ->implode(',');
     }
 
     /**
      * Strip any quotes from the given string.
      *
-     * @param  string  $value
      * @return string
      */
     public function stripQuotes(string $value)
     {
         return Str::startsWith($value, ['"', '\''])
-                    ? substr($value, 1, -1)
-                    : $value;
+            ? substr($value, 1, -1)
+            : $value;
     }
 }

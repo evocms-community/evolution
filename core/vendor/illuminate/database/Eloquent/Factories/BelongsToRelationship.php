@@ -8,20 +8,6 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class BelongsToRelationship
 {
     /**
-     * The related factory instance.
-     *
-     * @var \Illuminate\Database\Eloquent\Factories\Factory|\Illuminate\Database\Eloquent\Model
-     */
-    protected $factory;
-
-    /**
-     * The relationship name.
-     *
-     * @var string
-     */
-    protected $relationship;
-
-    /**
      * The cached, resolved parent instance ID.
      *
      * @var mixed
@@ -31,20 +17,18 @@ class BelongsToRelationship
     /**
      * Create a new "belongs to" relationship definition.
      *
-     * @param  \Illuminate\Database\Eloquent\Factories\Factory|\Illuminate\Database\Eloquent\Model  $factory
-     * @param  string  $relationship
-     * @return void
+     * @param  \Illuminate\Database\Eloquent\Factories\Factory|\Illuminate\Database\Eloquent\Model  $factory  The related factory instance.
+     * @param  string  $relationship  The relationship name.
      */
-    public function __construct($factory, $relationship)
-    {
-        $this->factory = $factory;
-        $this->relationship = $relationship;
+    public function __construct(
+        protected $factory,
+        protected $relationship,
+    ) {
     }
 
     /**
      * Get the parent model attributes and resolvers for the given child model.
      *
-     * @param  \Illuminate\Database\Eloquent\Model  $model
      * @return array
      */
     public function attributesFor(Model $model)
@@ -69,12 +53,29 @@ class BelongsToRelationship
     {
         return function () use ($key) {
             if (! $this->resolved) {
-                $instance = $this->factory instanceof Factory ? $this->factory->create() : $this->factory;
+                $instance = $this->factory instanceof Factory
+                    ? ($this->factory->getRandomRecycledModel($this->factory->modelName()) ?? $this->factory->create())
+                    : $this->factory;
 
                 return $this->resolved = $key ? $instance->{$key} : $instance->getKey();
             }
 
             return $this->resolved;
         };
+    }
+
+    /**
+     * Specify the model instances to always use when creating relationships.
+     *
+     * @param  \Illuminate\Support\Collection  $recycle
+     * @return $this
+     */
+    public function recycle($recycle)
+    {
+        if ($this->factory instanceof Factory) {
+            $this->factory = $this->factory->recycle($recycle);
+        }
+
+        return $this;
     }
 }

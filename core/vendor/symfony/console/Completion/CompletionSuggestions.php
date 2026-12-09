@@ -20,17 +20,16 @@ use Symfony\Component\Console\Input\InputOption;
  */
 final class CompletionSuggestions
 {
-    private $valueSuggestions = [];
-    private $optionSuggestions = [];
+    private array $valueSuggestions = [];
+    private array $optionSuggestions = [];
+    private ?string $pathSuggestion = null;
 
     /**
      * Add a suggested value for an input option or argument.
      *
-     * @param string|Suggestion $value
-     *
      * @return $this
      */
-    public function suggestValue($value): self
+    public function suggestValue(string|Suggestion $value): static
     {
         $this->valueSuggestions[] = !$value instanceof Suggestion ? new Suggestion($value) : $value;
 
@@ -44,7 +43,7 @@ final class CompletionSuggestions
      *
      * @return $this
      */
-    public function suggestValues(array $values): self
+    public function suggestValues(array $values): static
     {
         foreach ($values as $value) {
             $this->suggestValue($value);
@@ -58,9 +57,11 @@ final class CompletionSuggestions
      *
      * @return $this
      */
-    public function suggestOption(InputOption $option): self
+    public function suggestOption(InputOption $option): static
     {
-        $this->optionSuggestions[] = $option;
+        if (!$option->isHidden()) {
+            $this->optionSuggestions[] = $option;
+        }
 
         return $this;
     }
@@ -72,11 +73,39 @@ final class CompletionSuggestions
      *
      * @return $this
      */
-    public function suggestOptions(array $options): self
+    public function suggestOptions(array $options): static
     {
         foreach ($options as $option) {
             $this->suggestOption($option);
         }
+
+        return $this;
+    }
+
+    /**
+     * Lets the shell complete file system paths, in addition to the suggested values.
+     *
+     * Completion scripts installed by older versions of Symfony ignore it.
+     *
+     * @return $this
+     */
+    public function suggestPaths(): static
+    {
+        $this->pathSuggestion = 'paths';
+
+        return $this;
+    }
+
+    /**
+     * Lets the shell complete directory paths, in addition to the suggested values.
+     *
+     * Completion scripts installed by older versions of Symfony ignore it.
+     *
+     * @return $this
+     */
+    public function suggestDirectories(): static
+    {
+        $this->pathSuggestion ??= 'directories';
 
         return $this;
     }
@@ -95,5 +124,15 @@ final class CompletionSuggestions
     public function getValueSuggestions(): array
     {
         return $this->valueSuggestions;
+    }
+
+    /**
+     * Returns the kind of paths the shell should complete, if any.
+     *
+     * @return 'paths'|'directories'|null
+     */
+    public function getPathSuggestion(): ?string
+    {
+        return $this->pathSuggestion;
     }
 }

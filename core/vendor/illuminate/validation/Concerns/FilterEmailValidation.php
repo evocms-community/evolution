@@ -3,26 +3,18 @@
 namespace Illuminate\Validation\Concerns;
 
 use Egulias\EmailValidator\EmailLexer;
+use Egulias\EmailValidator\Result\InvalidEmail;
 use Egulias\EmailValidator\Validation\EmailValidation;
 
 class FilterEmailValidation implements EmailValidation
 {
     /**
-     * The flags to pass to the filter_var function.
-     *
-     * @var int|null
-     */
-    protected $flags;
-
-    /**
      * Create a new validation instance.
      *
-     * @param  int  $flags
-     * @return void
+     * @param  int|null  $flags  The flags to pass to the filter_var function.
      */
-    public function __construct($flags = null)
+    public function __construct(protected $flags = null)
     {
-        $this->flags = $flags;
     }
 
     /**
@@ -37,26 +29,20 @@ class FilterEmailValidation implements EmailValidation
 
     /**
      * Returns true if the given email is valid.
-     *
-     * @param  string  $email
-     * @param  \Egulias\EmailValidator\EmailLexer  $emailLexer
-     * @return bool
      */
-    public function isValid($email, EmailLexer $emailLexer)
+    public function isValid(string $email, EmailLexer $emailLexer): bool
     {
         return is_null($this->flags)
-                    ? filter_var($email, FILTER_VALIDATE_EMAIL) !== false
-                    : filter_var($email, FILTER_VALIDATE_EMAIL, $this->flags) !== false;
+            ? filter_var($email, FILTER_VALIDATE_EMAIL) !== false
+            : filter_var($email, FILTER_VALIDATE_EMAIL, $this->flags) !== false;
     }
 
     /**
      * Returns the validation error.
-     *
-     * @return \Egulias\EmailValidator\Exception\InvalidEmail|null
      */
-    public function getError()
+    public function getError(): ?InvalidEmail
     {
-        //
+        return null;
     }
 
     /**
@@ -64,7 +50,7 @@ class FilterEmailValidation implements EmailValidation
      *
      * @return \Egulias\EmailValidator\Warning\Warning[]
      */
-    public function getWarnings()
+    public function getWarnings(): array
     {
         return [];
     }

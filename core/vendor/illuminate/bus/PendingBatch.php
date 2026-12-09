@@ -6,13 +6,23 @@ use Closure;
 use Illuminate\Bus\Events\BatchDispatched;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher as EventDispatcher;
-use Illuminate\Queue\SerializableClosureFactory;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Traits\Conditionable;
+use Laravel\SerializableClosure\SerializableClosure;
+use RuntimeException;
 use Throwable;
+use UnitEnum;
 
+use function Illuminate\Support\enum_value;
+
+/**
+ * @phpstan-type TParam (Closure(\Illuminate\Bus\Batch, \Throwable|null): mixed)|(callable(\Illuminate\Bus\Batch, \Throwable|null): mixed)
+ */
 class PendingBatch
 {
+    use Conditionable;
+
     /**
      * The IoC container instance.
      *
@@ -42,31 +52,109 @@ class PendingBatch
     public $options = [];
 
     /**
-     * Create a new pending batch instance.
+     * Jobs that have been verified to contain the Batchable trait.
      *
-     * @param  \Illuminate\Contracts\Container\Container  $container
-     * @param  \Illuminate\Support\Collection  $jobs
-     * @return void
+     * @var array<class-string, bool>
+     */
+    protected static $batchableClasses = [];
+
+    /**
+     * Create a new pending batch instance.
      */
     public function __construct(Container $container, Collection $jobs)
     {
         $this->container = $container;
-        $this->jobs = $jobs;
+
+        $this->jobs = $jobs->filter()->values()->each(function (object|array $job) {
+            $this->ensureJobIsBatchable($job);
+        });
     }
 
     /**
      * Add jobs to the batch.
      *
-     * @param  iterable  $jobs
+     * @param  iterable|object|array  $jobs
      * @return $this
      */
     public function add($jobs)
     {
+        $jobs = is_iterable($jobs) ? $jobs : Arr::wrap($jobs);
+
         foreach ($jobs as $job) {
+            $this->ensureJobIsBatchable($job);
+
             $this->jobs->push($job);
         }
 
         return $this;
+    }
+
+    /**
+     * Ensure the given job is batchable.
+     *
+     * @throws \RuntimeException
+     */
+    protected function ensureJobIsBatchable(object|array $job): void
+    {
+        foreach (Arr::wrap($job) as $job) {
+            if ($job instanceof PendingBatch || $job instanceof Closure) {
+                return;
+            }
+
+            if (! (static::$batchableClasses[$job::class] ?? false) && ! isset(class_uses_recursive($job)[Batchable::class])) {
+                static::$batchableClasses[$job::class] = false;
+
+                throw new RuntimeException(sprintf('Attempted to batch job [%s], but it does not use the Batchable trait.', $job::class));
+            }
+
+            static::$batchableClasses[$job::class] = true;
+        }
+    }
+
+    /**
+     * Add a callback to be executed when the batch is stored.
+     *
+     * @param  callable  $callback
+     * @return $this
+     */
+    public function before($callback)
+    {
+        $this->registerCallback('before', $callback);
+
+        return $this;
+    }
+
+    /**
+     * Get the "before" callbacks that have been registered with the pending batch.
+     *
+     * @return array
+     */
+    public function beforeCallbacks()
+    {
+        return $this->options['before'] ?? [];
+    }
+
+    /**
+     * Add a callback to be executed after a job in the batch have executed successfully.
+     *
+     * @param  callable  $callback
+     * @return $this
+     */
+    public function progress($callback)
+    {
+        $this->registerCallback('progress', $callback);
+
+        return $this;
+    }
+
+    /**
+     * Get the "progress" callbacks that have been registered with the pending batch.
+     *
+     * @return array
+     */
+    public function progressCallbacks()
+    {
+        return $this->options['progress'] ?? [];
     }
 
     /**
@@ -77,9 +165,7 @@ class PendingBatch
      */
     public function then($callback)
     {
-        $this->options['then'][] = $callback instanceof Closure
-                        ? SerializableClosureFactory::make($callback)
-                        : $callback;
+        $this->registerCallback('then', $callback);
 
         return $this;
     }
@@ -102,9 +188,7 @@ class PendingBatch
      */
     public function catch($callback)
     {
-        $this->options['catch'][] = $callback instanceof Closure
-                    ? SerializableClosureFactory::make($callback)
-                    : $callback;
+        $this->registerCallback('catch', $callback);
 
         return $this;
     }
@@ -127,9 +211,7 @@ class PendingBatch
      */
     public function finally($callback)
     {
-        $this->options['finally'][] = $callback instanceof Closure
-                    ? SerializableClosureFactory::make($callback)
-                    : $callback;
+        $this->registerCallback('finally', $callback);
 
         return $this;
     }
@@ -145,14 +227,26 @@ class PendingBatch
     }
 
     /**
-     * Indicate that the batch should not be cancelled when a job within the batch fails.
+     * Indicate that the batch should not be canceled when a job within the batch fails.
      *
-     * @param  bool  $allowFailures
+     * Optionally, add callbacks to be executed upon each job failure.
+     *
+     * @param  bool|TParam|array<array-key, TParam>  $param
      * @return $this
      */
-    public function allowFailures($allowFailures = true)
+    public function allowFailures($param = true)
     {
-        $this->options['allowFailures'] = $allowFailures;
+        if (! is_bool($param)) {
+            $param = Arr::wrap($param);
+
+            foreach ($param as $callback) {
+                if (is_callable($callback)) {
+                    $this->registerCallback('failure', $callback);
+                }
+            }
+        }
+
+        $this->options['allowFailures'] = ! ($param === false);
 
         return $this;
     }
@@ -168,9 +262,28 @@ class PendingBatch
     }
 
     /**
+     * Get the "failure" callbacks that have been registered with the pending batch.
+     *
+     * @return array<array-key, Closure|callable>
+     */
+    public function failureCallbacks(): array
+    {
+        return $this->options['failure'] ?? [];
+    }
+
+    /**
+     * Register a callback with proper serialization.
+     */
+    private function registerCallback(string $type, Closure|callable $callback): void
+    {
+        $this->options[$type][] = $callback instanceof Closure
+            ? new SerializableClosure($callback)
+            : $callback;
+    }
+
+    /**
      * Set the name for the batch.
      *
-     * @param  string  $name
      * @return $this
      */
     public function name(string $name)
@@ -183,12 +296,11 @@ class PendingBatch
     /**
      * Specify the queue connection that the batched jobs should run on.
      *
-     * @param  string  $connection
      * @return $this
      */
-    public function onConnection(string $connection)
+    public function onConnection(UnitEnum|string $connection)
     {
-        $this->options['connection'] = $connection;
+        $this->options['connection'] = enum_value($connection);
 
         return $this;
     }
@@ -206,12 +318,12 @@ class PendingBatch
     /**
      * Specify the queue that the batched jobs should run on.
      *
-     * @param  string  $queue
+     * @param  \UnitEnum|string|null  $queue
      * @return $this
      */
-    public function onQueue(string $queue)
+    public function onQueue($queue)
     {
-        $this->options['queue'] = $queue;
+        $this->options['queue'] = enum_value($queue);
 
         return $this;
     }
@@ -229,7 +341,6 @@ class PendingBatch
     /**
      * Add additional data into the batch's options array.
      *
-     * @param  string  $key
      * @param  mixed  $value
      * @return $this
      */
@@ -252,7 +363,7 @@ class PendingBatch
         $repository = $this->container->make(BatchRepository::class);
 
         try {
-            $batch = $repository->store($this);
+            $batch = $this->store($repository);
 
             $batch = $batch->add($this->jobs);
         } catch (Throwable $e) {
@@ -266,6 +377,94 @@ class PendingBatch
         $this->container->make(EventDispatcher::class)->dispatch(
             new BatchDispatched($batch)
         );
+
+        return $batch;
+    }
+
+    /**
+     * Dispatch the batch after the response is sent to the browser.
+     *
+     * @return \Illuminate\Bus\Batch
+     */
+    public function dispatchAfterResponse()
+    {
+        $repository = $this->container->make(BatchRepository::class);
+
+        $batch = $this->store($repository);
+
+        if ($batch) {
+            $this->container->terminating(function () use ($batch) {
+                $this->dispatchExistingBatch($batch);
+            });
+        }
+
+        return $batch;
+    }
+
+    /**
+     * Dispatch an existing batch.
+     *
+     * @param  \Illuminate\Bus\Batch  $batch
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    protected function dispatchExistingBatch($batch)
+    {
+        try {
+            $batch = $batch->add($this->jobs);
+        } catch (Throwable $e) {
+            $batch->delete();
+
+            throw $e;
+        }
+
+        $this->container->make(EventDispatcher::class)->dispatch(
+            new BatchDispatched($batch)
+        );
+    }
+
+    /**
+     * Dispatch the batch if the given truth test passes.
+     *
+     * @param  bool|\Closure  $boolean
+     * @return \Illuminate\Bus\Batch|null
+     */
+    public function dispatchIf($boolean)
+    {
+        return value($boolean) ? $this->dispatch() : null;
+    }
+
+    /**
+     * Dispatch the batch unless the given truth test passes.
+     *
+     * @param  bool|\Closure  $boolean
+     * @return \Illuminate\Bus\Batch|null
+     */
+    public function dispatchUnless($boolean)
+    {
+        return ! value($boolean) ? $this->dispatch() : null;
+    }
+
+    /**
+     * Store the batch using the given repository.
+     *
+     * @param  \Illuminate\Bus\BatchRepository  $repository
+     * @return \Illuminate\Bus\Batch
+     */
+    protected function store($repository)
+    {
+        $batch = $repository->store($this);
+
+        (new Collection($this->beforeCallbacks()))->each(function ($handler) use ($batch) {
+            try {
+                return $handler($batch);
+            } catch (Throwable $e) {
+                if (function_exists('report')) {
+                    report($e);
+                }
+            }
+        });
 
         return $batch;
     }

@@ -6,5 +6,12 @@ use Illuminate\Contracts\Database\Events\MigrationEvent as MigrationEventContrac
 
 class DatabaseRefreshed implements MigrationEventContract
 {
-    //
+    /**
+     * Create a new event instance.
+     */
+    public function __construct(
+        public ?string $database = null,
+        public bool $seeding = false,
+    ) {
+    }
 }

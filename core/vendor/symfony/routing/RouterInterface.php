@@ -15,7 +15,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
 
 /**
- * RouterInterface is the interface that all Router classes must implement.
+ * Matches URL paths to routes and generates URLs from routes.
  *
  * This interface is the concatenation of UrlMatcherInterface and UrlGeneratorInterface.
  *
@@ -28,8 +28,6 @@ interface RouterInterface extends UrlMatcherInterface, UrlGeneratorInterface
      *
      * WARNING: This method should never be used at runtime as it is SLOW.
      *          You might use it in a cache warmer though.
-     *
-     * @return RouteCollection
      */
-    public function getRouteCollection();
+    public function getRouteCollection(): RouteCollection;
 }

@@ -19,16 +19,15 @@ class EncryptedStore extends Store
      * Create a new session instance.
      *
      * @param  string  $name
-     * @param  \SessionHandlerInterface  $handler
      * @param  \Illuminate\Contracts\Encryption\Encrypter  $encrypter
      * @param  string|null  $id
-     * @return void
+     * @param  string  $serialization
      */
-    public function __construct($name, SessionHandlerInterface $handler, EncrypterContract $encrypter, $id = null)
+    public function __construct($name, SessionHandlerInterface $handler, EncrypterContract $encrypter, $id = null, $serialization = 'php')
     {
         $this->encrypter = $encrypter;
 
-        parent::__construct($name, $handler, $id);
+        parent::__construct($name, $handler, $id, $serialization);
     }
 
     /**
@@ -41,8 +40,8 @@ class EncryptedStore extends Store
     {
         try {
             return $this->encrypter->decrypt($data);
-        } catch (DecryptException $e) {
-            return serialize([]);
+        } catch (DecryptException) {
+            return $this->serialization === 'json' ? json_encode([]) : serialize([]);
         }
     }
 

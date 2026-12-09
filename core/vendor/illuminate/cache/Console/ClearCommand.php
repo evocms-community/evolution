@@ -2,20 +2,27 @@
 
 namespace Illuminate\Cache\Console;
 
+use BadMethodCallException;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Command;
+use Illuminate\Console\Prohibitable;
 use Illuminate\Filesystem\Filesystem;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Attribute\AsCommand;
 
+#[AsCommand(name: 'cache:clear')]
 class ClearCommand extends Command
 {
+    use Prohibitable;
+
     /**
-     * The console command name.
+     * The name and signature of the console command.
      *
      * @var string
      */
-    protected $name = 'cache:clear';
+    protected $signature = 'cache:clear
+                    {store? : The name of the store you would like to clear}
+                    {--tags= : The cache tags you would like to clear}
+                    {--locks : Only clear cache locks}';
 
     /**
      * The console command description.
@@ -40,10 +47,6 @@ class ClearCommand extends Command
 
     /**
      * Create a new cache clear command instance.
-     *
-     * @param  \Illuminate\Cache\CacheManager  $cache
-     * @param  \Illuminate\Filesystem\Filesystem  $files
-     * @return void
      */
     public function __construct(CacheManager $cache, Filesystem $files)
     {
@@ -56,10 +59,18 @@ class ClearCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return void
+     * @return int
      */
     public function handle()
     {
+        if ($this->isProhibited()) {
+            return self::FAILURE;
+        }
+
+        if ($this->option('locks')) {
+            return $this->clearLocks();
+        }
+
         $this->laravel['events']->dispatch(
             'cache:clearing', [$this->argument('store'), $this->tags()]
         );
@@ -69,14 +80,50 @@ class ClearCommand extends Command
         $this->flushFacades();
 
         if (! $successful) {
-            return $this->error('Failed to clear cache. Make sure you have the appropriate permissions.');
+            $this->components->error('Failed to clear cache. Make sure you have the appropriate permissions.');
+
+            return self::FAILURE;
         }
 
         $this->laravel['events']->dispatch(
             'cache:cleared', [$this->argument('store'), $this->tags()]
         );
 
-        $this->info('Application cache cleared!');
+        $this->components->info('Application cache cleared successfully.');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Clear all locks from the cache store.
+     *
+     * @return int
+     */
+    protected function clearLocks()
+    {
+        if (! empty($this->tags())) {
+            $this->components->error('Cache tags cannot be used when clearing locks.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $successful = $this->cache()->flushLocks();
+        } catch (BadMethodCallException) {
+            $this->components->error('This cache store does not support clearing locks.');
+
+            return self::FAILURE;
+        }
+
+        if (! $successful) {
+            $this->components->error('Failed to clear cache locks. Make sure you have the appropriate permissions.');
+
+            return self::FAILURE;
+        }
+
+        $this->components->info('Application cache locks cleared successfully.');
+
+        return self::SUCCESS;
     }
 
     /**
@@ -117,29 +164,5 @@ class ClearCommand extends Command
     protected function tags()
     {
         return array_filter(explode(',', $this->option('tags') ?? ''));
-    }
-
-    /**
-     * Get the console command arguments.
-     *
-     * @return array
-     */
-    protected function getArguments()
-    {
-        return [
-            ['store', InputArgument::OPTIONAL, 'The name of the store you would like to clear'],
-        ];
-    }
-
-    /**
-     * Get the console command options.
-     *
-     * @return array
-     */
-    protected function getOptions()
-    {
-        return [
-            ['tags', null, InputOption::VALUE_OPTIONAL, 'The cache tags you would like to clear', null],
-        ];
     }
 }
