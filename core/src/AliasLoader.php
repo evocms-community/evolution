@@ -1,5 +1,7 @@
 <?php namespace EvolutionCMS;
 
+use Illuminate\Filesystem\Filesystem;
+
 class AliasLoader
 {
     /**
@@ -8,6 +10,8 @@ class AliasLoader
      * @var array
      */
     protected $aliases;
+
+    protected $cachedPath;
     /**
      * Indicates if a loader has been registered.
      *
@@ -33,9 +37,10 @@ class AliasLoader
      * @param  array  $aliases
      * @return void
      */
-    private function __construct($aliases)
+    private function __construct($aliases, $cachedPath)
     {
         $this->aliases = $aliases;
+        $this->cachedPath = $cachedPath;
     }
     /**
      * Get or create the singleton alias loader instance.
@@ -44,10 +49,13 @@ class AliasLoader
      * @param string $cachedPath
      * @return AliasLoader
      */
-    public static function getInstance(array $aliases = [])
+    public static function getInstance(array $aliases = [], $cachedPath = null)
     {
         if (is_null(static::$instance)) {
-            return static::$instance = new static($aliases);
+            return static::$instance = new static($aliases, $cachedPath);
+        }
+        if ($cachedPath !== null) {
+            static::$instance->cachedPath = $cachedPath;
         }
         $aliases = array_merge(static::$instance->getAliases(), $aliases);
         static::$instance->setAliases($aliases);
@@ -87,10 +95,12 @@ class AliasLoader
      */
     protected function ensureFacadeExists($alias)
     {
-        if (file_exists($path = EVO_CORE_PATH . 'cache/facade-'.sha1($alias).'.php')) {
+        $directory = $this->cachedPath ?? rtrim(EVO_STORAGE_PATH, '/\\') . '/bootstrap';
+        $path = $directory . '/facade-'.sha1($alias).'.php';
+        if (is_file($path)) {
             return $path;
         }
-        file_put_contents($path, $this->formatFacadeStub(
+        (new Filesystem)->replace($path, $this->formatFacadeStub(
             $alias, file_get_contents(__DIR__.'/stubs/facade.stub')
         ));
         return $path;
