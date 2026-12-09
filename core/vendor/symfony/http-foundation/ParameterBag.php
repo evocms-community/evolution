@@ -12,7 +12,6 @@
 namespace Symfony\Component\HttpFoundation;
 
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
-use Symfony\Component\HttpFoundation\Exception\UnexpectedValueException;
 
 /**
  * ParameterBag is a container for key/value pairs.
@@ -24,32 +23,32 @@ use Symfony\Component\HttpFoundation\Exception\UnexpectedValueException;
 class ParameterBag implements \IteratorAggregate, \Countable
 {
     /**
-     * @param array<string, mixed> $parameters
+     * Parameter storage.
      */
-    public function __construct(
-        protected array $parameters = [],
-    ) {
+    protected $parameters;
+
+    public function __construct(array $parameters = [])
+    {
+        $this->parameters = $parameters;
     }
 
     /**
      * Returns the parameters.
      *
-     * @template TKey of string|null
+     * @param string|null $key The name of the parameter to return or null to get them all
      *
-     * @param TKey $key The name of the parameter to return or null to get them all
-     *
-     * @return (TKey is null ? array<string, mixed> : array<mixed>)
-     *
-     * @throws BadRequestException if the value is not an array
+     * @return array
      */
-    public function all(?string $key = null): array
+    public function all(/* ?string $key = null */)
     {
+        $key = \func_num_args() > 0 ? func_get_arg(0) : null;
+
         if (null === $key) {
             return $this->parameters;
         }
 
         if (!\is_array($value = $this->parameters[$key] ?? [])) {
-            throw new BadRequestException(\sprintf('Unexpected value for parameter "%s": expecting "array", got "%s".', $key, get_debug_type($value)));
+            throw new BadRequestException(sprintf('Unexpected value for parameter "%s": expecting "array", got "%s".', $key, get_debug_type($value)));
         }
 
         return $value;
@@ -58,47 +57,57 @@ class ParameterBag implements \IteratorAggregate, \Countable
     /**
      * Returns the parameter keys.
      *
-     * @return list<string>
+     * @return array
      */
-    public function keys(): array
+    public function keys()
     {
         return array_keys($this->parameters);
     }
 
     /**
      * Replaces the current parameters by a new set.
-     *
-     * @param array<string, mixed> $parameters
      */
-    public function replace(array $parameters = []): void
+    public function replace(array $parameters = [])
     {
         $this->parameters = $parameters;
     }
 
     /**
      * Adds parameters.
-     *
-     * @param array<string, mixed> $parameters
      */
-    public function add(array $parameters = []): void
+    public function add(array $parameters = [])
     {
         $this->parameters = array_replace($this->parameters, $parameters);
     }
 
-    public function get(string $key, mixed $default = null): mixed
+    /**
+     * Returns a parameter by name.
+     *
+     * @param mixed $default The default value if the parameter key does not exist
+     *
+     * @return mixed
+     */
+    public function get(string $key, $default = null)
     {
         return \array_key_exists($key, $this->parameters) ? $this->parameters[$key] : $default;
     }
 
-    public function set(string $key, mixed $value): void
+    /**
+     * Sets a parameter by name.
+     *
+     * @param mixed $value The value
+     */
+    public function set(string $key, $value)
     {
         $this->parameters[$key] = $value;
     }
 
     /**
      * Returns true if the parameter is defined.
+     *
+     * @return bool
      */
-    public function has(string $key): bool
+    public function has(string $key)
     {
         return \array_key_exists($key, $this->parameters);
     }
@@ -106,7 +115,7 @@ class ParameterBag implements \IteratorAggregate, \Countable
     /**
      * Removes a parameter.
      */
-    public function remove(string $key): void
+    public function remove(string $key)
     {
         unset($this->parameters[$key]);
     }
@@ -114,114 +123,71 @@ class ParameterBag implements \IteratorAggregate, \Countable
     /**
      * Returns the alphabetic characters of the parameter value.
      *
-     * @throws UnexpectedValueException if the value cannot be converted to string
+     * @return string
      */
-    public function getAlpha(string $key, string $default = ''): string
+    public function getAlpha(string $key, string $default = '')
     {
-        return preg_replace('/[^[:alpha:]]/', '', $this->getString($key, $default));
+        return preg_replace('/[^[:alpha:]]/', '', $this->get($key, $default));
     }
 
     /**
      * Returns the alphabetic characters and digits of the parameter value.
      *
-     * @throws UnexpectedValueException if the value cannot be converted to string
+     * @return string
      */
-    public function getAlnum(string $key, string $default = ''): string
+    public function getAlnum(string $key, string $default = '')
     {
-        return preg_replace('/[^[:alnum:]]/', '', $this->getString($key, $default));
+        return preg_replace('/[^[:alnum:]]/', '', $this->get($key, $default));
     }
 
     /**
      * Returns the digits of the parameter value.
      *
-     * @throws UnexpectedValueException if the value cannot be converted to string
+     * @return string
      */
-    public function getDigits(string $key, string $default = ''): string
+    public function getDigits(string $key, string $default = '')
     {
-        return preg_replace('/[^[:digit:]]/', '', $this->getString($key, $default));
-    }
-
-    /**
-     * Returns the parameter as string.
-     *
-     * @throws UnexpectedValueException if the value cannot be converted to string
-     */
-    public function getString(string $key, string $default = ''): string
-    {
-        $value = $this->get($key, $default);
-        if (!\is_scalar($value) && !$value instanceof \Stringable) {
-            throw new UnexpectedValueException(\sprintf('Parameter value "%s" cannot be converted to "string".', $key));
-        }
-
-        return (string) $value;
+        // we need to remove - and + because they're allowed in the filter
+        return str_replace(['-', '+'], '', $this->filter($key, $default, \FILTER_SANITIZE_NUMBER_INT));
     }
 
     /**
      * Returns the parameter value converted to integer.
      *
-     * @throws UnexpectedValueException if the value cannot be converted to integer
+     * @return int
      */
-    public function getInt(string $key, int $default = 0): int
+    public function getInt(string $key, int $default = 0)
     {
-        return $this->filter($key, $default, \FILTER_VALIDATE_INT, ['flags' => \FILTER_REQUIRE_SCALAR]);
+        return (int) $this->get($key, $default);
     }
 
     /**
      * Returns the parameter value converted to boolean.
      *
-     * @throws UnexpectedValueException if the value cannot be converted to a boolean
+     * @return bool
      */
-    public function getBoolean(string $key, bool $default = false): bool
+    public function getBoolean(string $key, bool $default = false)
     {
-        return $this->filter($key, $default, \FILTER_VALIDATE_BOOL, ['flags' => \FILTER_REQUIRE_SCALAR]);
-    }
-
-    /**
-     * Returns the parameter value converted to an enum.
-     *
-     * @template T of \BackedEnum
-     *
-     * @param class-string<T> $class
-     * @param ?T              $default
-     *
-     * @return ?T
-     *
-     * @psalm-return ($default is null ? T|null : T)
-     *
-     * @throws UnexpectedValueException if the parameter value cannot be converted to an enum
-     */
-    public function getEnum(string $key, string $class, ?\BackedEnum $default = null): ?\BackedEnum
-    {
-        $value = $this->get($key);
-
-        if (null === $value) {
-            return $default;
-        }
-
-        try {
-            return $class::from($value);
-        } catch (\ValueError|\TypeError $e) {
-            throw new UnexpectedValueException(\sprintf('Parameter "%s" cannot be converted to enum: ', $key).$e->getMessage().'.', $e->getCode(), $e);
-        }
+        return $this->filter($key, $default, \FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
      * Filter key.
      *
-     * @param int                                     $filter  FILTER_* constant
-     * @param int|array{flags?: int, options?: array} $options Flags from FILTER_* constants
+     * @param mixed $default Default = null
+     * @param int   $filter  FILTER_* constant
+     * @param mixed $options Filter options
      *
      * @see https://php.net/filter-var
      *
-     * @throws UnexpectedValueException if the parameter value is a non-stringable object
-     * @throws UnexpectedValueException if the parameter value is invalid and \FILTER_NULL_ON_FAILURE is not set
+     * @return mixed
      */
-    public function filter(string $key, mixed $default = null, int $filter = \FILTER_DEFAULT, mixed $options = []): mixed
+    public function filter(string $key, $default = null, int $filter = \FILTER_DEFAULT, $options = [])
     {
         $value = $this->get($key, $default);
 
         // Always turn $options into an array - this allows filter_var option shortcuts.
-        if (!\is_array($options)) {
+        if (!\is_array($options) && $options) {
             $options = ['flags' => $options];
         }
 
@@ -230,42 +196,12 @@ class ParameterBag implements \IteratorAggregate, \Countable
             $options['flags'] = \FILTER_REQUIRE_ARRAY;
         }
 
-        if (\is_object($value) && !$value instanceof \Stringable) {
-            throw new UnexpectedValueException(\sprintf('Parameter value "%s" cannot be filtered.', $key));
-        }
-
         if ((\FILTER_CALLBACK & $filter) && !(($options['options'] ?? null) instanceof \Closure)) {
-            throw new \InvalidArgumentException(\sprintf('A Closure must be passed to "%s()" when FILTER_CALLBACK is used, "%s" given.', __METHOD__, get_debug_type($options['options'] ?? null)));
+            trigger_deprecation('symfony/http-foundation', '5.2', 'Not passing a Closure together with FILTER_CALLBACK to "%s()" is deprecated. Wrap your filter in a closure instead.', __METHOD__);
+            // throw new \InvalidArgumentException(sprintf('A Closure must be passed to "%s()" when FILTER_CALLBACK is used, "%s" given.', __METHOD__, get_debug_type($options['options'] ?? null)));
         }
 
-        $options['flags'] ??= 0;
-        $nullOnFailure = $options['flags'] & \FILTER_NULL_ON_FAILURE;
-        $options['flags'] |= \FILTER_NULL_ON_FAILURE;
-
-        $invalid = false;
-        $forceArray = !\is_array($value) && ($options['flags'] & \FILTER_FORCE_ARRAY) && !($options['flags'] & \FILTER_REQUIRE_ARRAY);
-
-        if (!$nullOnFailure && \is_array($value) && $value && !($options['flags'] & \FILTER_REQUIRE_SCALAR) && ($options['flags'] & (\FILTER_REQUIRE_ARRAY | \FILTER_FORCE_ARRAY))) {
-            $options['flags'] &= ~(\FILTER_REQUIRE_ARRAY | \FILTER_FORCE_ARRAY);
-            $value = self::filterArray($value, $filter, $options, $invalid);
-        } else {
-            if ($forceArray) {
-                $options['flags'] &= ~\FILTER_FORCE_ARRAY;
-            }
-
-            $value = filter_var($value, $filter, $options);
-            $invalid = null === $value;
-
-            if ($forceArray) {
-                $value = [$value];
-            }
-        }
-
-        if (!$invalid || $nullOnFailure) {
-            return $value;
-        }
-
-        throw new \UnexpectedValueException(\sprintf('Parameter value "%s" is invalid and flag "FILTER_NULL_ON_FAILURE" was not set.', $key));
+        return filter_var($value, $filter, $options);
     }
 
     /**
@@ -273,43 +209,20 @@ class ParameterBag implements \IteratorAggregate, \Countable
      *
      * @return \ArrayIterator<string, mixed>
      */
-    public function getIterator(): \ArrayIterator
+    #[\ReturnTypeWillChange]
+    public function getIterator()
     {
         return new \ArrayIterator($this->parameters);
     }
 
     /**
      * Returns the number of parameters.
+     *
+     * @return int
      */
-    public function count(): int
+    #[\ReturnTypeWillChange]
+    public function count()
     {
         return \count($this->parameters);
-    }
-
-    private static function filterArray(array $value, int $filter, array $options, bool &$invalid, array &$references = []): array
-    {
-        foreach ($value as $key => $item) {
-            if (!\is_array($item)) {
-                $value[$key] = filter_var($item, $filter, $options);
-                $invalid = $invalid || null === $value[$key];
-                continue;
-            }
-
-            $id = \ReflectionReference::fromArrayElement($value, $key)?->getId();
-            if (null !== $id && isset($references[$id])) {
-                continue;
-            }
-            if (null !== $id) {
-                $references[$id] = true;
-            }
-
-            $value[$key] = self::filterArray($item, $filter, $options, $invalid, $references);
-
-            if (null !== $id) {
-                unset($references[$id]);
-            }
-        }
-
-        return $value;
     }
 }

@@ -3,7 +3,6 @@
 namespace Illuminate\Session;
 
 use Illuminate\Support\InteractsWithTime;
-use RuntimeException;
 use SessionHandlerInterface;
 
 class ArraySessionHandler implements SessionHandlerInterface
@@ -18,50 +17,52 @@ class ArraySessionHandler implements SessionHandlerInterface
     protected $storage = [];
 
     /**
+     * The number of minutes the session should be valid.
+     *
+     * @var int
+     */
+    protected $minutes;
+
+    /**
      * Create a new array driven handler instance.
      *
-     * @param  int  $minutes  The number of minutes the session should be valid.
+     * @param  int  $minutes
+     * @return void
      */
-    public function __construct(protected $minutes)
+    public function __construct($minutes)
     {
+        $this->minutes = $minutes;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function open($savePath, $sessionName): bool
-    {
-        return true;
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function close(): bool
+    #[\ReturnTypeWillChange]
+    public function open($savePath, $sessionName)
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function create_sid(): string
+    #[\ReturnTypeWillChange]
+    public function close()
     {
-        return session_create_id() ?: throw new RuntimeException('Unable to create a session ID.');
+        return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return string|false
      */
-    public function validateId($id): bool
-    {
-        return isset($this->storage[$id]);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function read($sessionId): string|false
+    #[\ReturnTypeWillChange]
+    public function read($sessionId)
     {
         if (! isset($this->storage[$sessionId])) {
             return '';
@@ -80,8 +81,11 @@ class ArraySessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function write($sessionId, $data): bool
+    #[\ReturnTypeWillChange]
+    public function write($sessionId, $data)
     {
         $this->storage[$sessionId] = [
             'data' => $data,
@@ -93,8 +97,11 @@ class ArraySessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function destroy($sessionId): bool
+    #[\ReturnTypeWillChange]
+    public function destroy($sessionId)
     {
         if (isset($this->storage[$sessionId])) {
             unset($this->storage[$sessionId]);
@@ -105,21 +112,21 @@ class ArraySessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return int|false
      */
-    public function gc($lifetime): int
+    #[\ReturnTypeWillChange]
+    public function gc($lifetime)
     {
         $expiration = $this->calculateExpiration($lifetime);
-
-        $deletedSessions = 0;
 
         foreach ($this->storage as $sessionId => $session) {
             if ($session['time'] < $expiration) {
                 unset($this->storage[$sessionId]);
-                $deletedSessions++;
             }
         }
 
-        return $deletedSessions;
+        return true;
     }
 
     /**

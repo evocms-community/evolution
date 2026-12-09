@@ -29,7 +29,6 @@ class HtmlDumper extends CliDumper
             'default' => 'background-color:#18171B; color:#FF8400; line-height:1.2em; font:12px Menlo, Monaco, Consolas, monospace; word-wrap: break-word; white-space: pre-wrap; position:relative; z-index:99999; word-break: break-all',
             'num' => 'font-weight:bold; color:#1299DA',
             'const' => 'font-weight:bold',
-            'virtual' => 'font-style:italic',
             'str' => 'font-weight:bold; color:#56DB3A',
             'note' => 'color:#1299DA',
             'ref' => 'color:#A0A0A0',
@@ -46,7 +45,6 @@ class HtmlDumper extends CliDumper
             'default' => 'background:none; color:#CC7832; line-height:1.2em; font:12px Menlo, Monaco, Consolas, monospace; word-wrap: break-word; white-space: pre-wrap; position:relative; z-index:99999; word-break: break-all',
             'num' => 'font-weight:bold; color:#1299DA',
             'const' => 'font-weight:bold',
-            'virtual' => 'font-style:italic',
             'str' => 'font-weight:bold; color:#629755;',
             'note' => 'color:#6897BB',
             'ref' => 'color:#6E6E6E',
@@ -61,13 +59,14 @@ class HtmlDumper extends CliDumper
         ],
     ];
 
-    protected ?string $dumpHeader = null;
-    protected string $dumpPrefix = '<pre class=sf-dump id=%s data-indent-pad="%s">';
-    protected string $dumpSuffix = '</pre><script>Sfdump(%s)</script>';
-    protected string $dumpId;
-    protected bool $colors = true;
+    protected $dumpHeader;
+    protected $dumpPrefix = '<pre class=sf-dump id=%s data-indent-pad="%s">';
+    protected $dumpSuffix = '</pre><script>Sfdump(%s)</script>';
+    protected $dumpId = 'sf-dump';
+    protected $colors = true;
     protected $headerIsDumped = false;
-    protected int $lastDepth = -1;
+    protected $lastDepth = -1;
+    protected $styles;
 
     private array $displayOptions = [
         'maxDepth' => 1,
@@ -75,8 +74,6 @@ class HtmlDumper extends CliDumper
         'fileLinkFormat' => null,
     ];
     private array $extraDisplayOptions = [];
-    private string|\Closure|null $nonce = null;
-    private string|\Closure|null $styleNonce = null;
 
     public function __construct($output = null, ?string $charset = null, int $flags = 0)
     {
@@ -86,13 +83,19 @@ class HtmlDumper extends CliDumper
         $this->styles = static::$themes['dark'] ?? self::$themes['dark'];
     }
 
-    public function setStyles(array $styles): void
+    /**
+     * @return void
+     */
+    public function setStyles(array $styles)
     {
         $this->headerIsDumped = false;
         $this->styles = $styles + $this->styles;
     }
 
-    public function setTheme(string $themeName): void
+    /**
+     * @return void
+     */
+    public function setTheme(string $themeName)
     {
         if (!isset(static::$themes[$themeName])) {
             throw new \InvalidArgumentException(\sprintf('Theme "%s" does not exist in class "%s".', $themeName, static::class));
@@ -105,8 +108,10 @@ class HtmlDumper extends CliDumper
      * Configures display options.
      *
      * @param array $displayOptions A map of display options to customize the behavior
+     *
+     * @return void
      */
-    public function setDisplayOptions(array $displayOptions): void
+    public function setDisplayOptions(array $displayOptions)
     {
         $this->headerIsDumped = false;
         $this->displayOptions = $displayOptions + $this->displayOptions;
@@ -114,71 +119,23 @@ class HtmlDumper extends CliDumper
 
     /**
      * Sets an HTML header that will be dumped once in the output stream.
+     *
+     * @return void
      */
-    public function setDumpHeader(?string $header): void
+    public function setDumpHeader(?string $header)
     {
         $this->dumpHeader = $header;
     }
 
     /**
      * Sets an HTML prefix and suffix that will encapse every single dump.
+     *
+     * @return void
      */
-    public function setDumpBoundaries(string $prefix, string $suffix): void
+    public function setDumpBoundaries(string $prefix, string $suffix)
     {
         $this->dumpPrefix = $prefix;
         $this->dumpSuffix = $suffix;
-    }
-
-    /**
-     * Sets nonces to be added to <script> and <style> tags for CSP compliance.
-     *
-     * Pass a string for a static nonce, or a {@see \Closure} returning a
-     * string (or null) to resolve the nonce lazily — useful for per-request
-     * nonces in long-running processes (the closure is invoked on every
-     * dump, so it can return a fresh value each time).
-     *
-     * If $styleNonce is omitted, $nonce is reused for both <script> and
-     * <style> tags; pass a distinct value when your CSP uses different
-     * nonces for the script-src and style-src directives.
-     */
-    public function setNonce(string|\Closure|null $nonce, string|\Closure|null $styleNonce = null): void
-    {
-        $this->headerIsDumped = false;
-        $this->nonce = $nonce;
-        $this->styleNonce = $styleNonce;
-    }
-
-    private function applyNonce(string $html): string
-    {
-        $scriptNonce = $this->resolveNonce($this->nonce);
-        $styleNonce = null !== $this->styleNonce ? $this->resolveNonce($this->styleNonce) : $scriptNonce;
-
-        $replacements = [];
-        if (null !== $scriptNonce) {
-            $replacements['<script>'] = '<script nonce="'.esc($scriptNonce).'">';
-        }
-        if (null !== $styleNonce) {
-            $replacements['<style>'] = '<style nonce="'.esc($styleNonce).'">';
-        }
-
-        if (!$replacements) {
-            return $html;
-        }
-
-        return str_replace(array_keys($replacements), array_values($replacements), $html);
-    }
-
-    private function resolveNonce(string|\Closure|null $nonce): ?string
-    {
-        if (!$nonce instanceof \Closure) {
-            return $nonce;
-        }
-
-        if (!\is_string(($value = $nonce()) ?? '')) {
-            throw new \LogicException(\sprintf('The nonce closure passed to "%s::setNonce()" must return a string or null, "%s" returned.', self::class, get_debug_type($value)));
-        }
-
-        return $value;
     }
 
     public function dump(Data $data, $output = null, array $extraDisplayOptions = []): ?string
@@ -192,25 +149,26 @@ class HtmlDumper extends CliDumper
 
     /**
      * Dumps the HTML header.
+     *
+     * @return string
      */
-    protected function getDumpHeader(): string
+    protected function getDumpHeader()
     {
         $this->headerIsDumped = $this->outputStream ?? $this->lineDumper;
 
         if (null !== $this->dumpHeader) {
-            return $this->applyNonce($this->dumpHeader);
+            return $this->dumpHeader;
         }
 
         $line = str_replace('{$options}', json_encode($this->displayOptions, \JSON_FORCE_OBJECT), <<<'EOHTML'
             <script>
             Sfdump = window.Sfdump || (function (doc) {
+
             doc.documentElement.classList.add('sf-js-enabled');
 
             var rxEsc = /([.*+?^${}()|\[\]\/\\])/g,
                 idRx = /\bsf-dump-\d+-ref[012]\w+\b/,
-                toggleTagRx = /^(A|BUTTON)$/,
                 keyHint = 0 <= navigator.platform.toUpperCase().indexOf('MAC') ? 'Cmd' : 'Ctrl',
-                ariaKeyHint = 'Cmd' === keyHint ? 'Meta' : 'Control',
                 addEventListener = function (e, n, cb) {
                     e.addEventListener(n, cb, false);
                 };
@@ -246,8 +204,6 @@ class HtmlDumper extends CliDumper
                 }
 
                 a.lastChild.innerHTML = arrow;
-                a.setAttribute('aria-expanded', 'sf-dump-expanded' === newClass ? 'true' : 'false');
-                setToggleKeyshortcuts(a, s, 'sf-dump-expanded' === newClass);
                 s.className = s.className.replace(/\bsf-dump-(compact|expanded)\b/, newClass);
 
                 if (recursive) {
@@ -257,8 +213,6 @@ class HtmlDumper extends CliDumper
                             if (-1 == a[s].className.indexOf(newClass)) {
                                 a[s].className = newClass;
                                 a[s].previousSibling.lastChild.innerHTML = arrow;
-                                a[s].previousSibling.setAttribute('aria-expanded', 'sf-dump-expanded' === newClass ? 'true' : 'false');
-                                setToggleKeyshortcuts(a[s].previousSibling, a[s], 'sf-dump-expanded' === newClass);
                             }
                         }
                     } catch (e) {
@@ -267,15 +221,6 @@ class HtmlDumper extends CliDumper
 
                 return true;
             };
-
-            function setToggleKeyshortcuts(a, content, expanded) {
-                /* a shared reference has a text node for content, there is nothing to expand there */
-                if (content && content.querySelector && content.querySelector('samp')) {
-                    a.setAttribute('aria-keyshortcuts', ariaKeyHint + (expanded ? '+Shift+ArrowUp' : '+Shift+ArrowDown'));
-                } else {
-                    a.removeAttribute('aria-keyshortcuts');
-                }
-            }
 
             function collapse(a, recursive) {
                 var s = a.nextSibling || {}, oldClass = s.className;
@@ -302,7 +247,7 @@ class HtmlDumper extends CliDumper
             };
 
             function collapseAll(root) {
-                var a = root.querySelector('.sf-dump-toggle');
+                var a = root.querySelector('a.sf-dump-toggle');
                 if (a) {
                     collapse(a, true);
                     expand(a);
@@ -316,7 +261,7 @@ class HtmlDumper extends CliDumper
             function reveal(node) {
                 var previous, parents = [];
 
-                while ((node = node.parentNode || {}) && (previous = node.previousSibling) && toggleTagRx.test(previous.tagName)) {
+                while ((node = node.parentNode || {}) && (previous = node.previousSibling) && 'A' === previous.tagName) {
                     parents.push(previous);
                 }
 
@@ -370,16 +315,14 @@ class HtmlDumper extends CliDumper
 
                 function a(e, f) {
                     addEventListener(root, e, function (e, n) {
-                        if (e.target.closest && e.target.closest('.sf-dump-search-wrapper')) {
-                            /* the search bar has buttons of its own, they are not dump toggles */
-                        } else if (toggleTagRx.test(e.target.tagName)) {
+                        if ('A' == e.target.tagName) {
                             f(e.target, e);
-                        } else if (toggleTagRx.test(e.target.parentNode.tagName)) {
+                        } else if ('A' == e.target.parentNode.tagName) {
                             f(e.target.parentNode, e);
                         } else {
                             n = /\bsf-dump-ellipsis\b/.test(e.target.className) ? e.target.parentNode : e.target;
 
-                            if ((n = n.nextElementSibling) && toggleTagRx.test(n.tagName)) {
+                            if ((n = n.nextElementSibling) && 'A' == n.tagName) {
                                 if (!/\bsf-dump-toggle\b/.test(n.className)) {
                                     n = n.nextElementSibling || n;
                                 }
@@ -452,30 +395,6 @@ class HtmlDumper extends CliDumper
                     }
                 });
 
-                addEventListener(root, 'keydown', function (e) {
-                    /* Ctrl+Shift+down/up: expand/collapse all children. A dedicated shortcut
-                     * instead of Ctrl+click's keyboard equivalent, since screen readers can
-                     * activate a control themselves without relaying the Ctrl state. */
-                    if (isCtrlKey(e) && e.shiftKey && /\bsf-dump-toggle\b/.test(e.target.className)) {
-                        if (40 === e.keyCode) {
-                            e.preventDefault();
-                            /* expand() returns early when the node is already expanded, so
-                             * collapse first to reach the children of an expanded node too */
-                            collapse(e.target);
-                            expand(e.target, true);
-                        } else if (38 === e.keyCode) {
-                            e.preventDefault();
-                            expand(e.target);
-                            collapse(e.target, true);
-                        }
-                    } else if (32 === e.keyCode && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && 'A' === e.target.tagName && /\bsf-dump-toggle\b/.test(e.target.className)) {
-                        /* Space activates buttons natively but scrolls the page on links;
-                         * make the shared-reference link toggle behave like the buttons. */
-                        e.preventDefault();
-                        e.target.click();
-                    }
-                });
-
                 elt = root.getElementsByTagName('SAMP');
                 len = elt.length;
                 i = 0;
@@ -487,29 +406,16 @@ class HtmlDumper extends CliDumper
                     elt = t[i];
                     if ('SAMP' == elt.tagName) {
                         a = elt.previousSibling || {};
-                        if ('A' === a.tagName && a.hasAttribute('href')) {
-                            a.innerHTML += ' ';
+                        if ('A' != a.tagName) {
+                            a = doc.createElement('A');
+                            a.className = 'sf-dump-ref';
+                            elt.parentNode.insertBefore(a, elt);
                         } else {
-                            h = doc.createElement('BUTTON');
-                            h.type = 'button';
-                            h.className = 'sf-dump-ref';
-                            if ('A' === a.tagName) {
-                                h.innerHTML = a.innerHTML + ' ';
-                                a.parentNode.replaceChild(h, a);
-                            } else {
-                                elt.parentNode.insertBefore(h, elt);
-                            }
-                            a = h;
+                            a.innerHTML += ' ';
                         }
                         a.title = (a.title ? a.title+'\n[' : '[')+keyHint+'+click] Expand all children';
-                        if (!a.textContent.trim()) {
-                            /* the arrow that follows is decorative, so the button needs a name of its own */
-                            a.setAttribute('aria-label', 'Toggle children');
-                        }
-                        a.innerHTML += elt.className == 'sf-dump-compact' ? '<span aria-hidden=true>▶</span>' : '<span aria-hidden=true>▼</span>';
+                        a.innerHTML += elt.className == 'sf-dump-compact' ? '<span>▶</span>' : '<span>▼</span>';
                         a.className += ' sf-dump-toggle';
-                        a.setAttribute('aria-expanded', elt.className == 'sf-dump-compact' ? 'false' : 'true');
-                        setToggleKeyshortcuts(a, elt, elt.className != 'sf-dump-compact');
 
                         x = 1;
                         if ('sf-dump' != elt.parentNode.className) {
@@ -527,15 +433,12 @@ class HtmlDumper extends CliDumper
                                 elt.appendChild(a);
                                 s.parentNode.insertBefore(a, s);
                                 if (/^[@#]/.test(elt.innerHTML)) {
-                                    elt.innerHTML += ' <span aria-hidden=true>▶</span>';
+                                    elt.innerHTML += ' <span>▶</span>';
                                 } else {
-                                    elt.innerHTML = '<span aria-hidden=true>▶</span>';
-                                    elt.setAttribute('aria-label', 'Toggle children');
+                                    elt.innerHTML = '<span>▶</span>';
                                     elt.className = 'sf-dump-ref';
                                 }
                                 elt.className += ' sf-dump-toggle';
-                                elt.setAttribute('aria-expanded', 'false');
-                                setToggleKeyshortcuts(elt, elt.nextSibling, false);
                             } catch (e) {
                                 if ('&' == elt.innerHTML.charAt(0)) {
                                     elt.innerHTML = '…';
@@ -695,8 +598,7 @@ class HtmlDumper extends CliDumper
                                 searchInput.value = '';
                             } else if (
                                 (isCtrlKey(e) && 71 === e.keyCode) /* CMD/CTRL + G */
-                                /* Enter, unless it is activating a focused toggle */
-                                || (13 === e.keyCode && !/\bsf-dump-toggle\b/.test(e.target.className))
+                                || 13 === e.keyCode /* Enter */
                                 || 114 === e.keyCode /* F3 */
                             ) {
                                 e.preventDefault();
@@ -728,8 +630,8 @@ class HtmlDumper extends CliDumper
                             h = elt.innerHTML;
                             elt[elt.innerText ? 'innerText' : 'textContent'] = s.substring(0, options.maxStringLength);
                             elt.className += ' sf-dump-str-collapse';
-                            elt.innerHTML = '<span class=sf-dump-str-collapse>'+h+'<button type=button class="sf-dump-ref sf-dump-str-toggle" title="Collapse" aria-label="Collapse" aria-expanded=true> ◀</button></span>'+
-                                '<span class=sf-dump-str-expand>'+elt.innerHTML+'<button type=button class="sf-dump-ref sf-dump-str-toggle" title="'+x+' remaining characters" aria-label="Show '+x+' remaining characters" aria-expanded=false> ▶</button></span>';
+                            elt.innerHTML = '<span class=sf-dump-str-collapse>'+h+'<a class="sf-dump-ref sf-dump-str-toggle" title="Collapse"> ◀</a></span>'+
+                                '<span class=sf-dump-str-expand>'+elt.innerHTML+'<a class="sf-dump-ref sf-dump-str-toggle" title="'+x+' remaining characters"> ▶</a></span>';
                         }
                     }
                 } catch (e) {
@@ -764,25 +666,12 @@ class HtmlDumper extends CliDumper
             pre.sf-dump .sf-dump-ellipsization {
                 display: inline-flex;
             }
-            pre.sf-dump a,
-            pre.sf-dump .sf-dump-toggle,
-            pre.sf-dump .sf-dump-str-toggle {
+            pre.sf-dump a {
                 text-decoration: none;
                 cursor: pointer;
                 border: 0;
                 outline: none;
                 color: inherit;
-                background: none;
-                padding: 0;
-                margin: 0;
-                font: inherit;
-                display: inline;
-            }
-            pre.sf-dump a:focus-visible,
-            pre.sf-dump .sf-dump-toggle:focus-visible,
-            pre.sf-dump .sf-dump-str-toggle:focus-visible {
-                outline: 1px solid;
-                outline-offset: 1px;
             }
             pre.sf-dump img {
                 max-width: 50em;
@@ -889,12 +778,13 @@ class HtmlDumper extends CliDumper
         }
         $line .= 'pre.sf-dump .sf-dump-ellipsis-note{'.$this->styles['note'].'}';
 
-        $this->dumpHeader = preg_replace('/\s+/', ' ', $line).'</style>'.$this->dumpHeader;
-
-        return $this->applyNonce($this->dumpHeader);
+        return $this->dumpHeader = preg_replace('/\s+/', ' ', $line).'</style>'.$this->dumpHeader;
     }
 
-    public function dumpString(Cursor $cursor, string $str, bool $bin, int $cut): void
+    /**
+     * @return void
+     */
+    public function dumpString(Cursor $cursor, string $str, bool $bin, int $cut)
     {
         if ('' === $str && isset($cursor->attr['img-data'], $cursor->attr['content-type'])) {
             $this->dumpKey($cursor);
@@ -909,7 +799,10 @@ class HtmlDumper extends CliDumper
         }
     }
 
-    public function enterHash(Cursor $cursor, int $type, string|int|null $class, bool $hasChild): void
+    /**
+     * @return void
+     */
+    public function enterHash(Cursor $cursor, int $type, string|int|null $class, bool $hasChild)
     {
         if (Cursor::HASH_OBJECT === $type) {
             $cursor->attr['depth'] = $cursor->depth;
@@ -937,7 +830,10 @@ class HtmlDumper extends CliDumper
         }
     }
 
-    public function leaveHash(Cursor $cursor, int $type, string|int|null $class, bool $hasChild, int $cut): void
+    /**
+     * @return void
+     */
+    public function leaveHash(Cursor $cursor, int $type, string|int|null $class, bool $hasChild, int $cut)
     {
         $this->dumpEllipsis($cursor, $hasChild, $cut);
         if ($hasChild) {
@@ -1010,7 +906,7 @@ class HtmlDumper extends CliDumper
             1 === \count($dumpClasses) ? '' : '"',
             implode(' ', $dumpClasses),
             $dumpTitle ? ' title="'.$dumpTitle.'"' : '',
-            !preg_match(static::$controlCharsRx, $v) ? $v : preg_replace_callback(static::$controlCharsRx, static function ($c) use ($map) {
+            preg_replace_callback(static::$controlCharsRx, static function ($c) use ($map) {
                 $s = $b = '<span class="sf-dump-default';
                 $c = $c[$i = 0];
                 if ($ns = "\r" === $c[$i] || "\n" === $c[$i]) {
@@ -1033,7 +929,7 @@ class HtmlDumper extends CliDumper
             }, $v)
         );
 
-        if (!($attr['binary'] ?? false) && preg_match('/[\x80-\xFF]/', $v)) {
+        if (!($attr['binary'] ?? false)) {
             $v = preg_replace_callback(static::$unicodeCharsRx, static fn ($c) => '<span class=sf-dump-default>\u{'.strtoupper(dechex(mb_ord($c[0]))).'}</span>', $v);
         }
 
@@ -1053,14 +949,14 @@ class HtmlDumper extends CliDumper
         if ('label' === $style) {
             $v .= ' ';
         }
-        if ($attr['virtual'] ?? false) {
-            $v = '<span class=sf-dump-virtual>'.$v.'</span>';
-        }
 
         return $v;
     }
 
-    protected function dumpLine(int $depth, bool $endOfValue = false): void
+    /**
+     * @return void
+     */
+    protected function dumpLine(int $depth, bool $endOfValue = false)
     {
         if (-1 === $this->lastDepth) {
             $this->line = \sprintf($this->dumpPrefix, $this->dumpId, $this->indentPad).$this->line;
@@ -1075,14 +971,11 @@ class HtmlDumper extends CliDumper
                 $args[] = json_encode($this->extraDisplayOptions, \JSON_FORCE_OBJECT);
             }
             // Replace is for BC
-            $suffix = $this->applyNonce($this->dumpSuffix);
-            $this->line .= \sprintf(str_replace('"%s"', '%s', $suffix), implode(', ', $args));
+            $this->line .= \sprintf(str_replace('"%s"', '%s', $this->dumpSuffix), implode(', ', $args));
         }
         $this->lastDepth = $depth;
 
-        if (preg_match('/[\x80-\xFF]/', $this->line)) {
-            $this->line = mb_encode_numericentity($this->line, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8');
-        }
+        $this->line = mb_encode_numericentity($this->line, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8');
 
         if (-1 === $depth) {
             AbstractDumper::dumpLine(0);

@@ -10,12 +10,15 @@ use Illuminate\Contracts\Support\DeferrableProvider;
 use Illuminate\Database\Eloquent\Factory as ModelFactory;
 use Illuminate\View\Compilers\BladeCompiler;
 
-/**
- * @property array<string, string> $bindings All of the container bindings that should be registered.
- * @property array<array-key, string> $singletons All of the singletons that should be registered.
- */
 abstract class ServiceProvider
 {
+    /**
+     * The application instance.
+     *
+     * @var \Illuminate\Contracts\Foundation\Application
+     */
+    protected $app;
+
     /**
      * All of the registered booting callbacks.
      *
@@ -45,40 +48,14 @@ abstract class ServiceProvider
     public static $publishGroups = [];
 
     /**
-     * The migration paths available for publishing.
-     *
-     * @var array
-     */
-    protected static $publishableMigrationPaths = [];
-
-    /**
-     * Commands that should be run during the "optimize" command.
-     *
-     * @var array<string, string>
-     */
-    public static array $optimizeCommands = [];
-
-    /**
-     * Commands that should be run during the "optimize:clear" command.
-     *
-     * @var array<string, string>
-     */
-    public static array $optimizeClearCommands = [];
-
-    /**
-     * Commands that should be run during the "reload" command.
-     *
-     * @var array<string, string>
-     */
-    public static array $reloadCommands = [];
-
-    /**
      * Create a new service provider instance.
      *
-     * @param  \Illuminate\Contracts\Foundation\Application  $app  The application instance.
+     * @param  \Illuminate\Contracts\Foundation\Application  $app
+     * @return void
      */
-    public function __construct(protected $app)
+    public function __construct($app)
     {
+        $this->app = $app;
     }
 
     /**
@@ -94,6 +71,7 @@ abstract class ServiceProvider
     /**
      * Register a booting callback to be run before the "boot" method is called.
      *
+     * @param  \Closure  $callback
      * @return void
      */
     public function booting(Closure $callback)
@@ -104,6 +82,7 @@ abstract class ServiceProvider
     /**
      * Register a booted callback to be run after the "boot" method is called.
      *
+     * @param  \Closure  $callback
      * @return void
      */
     public function booted(Closure $callback)
@@ -162,24 +141,6 @@ abstract class ServiceProvider
     }
 
     /**
-     * Replace the given configuration with the existing configuration recursively.
-     *
-     * @param  string  $path
-     * @param  string  $key
-     * @return void
-     */
-    protected function replaceConfigRecursivelyFrom($path, $key)
-    {
-        if (! ($this->app instanceof CachesConfiguration && $this->app->configurationIsCached())) {
-            $config = $this->app->make('config');
-
-            $config->set($key, array_replace_recursive(
-                require $path, $config->get($key, [])
-            ));
-        }
-    }
-
-    /**
      * Load the given routes file if routes are not already cached.
      *
      * @param  string  $path
@@ -219,6 +180,7 @@ abstract class ServiceProvider
      * Register the given view components with a custom prefix.
      *
      * @param  string  $prefix
+     * @param  array  $components
      * @return void
      */
     protected function loadViewComponentsAs($prefix, array $components)
@@ -231,17 +193,17 @@ abstract class ServiceProvider
     }
 
     /**
-     * Register a translation file namespace or path.
+     * Register a translation file namespace.
      *
      * @param  string  $path
-     * @param  string|null  $namespace
+     * @param  string  $namespace
      * @return void
      */
-    protected function loadTranslationsFrom($path, $namespace = null)
+    protected function loadTranslationsFrom($path, $namespace)
     {
-        $this->callAfterResolving('translator', fn ($translator) => is_null($namespace)
-            ? $translator->addPath($path)
-            : $translator->addNamespace($namespace, $path));
+        $this->callAfterResolving('translator', function ($translator) use ($path, $namespace) {
+            $translator->addNamespace($namespace, $path);
+        });
     }
 
     /**
@@ -306,23 +268,9 @@ abstract class ServiceProvider
     }
 
     /**
-     * Register migration paths to be published by the publish command.
-     *
-     * @param  mixed  $groups
-     * @return void
-     */
-    protected function publishesMigrations(array $paths, $groups = null)
-    {
-        $this->publishes($paths, $groups);
-
-        if ($this->app->config->get('database.migrations.update_date_on_publish', false)) {
-            static::$publishableMigrationPaths = array_unique(array_merge(static::$publishableMigrationPaths, array_keys($paths)));
-        }
-    }
-
-    /**
      * Register paths to be published by the publish command.
      *
+     * @param  array  $paths
      * @param  mixed  $groups
      * @return void
      */
@@ -381,7 +329,7 @@ abstract class ServiceProvider
             return $paths;
         }
 
-        return (new Collection(static::$publishes))->reduce(function ($paths, $p) {
+        return collect(static::$publishes)->reduce(function ($paths, $p) {
             return array_merge($paths, $p);
         }, []);
     }
@@ -433,16 +381,6 @@ abstract class ServiceProvider
     }
 
     /**
-     * Get the migration paths available for publishing.
-     *
-     * @return array
-     */
-    public static function publishableMigrationPaths()
-    {
-        return static::$publishableMigrationPaths;
-    }
-
-    /**
      * Get the groups available for publishing.
      *
      * @return array
@@ -455,7 +393,7 @@ abstract class ServiceProvider
     /**
      * Register the package's custom Artisan commands.
      *
-     * @param  mixed  $commands
+     * @param  array|mixed  $commands
      * @return void
      */
     public function commands($commands)
@@ -465,56 +403,6 @@ abstract class ServiceProvider
         Artisan::starting(function ($artisan) use ($commands) {
             $artisan->resolveCommands($commands);
         });
-    }
-
-    /**
-     * Register commands that should run on "optimize" or "optimize:clear".
-     *
-     * @return void
-     */
-    protected function optimizes(?string $optimize = null, ?string $clear = null, ?string $key = null)
-    {
-        $key = $this->getProviderKey($key);
-
-        if ($optimize) {
-            static::$optimizeCommands[$key] = $optimize;
-        }
-
-        if ($clear) {
-            static::$optimizeClearCommands[$key] = $clear;
-        }
-    }
-
-    /**
-     * Register commands that should run on "reload".
-     *
-     * @return void
-     */
-    protected function reloads(string $reload, ?string $key = null)
-    {
-        $key = $this->getProviderKey($key);
-
-        static::$reloadCommands[$key] = $reload;
-    }
-
-    /**
-     * Get a short descriptive key for the current service provider.
-     */
-    protected function getProviderKey(?string $key = null): string
-    {
-        $key ??= (new Stringable($this::class))
-            ->classBasename()
-            ->before('ServiceProvider')
-            ->kebab()
-            ->lower()
-            ->trim()
-            ->value();
-
-        if (empty($key)) {
-            $key = class_basename($this::class);
-        }
-
-        return $key;
     }
 
     /**
@@ -545,93 +433,5 @@ abstract class ServiceProvider
     public function isDeferred()
     {
         return $this instanceof DeferrableProvider;
-    }
-
-    /**
-     * Get the default providers for a Laravel application.
-     *
-     * @return \Illuminate\Support\DefaultProviders
-     */
-    public static function defaultProviders()
-    {
-        return new DefaultProviders;
-    }
-
-    /**
-     * Add the given provider to the application's provider bootstrap file.
-     *
-     * @return bool
-     */
-    public static function addProviderToBootstrapFile(string $provider, ?string $path = null)
-    {
-        $path ??= app()->getBootstrapProvidersPath();
-
-        if (! file_exists($path)) {
-            return false;
-        }
-
-        if (function_exists('opcache_invalidate')) {
-            opcache_invalidate($path, true);
-        }
-
-        $providers = (new Collection(require $path))
-            ->merge([$provider])
-            ->unique()
-            ->sort()
-            ->values()
-            ->map(fn ($p) => '    '.$p.'::class,')
-            ->implode(PHP_EOL);
-
-        $content = '<?php
-
-return [
-'.$providers.'
-];';
-
-        file_put_contents($path, $content.PHP_EOL);
-
-        return true;
-    }
-
-    /**
-     * Remove a provider from the application's provider bootstrap file.
-     *
-     * @return bool
-     */
-    public static function removeProviderFromBootstrapFile(string|array $providersToRemove, ?string $path = null, bool $strict = false)
-    {
-        $path ??= app()->getBootstrapProvidersPath();
-
-        if (! file_exists($path)) {
-            return false;
-        }
-
-        if (function_exists('opcache_invalidate')) {
-            opcache_invalidate($path, true);
-        }
-
-        $providersToRemove = Arr::wrap($providersToRemove);
-
-        $providers = (new Collection(require $path))
-            ->unique()
-            ->sort()
-            ->values()
-            ->when(
-                $strict,
-                static fn (Collection $providerCollection) => $providerCollection->diff($providersToRemove),
-                static fn (Collection $providerCollection) => $providerCollection->reject(fn (string $p) => Str::contains($p, $providersToRemove))
-            )
-            ->map(fn ($p) => '    '.$p.'::class,')
-            ->implode(PHP_EOL);
-
-        $content = '<?php
-
-return [
-'.$providers.'
-];';
-
-        file_put_contents($path, $content.PHP_EOL);
-
-        return true;
     }
 }

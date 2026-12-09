@@ -23,29 +23,18 @@ class Response extends SymfonyResponse
      *
      * @param  mixed  $content
      * @param  int  $status
+     * @param  array  $headers
+     * @return void
      *
      * @throws \InvalidArgumentException
      */
     public function __construct($content = '', $status = 200, array $headers = [])
     {
-        if (method_exists($this, 'setHeaders') || property_exists(SymfonyResponse::class, 'writingHeaders')) {
-            parent::__construct('', $status, new ResponseHeaderBag($headers));
-        } else {
-            $this->headers = new ResponseHeaderBag($headers);
-            $this->setStatusCode($status);
-            $this->setProtocolVersion('1.0');
-        }
+        $this->headers = new ResponseHeaderBag($headers);
 
         $this->setContent($content);
-    }
-
-    /**
-     * Get the response content.
-     */
-    #[\Override]
-    public function getContent(): string|false
-    {
-        return transform(parent::getContent(), fn ($content) => $content, '');
+        $this->setStatusCode($status);
+        $this->setProtocolVersion('1.0');
     }
 
     /**
@@ -56,8 +45,7 @@ class Response extends SymfonyResponse
      *
      * @throws \InvalidArgumentException
      */
-    #[\Override]
-    public function setContent(mixed $content): static
+    public function setContent($content)
     {
         $this->original = $content;
 
@@ -105,7 +93,7 @@ class Response extends SymfonyResponse
      * Morph the given content into JSON.
      *
      * @param  mixed  $content
-     * @return string|false
+     * @return string
      */
     protected function morphToJson($content)
     {

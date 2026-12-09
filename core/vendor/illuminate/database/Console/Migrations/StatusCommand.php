@@ -4,22 +4,16 @@ namespace Illuminate\Database\Console\Migrations;
 
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Stringable;
-use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Input\InputOption;
 
-#[AsCommand(name: 'migrate:status')]
 class StatusCommand extends BaseCommand
 {
     /**
-     * The name and signature of the console command.
+     * The console command name.
      *
      * @var string
      */
-    protected $signature = 'migrate:status
-                    {--database= : The database connection to use}
-                    {--pending= : Only list pending migrations}
-                    {--path=* : The path(s) to the migrations files to use}
-                    {--realpath : Indicate any provided migration file paths are pre-resolved absolute paths}';
+    protected $name = 'migrate:status';
 
     /**
      * The console command description.
@@ -37,21 +31,15 @@ class StatusCommand extends BaseCommand
 
     /**
      * Create a new migration rollback command instance.
+     *
+     * @param  \Illuminate\Database\Migrations\Migrator  $migrator
+     * @return void
      */
     public function __construct(Migrator $migrator)
     {
         parent::__construct();
 
         $this->migrator = $migrator;
-    }
-
-    #[\Override]
-    protected function configureDefaults(): void
-    {
-        // Defaults to false (not null) so that handle() can distinguish "not passed
-        // at all" from "passed with no value", which can't be expressed as a literal
-        // boolean default in the signature above.
-        $this->getDefinition()->getOption('pending')->setDefault(false);
     }
 
     /**
@@ -63,68 +51,40 @@ class StatusCommand extends BaseCommand
     {
         return $this->migrator->usingConnection($this->option('database'), function () {
             if (! $this->migrator->repositoryExists()) {
-                $this->components->error('Migration table not found.');
+                $this->error('Migration table not found.');
 
-                return self::FAILURE;
+                return 1;
             }
 
             $ran = $this->migrator->getRepository()->getRan();
 
             $batches = $this->migrator->getRepository()->getMigrationBatches();
 
-            $migrations = $this->getStatusFor($ran, $batches)
-                ->when($this->option('pending') !== false, fn ($collection) => $collection->filter(function ($migration) {
-                    return (new Stringable($migration[1]))->contains('Pending');
-                }));
-
-            if (count($migrations) > 0) {
-                $this->newLine();
-
-                $this->components->twoColumnDetail('<fg=gray>Migration name</>', '<fg=gray>Batch / Status</>');
-
-                $migrations
-                    ->each(
-                        fn ($migration) => $this->components->twoColumnDetail($migration[0], $migration[1])
-                    );
-
-                $this->newLine();
-            } elseif ($this->option('pending') !== false) {
-                $this->components->info('No pending migrations');
+            if (count($migrations = $this->getStatusFor($ran, $batches)) > 0) {
+                $this->table(['Ran?', 'Migration', 'Batch'], $migrations);
             } else {
-                $this->components->info('No migrations found');
-            }
-
-            if ($this->option('pending') && $migrations->some(fn ($m) => (new Stringable($m[1]))->contains('Pending'))) {
-                return $this->option('pending');
+                $this->error('No migrations found');
             }
         });
     }
 
     /**
-     * Get the status for the given run migrations.
+     * Get the status for the given ran migrations.
      *
+     * @param  array  $ran
+     * @param  array  $batches
      * @return \Illuminate\Support\Collection
      */
     protected function getStatusFor(array $ran, array $batches)
     {
-        $hasPending = false;
+        return Collection::make($this->getAllMigrationFiles())
+                    ->map(function ($migration) use ($ran, $batches) {
+                        $migrationName = $this->migrator->getMigrationName($migration);
 
-        return (new Collection($this->getAllMigrationFiles()))
-            ->map(function ($migration) use ($ran, $batches, &$hasPending) {
-                $migrationName = $this->migrator->getMigrationName($migration);
-
-                if (in_array($migrationName, $ran)) {
-                    $status = '['.$batches[$migrationName].'] <fg=green;options=bold>Ran</>';
-                } elseif (! $hasPending && $this->migrator->shouldSkip($migration)) {
-                    $status = '<fg=gray;options=bold>Skipped</>';
-                } else {
-                    $hasPending = true;
-
-                    $status = '<fg=yellow;options=bold>Pending</>';
-                }
-
-                return [$migrationName, $status];
-            });
+                        return in_array($migrationName, $ran)
+                                ? ['<info>Yes</info>', $migrationName, $batches[$migrationName]]
+                                : ['<fg=red>No</fg=red>', $migrationName];
+                    });
     }
 
     /**
@@ -135,5 +95,21 @@ class StatusCommand extends BaseCommand
     protected function getAllMigrationFiles()
     {
         return $this->migrator->getMigrationFiles($this->getMigrationPaths());
+    }
+
+    /**
+     * Get the console command options.
+     *
+     * @return array
+     */
+    protected function getOptions()
+    {
+        return [
+            ['database', null, InputOption::VALUE_OPTIONAL, 'The database connection to use'],
+
+            ['path', null, InputOption::VALUE_OPTIONAL | InputOption::VALUE_IS_ARRAY, 'The path(s) to the migrations files to use'],
+
+            ['realpath', null, InputOption::VALUE_NONE, 'Indicate any provided migration file paths are pre-resolved absolute paths'],
+        ];
     }
 }

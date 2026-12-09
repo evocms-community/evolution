@@ -3,7 +3,7 @@
 namespace Illuminate\View\Compilers\Concerns;
 
 use Closure;
-use Illuminate\Support\Stringable;
+use Illuminate\Support\Str;
 
 trait CompilesEchos
 {
@@ -141,9 +141,9 @@ trait CompilesEchos
      */
     protected function wrapInEchoHandler($value)
     {
-        $value = (new Stringable($value))
+        $value = Str::of($value)
             ->trim()
-            ->when(str_ends_with($value, ';'), function ($str) {
+            ->when(Str::endsWith($value, ';'), function ($str) {
                 return $str->beforeLast(';');
             });
 
@@ -158,12 +158,8 @@ trait CompilesEchos
      */
     public function applyEchoHandler($value)
     {
-        if (is_object($value) && isset($this->echoHandlers[$value::class])) {
-            return call_user_func($this->echoHandlers[$value::class], $value);
-        }
-
-        if (is_iterable($value) && isset($this->echoHandlers['iterable'])) {
-            return call_user_func($this->echoHandlers['iterable'], $value);
+        if (is_object($value) && isset($this->echoHandlers[get_class($value)])) {
+            return call_user_func($this->echoHandlers[get_class($value)], $value);
         }
 
         return $value;

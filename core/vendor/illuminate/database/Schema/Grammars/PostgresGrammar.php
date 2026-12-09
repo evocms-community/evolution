@@ -2,11 +2,8 @@
 
 namespace Illuminate\Database\Schema\Grammars;
 
-use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Fluent;
-use Illuminate\Support\Stringable;
-use LogicException;
 
 class PostgresGrammar extends Grammar
 {
@@ -22,7 +19,7 @@ class PostgresGrammar extends Grammar
      *
      * @var string[]
      */
-    protected $modifiers = ['Collate', 'Nullable', 'Default', 'VirtualAs', 'StoredAs', 'GeneratedAs', 'Increment'];
+    protected $modifiers = ['Collate', 'Increment', 'Nullable', 'Default', 'VirtualAs', 'StoredAs'];
 
     /**
      * The columns available as serials.
@@ -36,278 +33,107 @@ class PostgresGrammar extends Grammar
      *
      * @var string[]
      */
-    protected $fluentCommands = ['AutoIncrementStartingValues', 'Comment'];
+    protected $fluentCommands = ['Comment'];
 
     /**
      * Compile a create database command.
      *
      * @param  string  $name
+     * @param  \Illuminate\Database\Connection  $connection
      * @return string
      */
-    public function compileCreateDatabase($name)
-    {
-        $sql = parent::compileCreateDatabase($name);
-
-        if ($charset = $this->connection->getConfig('charset')) {
-            $sql .= sprintf(' encoding %s', $this->wrapValue($charset));
-        }
-
-        return $sql;
-    }
-
-    /**
-     * Compile the query to determine the schemas.
-     *
-     * @return string
-     */
-    public function compileSchemas()
-    {
-        return 'select nspname as name, nspname = current_schema() as "default" from pg_namespace where '
-            .$this->compileSchemaWhereClause(null, 'nspname')
-            .' order by nspname';
-    }
-
-    /**
-     * Compile the query to determine if the given table exists.
-     *
-     * @param  string|null  $schema
-     * @param  string  $table
-     * @return string
-     */
-    public function compileTableExists($schema, $table)
+    public function compileCreateDatabase($name, $connection)
     {
         return sprintf(
-            'select exists (select 1 from pg_class c, pg_namespace n where '
-            ."n.nspname = %s and c.relname = %s and c.relkind in ('r', 'p') and n.oid = c.relnamespace)",
-            $schema ? $this->quoteString($schema) : 'current_schema()',
-            $this->quoteString($table)
+            'create database %s encoding %s',
+            $this->wrapValue($name),
+            $this->wrapValue($connection->getConfig('charset')),
         );
     }
 
     /**
-     * Compile the query to determine the tables.
+     * Compile a drop database if exists command.
      *
-     * @param  string|string[]|null  $schema
+     * @param  string  $name
      * @return string
      */
-    public function compileTables($schema)
+    public function compileDropDatabaseIfExists($name)
     {
-        return 'select c.relname as name, n.nspname as schema, pg_total_relation_size(c.oid) as size, '
-            ."obj_description(c.oid, 'pg_class') as comment from pg_class c, pg_namespace n "
-            ."where c.relkind in ('r', 'p') and n.oid = c.relnamespace and "
-            ."not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e') and "
-            .$this->compileSchemaWhereClause($schema, 'n.nspname')
-            .' order by n.nspname, c.relname';
-    }
-
-    /**
-     * Compile the query to determine the views.
-     *
-     * @param  string|string[]|null  $schema
-     * @return string
-     */
-    public function compileViews($schema)
-    {
-        return 'select viewname as name, schemaname as schema, definition from pg_views where '
-            ."not exists (select 1 from pg_depend d where d.objid = format('%I.%I', schemaname, viewname)::regclass and d.deptype = 'e') and "
-            .$this->compileSchemaWhereClause($schema, 'schemaname')
-            .' order by schemaname, viewname';
-    }
-
-    /**
-     * Compile the query to determine the user-defined types.
-     *
-     * @param  string|string[]|null  $schema
-     * @return string
-     */
-    public function compileTypes($schema)
-    {
-        return 'select t.typname as name, n.nspname as schema, t.typtype as type, t.typcategory as category, '
-            ."((t.typinput = 'array_in'::regproc and t.typoutput = 'array_out'::regproc) or t.typtype = 'm') as implicit "
-            .'from pg_type t join pg_namespace n on n.oid = t.typnamespace '
-            .'left join pg_class c on c.oid = t.typrelid '
-            .'left join pg_type el on el.oid = t.typelem '
-            .'left join pg_class ce on ce.oid = el.typrelid '
-            ."where ((t.typrelid = 0 and (ce.relkind = 'c' or ce.relkind is null)) or c.relkind = 'c') "
-            ."and not exists (select 1 from pg_depend d where d.objid in (t.oid, t.typelem) and d.deptype = 'e') and "
-            .$this->compileSchemaWhereClause($schema, 'n.nspname');
-    }
-
-    /**
-     * Compile the query to compare the schema.
-     *
-     * @param  string|string[]|null  $schema
-     * @param  string  $column
-     * @return string
-     */
-    protected function compileSchemaWhereClause($schema, $column)
-    {
-        return $column.(match (true) {
-            ! empty($schema) && is_array($schema) => ' in ('.$this->quoteString($schema).')',
-            ! empty($schema) => ' = '.$this->quoteString($schema),
-            default => " <> 'information_schema' and $column not like 'pg\_%'",
-        });
-    }
-
-    /**
-     * Compile the query to determine the columns.
-     *
-     * @param  string|null  $schema
-     * @param  string  $table
-     * @return string
-     */
-    public function compileColumns($schema, $table)
-    {
-        $serverVersion = $this->connection->getServerVersion();
-
         return sprintf(
-            'select a.attname as name, t.typname as type_name, format_type(a.atttypid, a.atttypmod) as type, '
-            .(version_compare($serverVersion, '9.1', '<')
-                ? 'null as collation, '
-                : '(select tc.collcollate from pg_catalog.pg_collation tc where tc.oid = a.attcollation) as collation, ')
-            .'not a.attnotnull as nullable, '
-            .'(select pg_get_expr(adbin, adrelid) from pg_attrdef where c.oid = pg_attrdef.adrelid and pg_attrdef.adnum = a.attnum) as default, '
-            .(version_compare($serverVersion, '12.0', '<') ? "'' as generated, " : 'a.attgenerated as generated, ')
-            .'col_description(c.oid, a.attnum) as comment '
-            .'from pg_attribute a, pg_class c, pg_type t, pg_namespace n '
-            .'where c.relname = %s and n.nspname = %s and a.attnum > 0 and a.attrelid = c.oid and a.atttypid = t.oid and n.oid = c.relnamespace '
-            .'order by a.attnum',
-            $this->quoteString($table),
-            $schema ? $this->quoteString($schema) : 'current_schema()'
+            'drop database if exists %s',
+            $this->wrapValue($name)
         );
     }
 
     /**
-     * Compile the query to determine the indexes.
+     * Compile the query to determine if a table exists.
      *
-     * @param  string|null  $schema
-     * @param  string  $table
      * @return string
      */
-    public function compileIndexes($schema, $table)
+    public function compileTableExists()
     {
-        return sprintf(
-            "select ic.relname as name, string_agg(a.attname, ',' order by indseq.ord) as columns, "
-            .'am.amname as "type", i.indisunique as "unique", i.indisprimary as "primary" '
-            .'from pg_index i '
-            .'join pg_class tc on tc.oid = i.indrelid '
-            .'join pg_namespace tn on tn.oid = tc.relnamespace '
-            .'join pg_class ic on ic.oid = i.indexrelid '
-            .'join pg_am am on am.oid = ic.relam '
-            .'join lateral unnest(i.indkey) with ordinality as indseq(num, ord) on true '
-            .'left join pg_attribute a on a.attrelid = i.indrelid and a.attnum = indseq.num '
-            .'where tc.relname = %s and tn.nspname = %s '
-            .'group by ic.relname, am.amname, i.indisunique, i.indisprimary',
-            $this->quoteString($table),
-            $schema ? $this->quoteString($schema) : 'current_schema()'
-        );
+        return "select * from information_schema.tables where table_schema = ? and table_name = ? and table_type = 'BASE TABLE'";
     }
 
     /**
-     * Compile the query to determine the foreign keys.
+     * Compile the query to determine the list of columns.
      *
-     * @param  string|null  $schema
-     * @param  string  $table
      * @return string
      */
-    public function compileForeignKeys($schema, $table)
+    public function compileColumnListing()
     {
-        return sprintf(
-            'select c.conname as name, '
-            ."string_agg(la.attname, ',' order by conseq.ord) as columns, "
-            .'fn.nspname as foreign_schema, fc.relname as foreign_table, '
-            ."string_agg(fa.attname, ',' order by conseq.ord) as foreign_columns, "
-            .'c.confupdtype as on_update, c.confdeltype as on_delete '
-            .'from pg_constraint c '
-            .'join pg_class tc on c.conrelid = tc.oid '
-            .'join pg_namespace tn on tn.oid = tc.relnamespace '
-            .'join pg_class fc on c.confrelid = fc.oid '
-            .'join pg_namespace fn on fn.oid = fc.relnamespace '
-            .'join lateral unnest(c.conkey) with ordinality as conseq(num, ord) on true '
-            .'join pg_attribute la on la.attrelid = c.conrelid and la.attnum = conseq.num '
-            .'join pg_attribute fa on fa.attrelid = c.confrelid and fa.attnum = c.confkey[conseq.ord] '
-            ."where c.contype = 'f' and tc.relname = %s and tn.nspname = %s "
-            .'group by c.conname, fn.nspname, fc.relname, c.confupdtype, c.confdeltype',
-            $this->quoteString($table),
-            $schema ? $this->quoteString($schema) : 'current_schema()'
-        );
+        return 'select column_name from information_schema.columns where table_schema = ? and table_name = ?';
     }
 
     /**
      * Compile a create table command.
      *
-     * @return string
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return array
      */
     public function compileCreate(Blueprint $blueprint, Fluent $command)
     {
-        return sprintf('%s table %s (%s)',
+        return array_values(array_filter(array_merge([sprintf('%s table %s (%s)',
             $blueprint->temporary ? 'create temporary' : 'create',
             $this->wrapTable($blueprint),
             implode(', ', $this->getColumns($blueprint))
-        );
+        )], $this->compileAutoIncrementStartingValues($blueprint))));
     }
 
     /**
      * Compile a column addition command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileAdd(Blueprint $blueprint, Fluent $command)
     {
-        return sprintf('alter table %s add column %s',
+        return array_values(array_filter(array_merge([sprintf('alter table %s %s',
             $this->wrapTable($blueprint),
-            $this->getColumn($blueprint, $command->column)
-        );
+            implode(', ', $this->prefixArray('add column', $this->getColumns($blueprint)))
+        )], $this->compileAutoIncrementStartingValues($blueprint))));
     }
 
     /**
      * Compile the auto-incrementing column starting values.
      *
-     * @return string
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @return array
      */
-    public function compileAutoIncrementStartingValues(Blueprint $blueprint, Fluent $command)
+    public function compileAutoIncrementStartingValues(Blueprint $blueprint)
     {
-        if ($command->column->autoIncrement
-            && $value = $command->column->get('startingValue', $command->column->get('from'))) {
-            return sprintf(
-                'select setval(pg_get_serial_sequence(%s, %s), %s, false)',
-                $this->quoteString($this->wrapTable($blueprint)),
-                $this->quoteString($command->column->name),
-                $value
-            );
-        }
-    }
-
-    /** @inheritDoc */
-    public function compileChange(Blueprint $blueprint, Fluent $command)
-    {
-        $column = $command->column;
-
-        $changes = ['type '.$this->getType($column).$this->modifyCollate($blueprint, $column).($column->using ? ' using '.$column->using : '')];
-
-        foreach ($this->modifiers as $modifier) {
-            if ($modifier === 'Collate') {
-                continue;
-            }
-
-            if (method_exists($this, $method = "modify{$modifier}")) {
-                $constraints = (array) $this->{$method}($blueprint, $column);
-
-                foreach ($constraints as $constraint) {
-                    $changes[] = $constraint;
-                }
-            }
-        }
-
-        return sprintf('alter table %s %s',
-            $this->wrapTable($blueprint),
-            implode(', ', $this->prefixArray('alter column '.$this->wrap($column), $changes))
-        );
+        return collect($blueprint->autoIncrementingStartingValues())->map(function ($value, $column) use ($blueprint) {
+            return 'alter sequence '.$blueprint->getTable().'_'.$column.'_seq restart with '.$value;
+        })->all();
     }
 
     /**
      * Compile a primary key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compilePrimary(Blueprint $blueprint, Fluent $command)
@@ -320,60 +146,29 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a unique key command.
      *
-     * @return string[]
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
+     * @return string
      */
     public function compileUnique(Blueprint $blueprint, Fluent $command)
     {
-        $uniqueStatement = 'unique';
-
-        if (! is_null($command->nullsNotDistinct)) {
-            $uniqueStatement .= ' nulls '.($command->nullsNotDistinct ? 'not distinct' : 'distinct');
-        }
-
-        if ($command->online || $command->algorithm) {
-            $createIndexSql = sprintf('create unique index %s%s on %s%s (%s)',
-                $command->online ? 'concurrently ' : '',
-                $this->wrap($command->index),
-                $this->wrapTable($blueprint),
-                $command->algorithm ? ' using '.$command->algorithm : '',
-                $this->columnize($command->columns)
-            );
-
-            $sql = sprintf('alter table %s add constraint %s unique using index %s',
-                $this->wrapTable($blueprint),
-                $this->wrap($command->index),
-                $this->wrap($command->index)
-            );
-        } else {
-            $sql = sprintf(
-                'alter table %s add constraint %s %s (%s)',
-                $this->wrapTable($blueprint),
-                $this->wrap($command->index),
-                $uniqueStatement,
-                $this->columnize($command->columns)
-            );
-        }
-
-        if (! is_null($command->deferrable)) {
-            $sql .= $command->deferrable ? ' deferrable' : ' not deferrable';
-        }
-
-        if ($command->deferrable && ! is_null($command->initiallyImmediate)) {
-            $sql .= $command->initiallyImmediate ? ' initially immediate' : ' initially deferred';
-        }
-
-        return isset($createIndexSql) ? [$createIndexSql, $sql] : [$sql];
+        return sprintf('alter table %s add constraint %s unique (%s)',
+            $this->wrapTable($blueprint),
+            $this->wrap($command->index),
+            $this->columnize($command->columns)
+        );
     }
 
     /**
      * Compile a plain index key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileIndex(Blueprint $blueprint, Fluent $command)
     {
-        return sprintf('create index %s%s on %s%s (%s)',
-            $command->online ? 'concurrently ' : '',
+        return sprintf('create index %s on %s%s (%s)',
             $this->wrap($command->index),
             $this->wrapTable($blueprint),
             $command->algorithm ? ' using '.$command->algorithm : '',
@@ -384,6 +179,8 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a fulltext index key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      *
      * @throws \RuntimeException
@@ -396,8 +193,7 @@ class PostgresGrammar extends Grammar
             return "to_tsvector({$this->quoteString($language)}, {$this->wrap($column)})";
         }, $command->columns);
 
-        return sprintf('create index %s%s on %s using gin ((%s))',
-            $command->online ? 'concurrently ' : '',
+        return sprintf('create index %s on %s using gin ((%s))',
             $this->wrap($command->index),
             $this->wrapTable($blueprint),
             implode(' || ', $columns)
@@ -407,63 +203,22 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a spatial index key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileSpatialIndex(Blueprint $blueprint, Fluent $command)
     {
         $command->algorithm = 'gist';
 
-        if (! is_null($command->operatorClass)) {
-            return $this->compileIndexWithOperatorClass($blueprint, $command);
-        }
-
         return $this->compileIndex($blueprint, $command);
-    }
-
-    /**
-     * Compile a vector index key command.
-     *
-     * @return string
-     */
-    public function compileVectorIndex(Blueprint $blueprint, Fluent $command)
-    {
-        return $this->compileIndexWithOperatorClass($blueprint, $command);
-    }
-
-    /**
-     * Compile a spatial index with operator class key command.
-     *
-     * @return string
-     */
-    protected function compileIndexWithOperatorClass(Blueprint $blueprint, Fluent $command)
-    {
-        $columns = $this->columnizeWithOperatorClass($command->columns, $command->operatorClass);
-
-        return sprintf('create index %s%s on %s%s (%s)',
-            $command->online ? 'concurrently ' : '',
-            $this->wrap($command->index),
-            $this->wrapTable($blueprint),
-            $command->algorithm ? ' using '.$command->algorithm : '',
-            $columns
-        );
-    }
-
-    /**
-     * Convert an array of column names to a delimited string with operator class.
-     *
-     * @param  string  $operatorClass
-     * @return string
-     */
-    protected function columnizeWithOperatorClass(array $columns, $operatorClass)
-    {
-        return implode(', ', array_map(function ($column) use ($operatorClass) {
-            return $this->wrap($column).' '.$operatorClass;
-        }, $columns));
     }
 
     /**
      * Compile a foreign key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileForeign(Blueprint $blueprint, Fluent $command)
@@ -488,6 +243,8 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a drop table command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDrop(Blueprint $blueprint, Fluent $command)
@@ -498,6 +255,8 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a drop table (if exists) command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropIfExists(Blueprint $blueprint, Fluent $command)
@@ -508,50 +267,73 @@ class PostgresGrammar extends Grammar
     /**
      * Compile the SQL needed to drop all tables.
      *
-     * @param  array<string>  $tables
+     * @param  array  $tables
      * @return string
      */
     public function compileDropAllTables($tables)
     {
-        return 'drop table '.implode(', ', $this->escapeNames($tables)).' cascade';
+        return 'drop table "'.implode('","', $tables).'" cascade';
     }
 
     /**
      * Compile the SQL needed to drop all views.
      *
-     * @param  array<string>  $views
+     * @param  array  $views
      * @return string
      */
     public function compileDropAllViews($views)
     {
-        return 'drop view '.implode(', ', $this->escapeNames($views)).' cascade';
+        return 'drop view "'.implode('","', $views).'" cascade';
     }
 
     /**
      * Compile the SQL needed to drop all types.
      *
-     * @param  array<string>  $types
+     * @param  array  $types
      * @return string
      */
     public function compileDropAllTypes($types)
     {
-        return 'drop type '.implode(', ', $this->escapeNames($types)).' cascade';
+        return 'drop type "'.implode('","', $types).'" cascade';
     }
 
     /**
-     * Compile the SQL needed to drop all domains.
+     * Compile the SQL needed to retrieve all table names.
      *
-     * @param  array<string>  $domains
+     * @param  string|array  $schema
      * @return string
      */
-    public function compileDropAllDomains($domains)
+    public function compileGetAllTables($schema)
     {
-        return 'drop domain '.implode(', ', $this->escapeNames($domains)).' cascade';
+        return "select tablename from pg_catalog.pg_tables where schemaname in ('".implode("','", (array) $schema)."')";
+    }
+
+    /**
+     * Compile the SQL needed to retrieve all view names.
+     *
+     * @param  string|array  $schema
+     * @return string
+     */
+    public function compileGetAllViews($schema)
+    {
+        return "select viewname from pg_catalog.pg_views where schemaname in ('".implode("','", (array) $schema)."')";
+    }
+
+    /**
+     * Compile the SQL needed to retrieve all type names.
+     *
+     * @return string
+     */
+    public function compileGetAllTypes()
+    {
+        return 'select distinct pg_type.typname from pg_type inner join pg_enum on pg_enum.enumtypid = pg_type.oid';
     }
 
     /**
      * Compile a drop column command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropColumn(Blueprint $blueprint, Fluent $command)
@@ -564,12 +346,13 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a drop primary key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropPrimary(Blueprint $blueprint, Fluent $command)
     {
-        [, $table] = $this->connection->getSchemaBuilder()->parseSchemaAndTable($blueprint->getTable());
-        $index = $this->wrap("{$this->connection->getTablePrefix()}{$table}_pkey");
+        $index = $this->wrap("{$blueprint->getTable()}_pkey");
 
         return 'alter table '.$this->wrapTable($blueprint)." drop constraint {$index}";
     }
@@ -577,6 +360,8 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a drop unique key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropUnique(Blueprint $blueprint, Fluent $command)
@@ -589,16 +374,20 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a drop index command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropIndex(Blueprint $blueprint, Fluent $command)
     {
-        return "drop index {$this->wrapIndex($blueprint, $command->index)}";
+        return "drop index {$this->wrap($command->index)}";
     }
 
     /**
      * Compile a drop fulltext index command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropFullText(Blueprint $blueprint, Fluent $command)
@@ -609,6 +398,8 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a drop spatial index command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropSpatialIndex(Blueprint $blueprint, Fluent $command)
@@ -617,18 +408,10 @@ class PostgresGrammar extends Grammar
     }
 
     /**
-     * Compile a drop vector index command.
-     *
-     * @return string
-     */
-    public function compileDropVectorIndex(Blueprint $blueprint, Fluent $command)
-    {
-        return $this->compileDropIndex($blueprint, $command);
-    }
-
-    /**
      * Compile a drop foreign key command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileDropForeign(Blueprint $blueprint, Fluent $command)
@@ -641,6 +424,8 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a rename table command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileRename(Blueprint $blueprint, Fluent $command)
@@ -653,29 +438,16 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a rename index command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileRenameIndex(Blueprint $blueprint, Fluent $command)
     {
         return sprintf('alter index %s rename to %s',
-            $this->wrapIndex($blueprint, $command->from),
+            $this->wrap($command->from),
             $this->wrap($command->to)
         );
-    }
-
-    /**
-     * Wrap an index name, qualifying it with the schema of the blueprint's table.
-     *
-     * @param  string  $index
-     * @return string
-     */
-    protected function wrapIndex(Blueprint $blueprint, $index)
-    {
-        [$schema] = $this->connection->getSchemaBuilder()->parseSchemaAndTable($blueprint->getTable());
-
-        return $schema && ! str_contains($index, '.')
-            ? $this->wrapValue($schema).'.'.$this->wrap($index)
-            : $this->wrap($index);
     }
 
     /**
@@ -701,77 +473,45 @@ class PostgresGrammar extends Grammar
     /**
      * Compile a comment command.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $command
      * @return string
      */
     public function compileComment(Blueprint $blueprint, Fluent $command)
     {
-        if (! is_null($comment = $command->column->comment) || $command->column->change) {
-            return sprintf('comment on column %s.%s is %s',
-                $this->wrapTable($blueprint),
-                $this->wrap($command->column->name),
-                is_null($comment) ? 'NULL' : "'".str_replace("'", "''", $comment)."'"
-            );
-        }
-    }
-
-    /**
-     * Compile a table comment command.
-     *
-     * @return string
-     */
-    public function compileTableComment(Blueprint $blueprint, Fluent $command)
-    {
-        return sprintf('comment on table %s is %s',
+        return sprintf('comment on column %s.%s is %s',
             $this->wrapTable($blueprint),
-            "'".str_replace("'", "''", $command->comment)."'"
-        );
-    }
-
-    /**
-     * Quote-escape the given tables, views, or types.
-     *
-     * @param  array<string>  $names
-     * @return array<string>
-     */
-    public function escapeNames($names)
-    {
-        return array_map(
-            fn ($name) => (new Stringable($name))->explode('.')->map($this->wrapValue(...))->implode('.'),
-            $names
+            $this->wrap($command->column->name),
+            "'".str_replace("'", "''", $command->value)."'"
         );
     }
 
     /**
      * Create the column definition for a char type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeChar(Fluent $column)
     {
-        if ($column->length) {
-            return "char({$column->length})";
-        }
-
-        return 'char';
+        return "char({$column->length})";
     }
 
     /**
      * Create the column definition for a string type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeString(Fluent $column)
     {
-        if ($column->length) {
-            return "varchar({$column->length})";
-        }
-
-        return 'varchar';
+        return "varchar({$column->length})";
     }
 
     /**
      * Create the column definition for a tiny text type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeTinyText(Fluent $column)
@@ -782,6 +522,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a text type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeText(Fluent $column)
@@ -792,6 +533,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a medium text type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeMediumText(Fluent $column)
@@ -802,6 +544,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a long text type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeLongText(Fluent $column)
@@ -812,70 +555,108 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for an integer type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeInteger(Fluent $column)
     {
-        return $column->autoIncrement && is_null($column->generatedAs) && ! $column->change ? 'serial' : 'integer';
+        return $this->generatableColumn('integer', $column);
     }
 
     /**
      * Create the column definition for a big integer type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeBigInteger(Fluent $column)
     {
-        return $column->autoIncrement && is_null($column->generatedAs) && ! $column->change ? 'bigserial' : 'bigint';
+        return $this->generatableColumn('bigint', $column);
     }
 
     /**
      * Create the column definition for a medium integer type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeMediumInteger(Fluent $column)
     {
-        return $this->typeInteger($column);
+        return $this->generatableColumn('integer', $column);
     }
 
     /**
      * Create the column definition for a tiny integer type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeTinyInteger(Fluent $column)
     {
-        return $this->typeSmallInteger($column);
+        return $this->generatableColumn('smallint', $column);
     }
 
     /**
      * Create the column definition for a small integer type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeSmallInteger(Fluent $column)
     {
-        return $column->autoIncrement && is_null($column->generatedAs) && ! $column->change ? 'smallserial' : 'smallint';
+        return $this->generatableColumn('smallint', $column);
+    }
+
+    /**
+     * Create the column definition for a generatable column.
+     *
+     * @param  string  $type
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function generatableColumn($type, Fluent $column)
+    {
+        if (! $column->autoIncrement && is_null($column->generatedAs)) {
+            return $type;
+        }
+
+        if ($column->autoIncrement && is_null($column->generatedAs)) {
+            return with([
+                'integer' => 'serial',
+                'bigint' => 'bigserial',
+                'smallint' => 'smallserial',
+            ])[$type];
+        }
+
+        $options = '';
+
+        if (! is_bool($column->generatedAs) && ! empty($column->generatedAs)) {
+            $options = sprintf(' (%s)', $column->generatedAs);
+        }
+
+        return sprintf(
+            '%s generated %s as identity%s',
+            $type,
+            $column->always ? 'always' : 'by default',
+            $options
+        );
     }
 
     /**
      * Create the column definition for a float type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeFloat(Fluent $column)
     {
-        if ($column->precision) {
-            return "float({$column->precision})";
-        }
-
-        return 'float';
+        return $this->typeDouble($column);
     }
 
     /**
      * Create the column definition for a double type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeDouble(Fluent $column)
@@ -886,6 +667,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a real type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeReal(Fluent $column)
@@ -896,6 +678,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a decimal type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeDecimal(Fluent $column)
@@ -906,6 +689,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a boolean type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeBoolean(Fluent $column)
@@ -916,6 +700,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for an enumeration type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeEnum(Fluent $column)
@@ -930,6 +715,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a json type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeJson(Fluent $column)
@@ -940,6 +726,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a jsonb type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeJsonb(Fluent $column)
@@ -950,20 +737,18 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a date type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeDate(Fluent $column)
     {
-        if ($column->useCurrent) {
-            $column->default(new Expression('CURRENT_DATE'));
-        }
-
         return 'date';
     }
 
     /**
      * Create the column definition for a date-time type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeDateTime(Fluent $column)
@@ -974,6 +759,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a date-time (with time zone) type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeDateTimeTz(Fluent $column)
@@ -984,6 +770,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a time type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeTime(Fluent $column)
@@ -994,6 +781,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a time (with time zone) type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeTimeTz(Fluent $column)
@@ -1004,48 +792,44 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a timestamp type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeTimestamp(Fluent $column)
     {
-        if ($column->useCurrent) {
-            $column->default(new Expression('CURRENT_TIMESTAMP'));
-        }
+        $columnType = 'timestamp'.(is_null($column->precision) ? '' : "($column->precision)").' without time zone';
 
-        return 'timestamp'.(is_null($column->precision) ? '' : "($column->precision)").' without time zone';
+        return $column->useCurrent ? "$columnType default CURRENT_TIMESTAMP" : $columnType;
     }
 
     /**
      * Create the column definition for a timestamp (with time zone) type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeTimestampTz(Fluent $column)
     {
-        if ($column->useCurrent) {
-            $column->default(new Expression('CURRENT_TIMESTAMP'));
-        }
+        $columnType = 'timestamp'.(is_null($column->precision) ? '' : "($column->precision)").' with time zone';
 
-        return 'timestamp'.(is_null($column->precision) ? '' : "($column->precision)").' with time zone';
+        return $column->useCurrent ? "$columnType default CURRENT_TIMESTAMP" : $columnType;
     }
 
     /**
      * Create the column definition for a year type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeYear(Fluent $column)
     {
-        if ($column->useCurrent) {
-            $column->default(new Expression('EXTRACT(YEAR FROM CURRENT_DATE)'));
-        }
-
         return $this->typeInteger($column);
     }
 
     /**
      * Create the column definition for a binary type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeBinary(Fluent $column)
@@ -1056,6 +840,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a uuid type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeUuid(Fluent $column)
@@ -1066,6 +851,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for an IP address type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeIpAddress(Fluent $column)
@@ -1076,6 +862,7 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a MAC address type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeMacAddress(Fluent $column)
@@ -1086,62 +873,127 @@ class PostgresGrammar extends Grammar
     /**
      * Create the column definition for a spatial Geometry type.
      *
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string
      */
     protected function typeGeometry(Fluent $column)
     {
-        if ($column->subtype) {
-            return sprintf('geometry(%s%s)',
-                strtolower($column->subtype),
-                $column->srid ? ','.$column->srid : ''
-            );
+        return $this->formatPostGisType('geometry', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial Point type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function typePoint(Fluent $column)
+    {
+        return $this->formatPostGisType('point', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial LineString type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function typeLineString(Fluent $column)
+    {
+        return $this->formatPostGisType('linestring', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial Polygon type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function typePolygon(Fluent $column)
+    {
+        return $this->formatPostGisType('polygon', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial GeometryCollection type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function typeGeometryCollection(Fluent $column)
+    {
+        return $this->formatPostGisType('geometrycollection', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial MultiPoint type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function typeMultiPoint(Fluent $column)
+    {
+        return $this->formatPostGisType('multipoint', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial MultiLineString type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    public function typeMultiLineString(Fluent $column)
+    {
+        return $this->formatPostGisType('multilinestring', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial MultiPolygon type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function typeMultiPolygon(Fluent $column)
+    {
+        return $this->formatPostGisType('multipolygon', $column);
+    }
+
+    /**
+     * Create the column definition for a spatial MultiPolygonZ type.
+     *
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    protected function typeMultiPolygonZ(Fluent $column)
+    {
+        return $this->formatPostGisType('multipolygonz', $column);
+    }
+
+    /**
+     * Format the column definition for a PostGIS spatial type.
+     *
+     * @param  string  $type
+     * @param  \Illuminate\Support\Fluent  $column
+     * @return string
+     */
+    private function formatPostGisType($type, Fluent $column)
+    {
+        if ($column->isGeometry === null) {
+            return sprintf('geography(%s, %s)', $type, $column->projection ?? '4326');
         }
 
-        return 'geometry';
-    }
-
-    /**
-     * Create the column definition for a spatial Geography type.
-     *
-     * @return string
-     */
-    protected function typeGeography(Fluent $column)
-    {
-        if ($column->subtype) {
-            return sprintf('geography(%s%s)',
-                strtolower($column->subtype),
-                $column->srid ? ','.$column->srid : ''
-            );
+        if ($column->projection !== null) {
+            return sprintf('geometry(%s, %s)', $type, $column->projection);
         }
 
-        return 'geography';
-    }
-
-    /**
-     * Create the column definition for a vector type.
-     *
-     * @return string
-     */
-    protected function typeVector(Fluent $column)
-    {
-        return isset($column->dimensions) && $column->dimensions !== ''
-            ? "vector({$column->dimensions})"
-            : 'vector';
-    }
-
-    /**
-     * Create the column definition for a tsvector type.
-     *
-     * @return string
-     */
-    protected function typeTsvector(Fluent $column)
-    {
-        return 'tsvector';
+        return "geometry({$type})";
     }
 
     /**
      * Get the SQL for a collation column modifier.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string|null
      */
     protected function modifyCollate(Blueprint $blueprint, Fluent $column)
@@ -1154,32 +1006,24 @@ class PostgresGrammar extends Grammar
     /**
      * Get the SQL for a nullable column modifier.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string|null
      */
     protected function modifyNullable(Blueprint $blueprint, Fluent $column)
     {
-        if ($column->change) {
-            return $column->nullable ? 'drop not null' : 'set not null';
-        }
-
         return $column->nullable ? ' null' : ' not null';
     }
 
     /**
      * Get the SQL for a default column modifier.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string|null
      */
     protected function modifyDefault(Blueprint $blueprint, Fluent $column)
     {
-        if ($column->change) {
-            if (! $column->autoIncrement || ! is_null($column->generatedAs)) {
-                return is_null($column->default) ? 'drop default' : 'set default '.$this->getDefaultValue($column->default);
-            }
-
-            return null;
-        }
-
         if (! is_null($column->default)) {
             return ' default '.$this->getDefaultValue($column->default);
         }
@@ -1188,14 +1032,13 @@ class PostgresGrammar extends Grammar
     /**
      * Get the SQL for an auto-increment column modifier.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string|null
      */
     protected function modifyIncrement(Blueprint $blueprint, Fluent $column)
     {
-        if (! $column->change
-            && ! $this->hasCommand($blueprint, 'primary')
-            && (in_array($column->type, $this->serials) || ($column->generatedAs !== null))
-            && $column->autoIncrement) {
+        if ((in_array($column->type, $this->serials) || ($column->generatedAs !== null)) && $column->autoIncrement) {
             return ' primary key';
         }
     }
@@ -1203,78 +1046,28 @@ class PostgresGrammar extends Grammar
     /**
      * Get the SQL for a generated virtual column modifier.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string|null
-     *
-     * @throws \LogicException
      */
     protected function modifyVirtualAs(Blueprint $blueprint, Fluent $column)
     {
-        if ($column->change) {
-            if (array_key_exists('virtualAs', $column->getAttributes())) {
-                return is_null($column->virtualAs)
-                    ? 'drop expression if exists'
-                    : throw new LogicException('This database driver does not support modifying generated columns.');
-            }
-
-            return null;
-        }
-
-        if (! is_null($column->virtualAs)) {
-            return " generated always as ({$this->getValue($column->virtualAs)}) virtual";
+        if ($column->virtualAs !== null) {
+            return " generated always as ({$column->virtualAs})";
         }
     }
 
     /**
      * Get the SQL for a generated stored column modifier.
      *
+     * @param  \Illuminate\Database\Schema\Blueprint  $blueprint
+     * @param  \Illuminate\Support\Fluent  $column
      * @return string|null
-     *
-     * @throws \LogicException
      */
     protected function modifyStoredAs(Blueprint $blueprint, Fluent $column)
     {
-        if ($column->change) {
-            if (array_key_exists('storedAs', $column->getAttributes())) {
-                return is_null($column->storedAs)
-                    ? 'drop expression if exists'
-                    : throw new LogicException('This database driver does not support modifying generated columns.');
-            }
-
-            return null;
+        if ($column->storedAs !== null) {
+            return " generated always as ({$column->storedAs}) stored";
         }
-
-        if (! is_null($column->storedAs)) {
-            return " generated always as ({$this->getValue($column->storedAs)}) stored";
-        }
-    }
-
-    /**
-     * Get the SQL for an identity column modifier.
-     *
-     * @return string|list<string>|null
-     */
-    protected function modifyGeneratedAs(Blueprint $blueprint, Fluent $column)
-    {
-        $sql = null;
-
-        if (! is_null($column->generatedAs)) {
-            $sql = sprintf(
-                ' generated %s as identity%s',
-                $column->always ? 'always' : 'by default',
-                ! is_bool($column->generatedAs) && ! empty($column->generatedAs) ? " ({$column->generatedAs})" : ''
-            );
-        }
-
-        if ($column->change) {
-            $changes = $column->autoIncrement && is_null($sql) ? [] : ['drop identity if exists'];
-
-            if (! is_null($sql)) {
-                $changes[] = 'add '.$sql;
-            }
-
-            return $changes;
-        }
-
-        return $sql;
     }
 }

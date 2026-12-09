@@ -43,7 +43,7 @@ class RouteAction
             $action['uses'] = static::findCallable($action);
         }
 
-        if (! static::containsSerializedClosure($action) && is_string($action['uses']) && ! str_contains($action['uses'], '@')) {
+        if (! static::containsSerializedClosure($action) && is_string($action['uses']) && ! Str::contains($action['uses'], '@')) {
             $action['uses'] = static::makeInvokable($action['uses']);
         }
 
@@ -68,6 +68,7 @@ class RouteAction
     /**
      * Find the callable in an action array.
      *
+     * @param  array  $action
      * @return callable
      */
     protected static function findCallable(array $action)
@@ -97,13 +98,14 @@ class RouteAction
     /**
      * Determine if the given array actions contain a serialized Closure.
      *
+     * @param  array  $action
      * @return bool
      */
     public static function containsSerializedClosure(array $action)
     {
         return is_string($action['uses']) && Str::startsWith($action['uses'], [
+            'C:32:"Opis\\Closure\\SerializableClosure',
             'O:47:"Laravel\\SerializableClosure\\SerializableClosure',
-            'O:55:"Laravel\\SerializableClosure\\UnsignedSerializableClosure',
         ]) !== false;
     }
 }

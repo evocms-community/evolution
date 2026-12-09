@@ -2,6 +2,8 @@
 
 namespace Illuminate\Database\Eloquent\Relations;
 
+use Illuminate\Support\Str;
+
 class MorphPivot extends Pivot
 {
     /**
@@ -18,15 +20,15 @@ class MorphPivot extends Pivot
      *
      * Explicitly define this so it's not included in saved attributes.
      *
-     * @var class-string|string
+     * @var string
      */
     protected $morphClass;
 
     /**
      * Set the keys for a save update query.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<static>  $query
-     * @return \Illuminate\Database\Eloquent\Builder<static>
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @return \Illuminate\Database\Eloquent\Builder
      */
     protected function setKeysForSaveQuery($query)
     {
@@ -38,8 +40,8 @@ class MorphPivot extends Pivot
     /**
      * Set the keys for a select query.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<static>  $query
-     * @return \Illuminate\Database\Eloquent\Builder<static>
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @return \Illuminate\Database\Eloquent\Builder
      */
     protected function setKeysForSelectQuery($query)
     {
@@ -63,15 +65,11 @@ class MorphPivot extends Pivot
             return 0;
         }
 
-        $this->touchOwners();
-
         $query = $this->getDeleteQuery();
 
         $query->where($this->morphType, $this->morphClass);
 
         return tap($query->delete(), function () {
-            $this->exists = false;
-
             $this->fireModelEvent('deleted', false);
         });
     }
@@ -102,7 +100,7 @@ class MorphPivot extends Pivot
     /**
      * Set the morph class for the pivot.
      *
-     * @param  class-string|string  $morphClass
+     * @param  string  $morphClass
      * @return \Illuminate\Database\Eloquent\Relations\MorphPivot
      */
     public function setMorphClass($morphClass)
@@ -135,7 +133,7 @@ class MorphPivot extends Pivot
      * Get a new query to restore one or more models by their queueable IDs.
      *
      * @param  array|int  $ids
-     * @return \Illuminate\Database\Eloquent\Builder<static>
+     * @return \Illuminate\Database\Eloquent\Builder
      */
     public function newQueryForRestoration($ids)
     {
@@ -143,28 +141,29 @@ class MorphPivot extends Pivot
             return $this->newQueryForCollectionRestoration($ids);
         }
 
-        if (! str_contains($ids, ':')) {
+        if (! Str::contains($ids, ':')) {
             return parent::newQueryForRestoration($ids);
         }
 
         $segments = explode(':', $ids);
 
         return $this->newQueryWithoutScopes()
-            ->where($segments[0], $segments[1])
-            ->where($segments[2], $segments[3])
-            ->where($segments[4], $segments[5]);
+                        ->where($segments[0], $segments[1])
+                        ->where($segments[2], $segments[3])
+                        ->where($segments[4], $segments[5]);
     }
 
     /**
      * Get a new query to restore multiple models by their queueable IDs.
      *
-     * @return \Illuminate\Database\Eloquent\Builder<static>
+     * @param  array  $ids
+     * @return \Illuminate\Database\Eloquent\Builder
      */
     protected function newQueryForCollectionRestoration(array $ids)
     {
         $ids = array_values($ids);
 
-        if (! str_contains($ids[0], ':')) {
+        if (! Str::contains($ids[0], ':')) {
             return parent::newQueryForRestoration($ids);
         }
 
@@ -175,8 +174,8 @@ class MorphPivot extends Pivot
 
             $query->orWhere(function ($query) use ($segments) {
                 return $query->where($segments[0], $segments[1])
-                    ->where($segments[2], $segments[3])
-                    ->where($segments[4], $segments[5]);
+                             ->where($segments[2], $segments[3])
+                             ->where($segments[4], $segments[5]);
             });
         }
 

@@ -22,8 +22,8 @@ trait ComparesRelatedModels
 
         if ($match && $this instanceof SupportsPartialRelations && $this->isOneOfMany()) {
             return $this->query
-                ->whereKey($model->getKey())
-                ->exists();
+                        ->whereKey($model->getKey())
+                        ->exists();
         }
 
         return $match;
@@ -50,6 +50,7 @@ trait ComparesRelatedModels
     /**
      * Get the value of the model's related key.
      *
+     * @param  \Illuminate\Database\Eloquent\Model  $model
      * @return mixed
      */
     abstract protected function getRelatedKeyFrom(Model $model);

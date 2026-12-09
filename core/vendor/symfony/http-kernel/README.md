@@ -8,7 +8,12 @@ enough to create full-stack frameworks, micro-frameworks or advanced CMS systems
 Sponsor
 -------
 
-This package is looking for a [backer][1].
+The HttpKernel component for Symfony 5.4/6.0 is [backed][1] by [Les-Tilleuls.coop][2].
+
+Les-Tilleuls.coop is a team of 50+ Symfony experts who can help you design, develop and
+fix your projects. We provide a wide range of professional services including development,
+consulting, coaching, training and audits. We also are highly skilled in JS, Go and DevOps.
+We are a worker cooperative!
 
 Help Symfony by [sponsoring][3] its development!
 
@@ -22,4 +27,5 @@ Resources
    in the [main Symfony repository](https://github.com/symfony/symfony)
 
 [1]: https://symfony.com/backers
+[2]: https://les-tilleuls.coop
 [3]: https://symfony.com/sponsor

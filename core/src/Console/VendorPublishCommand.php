@@ -6,7 +6,7 @@ use League\Flysystem\MountManager;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem as Flysystem;
-use League\Flysystem\Local\LocalFilesystemAdapter as LocalAdapter;
+use League\Flysystem\Adapter\Local as LocalAdapter;
 
 /**
  * @see: https://github.com/laravel-zero/foundation/blob/5.6/src/Illuminate/Foundation/Console/VendorPublishCommand.php
@@ -226,14 +226,13 @@ class VendorPublishCommand extends Command
     protected function moveManagedFiles($manager)
     {
         foreach ($manager->listContents('from://', true) as $file) {
-            if (!$file->isFile()) {
+            if($file['type'] !== 'file') {
                 continue;
             }
-            $path = substr($file->path(), strlen('from://'));
-            if (! $manager->fileExists('to://' . $path) || $this->option('force')) {
-                $manager->write(
-                    'to://' . $path
-                    , $manager->read('from://' . $path)
+            if (! $manager->has('to://'.$file['path']) || $this->option('force')) {
+                $manager->put(
+                    'to://'.$file['path']
+                    , $manager->read('from://'.$file['path'])
                 );
             }
         }

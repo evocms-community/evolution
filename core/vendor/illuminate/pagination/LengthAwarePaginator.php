@@ -11,18 +11,6 @@ use Illuminate\Support\Collection;
 use IteratorAggregate;
 use JsonSerializable;
 
-/**
- * @template TKey of array-key
- *
- * @template-covariant TValue
- *
- * @extends AbstractPaginator<TKey, TValue>
- *
- * @implements Arrayable<TKey, TValue>
- * @implements ArrayAccess<TKey, TValue>
- * @implements IteratorAggregate<TKey, TValue>
- * @implements LengthAwarePaginatorContract<TKey, TValue>
- */
 class LengthAwarePaginator extends AbstractPaginator implements Arrayable, ArrayAccess, Countable, IteratorAggregate, Jsonable, JsonSerializable, LengthAwarePaginatorContract
 {
     /**
@@ -42,11 +30,12 @@ class LengthAwarePaginator extends AbstractPaginator implements Arrayable, Array
     /**
      * Create a new paginator instance.
      *
-     * @param  Collection<TKey, TValue>|Arrayable<TKey, TValue>|iterable<TKey, TValue>|null  $items
+     * @param  mixed  $items
      * @param  int  $total
      * @param  int  $perPage
      * @param  int|null  $currentPage
      * @param  array  $options  (path, query, fragment, pageName)
+     * @return void
      */
     public function __construct($items, $total, $perPage, $currentPage = null, array $options = [])
     {
@@ -57,17 +46,17 @@ class LengthAwarePaginator extends AbstractPaginator implements Arrayable, Array
         }
 
         $this->total = $total;
-        $this->perPage = (int) $perPage;
-        $this->lastPage = max((int) ceil($total / max($this->perPage, 1)), 1);
+        $this->perPage = $perPage;
+        $this->lastPage = max((int) ceil($total / $perPage), 1);
         $this->path = $this->path !== '/' ? rtrim($this->path, '/') : $this->path;
         $this->currentPage = $this->setCurrentPage($currentPage, $this->pageName);
-        $this->items = $items instanceof Collection ? $items : new Collection($items);
+        $this->items = $items instanceof Collection ? $items : Collection::make($items);
     }
 
     /**
      * Get the current page for the request.
      *
-     * @param  int|null  $currentPage
+     * @param  int  $currentPage
      * @param  string  $pageName
      * @return int
      */
@@ -112,28 +101,25 @@ class LengthAwarePaginator extends AbstractPaginator implements Arrayable, Array
      */
     public function linkCollection()
     {
-        return (new Collection($this->elements()))->flatMap(function ($item) {
+        return collect($this->elements())->flatMap(function ($item) {
             if (! is_array($item)) {
                 return [['url' => null, 'label' => '...', 'active' => false]];
             }
 
-            return (new Collection($item))->map(function ($url, $page) {
+            return collect($item)->map(function ($url, $page) {
                 return [
                     'url' => $url,
                     'label' => (string) $page,
-                    'page' => $page,
                     'active' => $this->currentPage() === $page,
                 ];
             });
         })->prepend([
             'url' => $this->previousPageUrl(),
             'label' => function_exists('__') ? __('pagination.previous') : 'Previous',
-            'page' => $this->currentPage() > 1 ? $this->currentPage() - 1 : null,
             'active' => false,
         ])->push([
             'url' => $this->nextPageUrl(),
             'label' => function_exists('__') ? __('pagination.next') : 'Next',
-            'page' => $this->hasMorePages() ? $this->currentPage() + 1 : null,
             'active' => false,
         ]);
     }
@@ -224,8 +210,11 @@ class LengthAwarePaginator extends AbstractPaginator implements Arrayable, Array
 
     /**
      * Convert the object into something JSON serializable.
+     *
+     * @return array
      */
-    public function jsonSerialize(): array
+    #[\ReturnTypeWillChange]
+    public function jsonSerialize()
     {
         return $this->toArray();
     }
@@ -239,15 +228,5 @@ class LengthAwarePaginator extends AbstractPaginator implements Arrayable, Array
     public function toJson($options = 0)
     {
         return json_encode($this->jsonSerialize(), $options);
-    }
-
-    /**
-     * Convert the object to pretty print formatted JSON.
-     *
-     * @return string
-     */
-    public function toPrettyJson(int $options = 0)
-    {
-        return $this->toJson(JSON_PRETTY_PRINT | $options);
     }
 }

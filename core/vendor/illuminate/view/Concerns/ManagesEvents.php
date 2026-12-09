@@ -29,6 +29,7 @@ trait ManagesEvents
     /**
      * Register multiple view composers via an array.
      *
+     * @param  array  $composers
      * @return array
      */
     public function composers(array $composers)
@@ -54,7 +55,7 @@ trait ManagesEvents
         $composers = [];
 
         foreach ((array) $views as $view) {
-            $composers[] = $this->addViewEvent($view, $callback);
+            $composers[] = $this->addViewEvent($view, $callback, 'composing: ');
         }
 
         return $composers;
@@ -144,7 +145,7 @@ trait ManagesEvents
      */
     protected function classEventMethodForPrefix($prefix)
     {
-        return str_contains($prefix, 'composing') ? 'compose' : 'create';
+        return Str::contains($prefix, 'composing') ? 'compose' : 'create';
     }
 
     /**
@@ -156,7 +157,7 @@ trait ManagesEvents
      */
     protected function addEventListener($name, $callback)
     {
-        if (str_contains($name, '*')) {
+        if (Str::contains($name, '*')) {
             $callback = function ($name, array $data) use ($callback) {
                 return $callback($data[0]);
             };
@@ -173,9 +174,7 @@ trait ManagesEvents
      */
     public function callComposer(ViewContract $view)
     {
-        if ($this->events->hasListeners($event = 'composing: '.$view->name())) {
-            $this->events->dispatch($event, [$view]);
-        }
+        $this->events->dispatch('composing: '.$view->name(), [$view]);
     }
 
     /**
@@ -186,8 +185,6 @@ trait ManagesEvents
      */
     public function callCreator(ViewContract $view)
     {
-        if ($this->events->hasListeners($event = 'creating: '.$view->name())) {
-            $this->events->dispatch($event, [$view]);
-        }
+        $this->events->dispatch('creating: '.$view->name(), [$view]);
     }
 }

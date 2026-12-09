@@ -3,7 +3,6 @@
 namespace Illuminate\Session;
 
 use Illuminate\Contracts\Cache\Repository as CacheContract;
-use RuntimeException;
 use SessionHandlerInterface;
 
 class CacheBasedSessionHandler implements SessionHandlerInterface
@@ -27,6 +26,7 @@ class CacheBasedSessionHandler implements SessionHandlerInterface
      *
      * @param  \Illuminate\Contracts\Cache\Repository  $cache
      * @param  int  $minutes
+     * @return void
      */
     public function __construct(CacheContract $cache, $minutes)
     {
@@ -36,66 +36,68 @@ class CacheBasedSessionHandler implements SessionHandlerInterface
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function open($savePath, $sessionName): bool
+    #[\ReturnTypeWillChange]
+    public function open($savePath, $sessionName)
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function close(): bool
+    #[\ReturnTypeWillChange]
+    public function close()
     {
         return true;
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return string|false
      */
-    public function create_sid(): string
-    {
-        return session_create_id() ?: throw new RuntimeException('Unable to create a session ID.');
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function validateId($id): bool
-    {
-        return $this->cache->has($id);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function read($sessionId): string
+    #[\ReturnTypeWillChange]
+    public function read($sessionId)
     {
         return $this->cache->get($sessionId, '');
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function write($sessionId, $data): bool
+    #[\ReturnTypeWillChange]
+    public function write($sessionId, $data)
     {
         return $this->cache->put($sessionId, $data, $this->minutes * 60);
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return bool
      */
-    public function destroy($sessionId): bool
+    #[\ReturnTypeWillChange]
+    public function destroy($sessionId)
     {
         return $this->cache->forget($sessionId);
     }
 
     /**
      * {@inheritdoc}
+     *
+     * @return int|false
      */
-    public function gc($lifetime): int
+    #[\ReturnTypeWillChange]
+    public function gc($lifetime)
     {
-        return 0;
+        return true;
     }
 
     /**

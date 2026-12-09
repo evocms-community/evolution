@@ -2,31 +2,24 @@
 
 namespace Illuminate\Console\Scheduling;
 
-use Exception;
-use Illuminate\Console\Application;
 use Illuminate\Console\Command;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskSkipped;
 use Illuminate\Console\Events\ScheduledTaskStarting;
-use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
-use Illuminate\Support\Sleep;
-use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
-#[AsCommand(name: 'schedule:run')]
 class ScheduleRunCommand extends Command
 {
     /**
-     * The name and signature of the console command.
+     * The console command name.
      *
      * @var string
      */
-    protected $signature = 'schedule:run {--whisper : Do not output message indicating that no jobs were ready to run}';
+    protected $name = 'schedule:run';
 
     /**
      * The console command description.
@@ -71,21 +64,9 @@ class ScheduleRunCommand extends Command
     protected $handler;
 
     /**
-     * The cache store implementation.
-     *
-     * @var \Illuminate\Contracts\Cache\Repository
-     */
-    protected $cache;
-
-    /**
-     * The PHP binary used by the command.
-     *
-     * @var string
-     */
-    protected $phpBinary;
-
-    /**
      * Create a new command instance.
+     *
+     * @return void
      */
     public function __construct()
     {
@@ -97,35 +78,22 @@ class ScheduleRunCommand extends Command
     /**
      * Execute the console command.
      *
+     * @param  \Illuminate\Console\Scheduling\Schedule  $schedule
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $dispatcher
+     * @param  \Illuminate\Contracts\Debug\ExceptionHandler  $handler
      * @return void
      */
-    public function handle(Schedule $schedule, Dispatcher $dispatcher, Cache $cache, ExceptionHandler $handler)
+    public function handle(Schedule $schedule, Dispatcher $dispatcher, ExceptionHandler $handler)
     {
         $this->schedule = $schedule;
         $this->dispatcher = $dispatcher;
-        $this->cache = $cache;
         $this->handler = $handler;
-        $this->phpBinary = Application::phpBinary();
 
-        $events = $this->schedule->dueEvents($this->laravel);
-
-        $paused = $this->isPaused();
-
-        foreach ($events as $event) {
-            if ($paused && ! $event->runsWhenPaused()) {
-                $this->dispatcher->dispatch(new ScheduledTaskSkipped($event, ScheduledTaskSkipReason::Paused));
-
-                continue;
-            }
-
+        foreach ($this->schedule->dueEvents($this->laravel) as $event) {
             if (! $event->filtersPass($this->laravel)) {
-                $this->dispatcher->dispatch(new ScheduledTaskSkipped($event, ScheduledTaskSkipReason::ConditionNotMet));
+                $this->dispatcher->dispatch(new ScheduledTaskSkipped($event));
 
                 continue;
-            }
-
-            if (! $this->eventsRan) {
-                $this->newLine();
             }
 
             if ($event->onOneServer) {
@@ -137,16 +105,8 @@ class ScheduleRunCommand extends Command
             $this->eventsRan = true;
         }
 
-        if ($events->contains->isRepeatable()) {
-            $this->repeatEvents($events->filter->isRepeatable());
-        }
-
         if (! $this->eventsRan) {
-            if (! $this->option('whisper')) {
-                $this->components->info('No scheduled commands are ready to run.');
-            }
-        } else {
-            $this->newLine();
+            $this->info('No scheduled commands are ready to run.');
         }
     }
 
@@ -161,11 +121,7 @@ class ScheduleRunCommand extends Command
         if ($this->schedule->serverShouldRun($event, $this->startedAt)) {
             $this->runEvent($event);
         } else {
-            $this->dispatcher->dispatch(new ScheduledTaskSkipped($event, ScheduledTaskSkipReason::RanOnAnotherServer));
-
-            $this->components->info(sprintf(
-                'Skipping [%s] because the command already ran on another server.', $event->getSummaryForDisplay()
-            ));
+            $this->line('<info>Skipping command (has already run on another server):</info> '.$event->getSummaryForDisplay());
         }
     }
 
@@ -177,137 +133,25 @@ class ScheduleRunCommand extends Command
      */
     protected function runEvent($event)
     {
-        $summary = $event->getSummaryForDisplay();
+        $this->line('<info>['.date('c').'] Running scheduled command:</info> '.$event->getSummaryForDisplay());
 
-        $command = $event instanceof CallbackEvent
-            ? $summary
-            : trim(str_replace($this->phpBinary, '', $event->command));
+        $this->dispatcher->dispatch(new ScheduledTaskStarting($event));
 
-        $description = sprintf(
-            '<fg=gray>%s</> Running [%s]%s',
-            Carbon::now()->format('Y-m-d H:i:s'),
-            $command,
-            $event->runInBackground ? ' in background' : '',
-        );
+        $start = microtime(true);
 
-        $this->components->task($description, function () use ($event) {
-            $this->dispatcher->dispatch(new ScheduledTaskStarting($event));
+        try {
+            $event->run($this->laravel);
 
-            $start = microtime(true);
+            $this->dispatcher->dispatch(new ScheduledTaskFinished(
+                $event,
+                round(microtime(true) - $start, 2)
+            ));
 
-            try {
-                $event->run($this->laravel);
+            $this->eventsRan = true;
+        } catch (Throwable $e) {
+            $this->dispatcher->dispatch(new ScheduledTaskFailed($event, $e));
 
-                $this->dispatcher->dispatch(new ScheduledTaskFinished(
-                    $event,
-                    round(microtime(true) - $start, 2)
-                ));
-
-                $this->eventsRan = true;
-
-                if ($event->exitCode != 0 && ! $event->runInBackground) {
-                    throw new Exception("Scheduled command [{$event->command}] failed with exit code [{$event->exitCode}].");
-                }
-            } catch (Throwable $e) {
-                $this->dispatcher->dispatch(new ScheduledTaskFailed(
-                    $event,
-                    $e,
-                    round(microtime(true) - $start, 2)
-                ));
-
-                $this->handler->report($e);
-            }
-
-            return $event->exitCode == 0;
-        });
-
-        if (! $event instanceof CallbackEvent) {
-            $this->components->bulletList([
-                $event->getSummaryForDisplay(),
-            ]);
+            $this->handler->report($e);
         }
-    }
-
-    /**
-     * Run the given repeating events.
-     *
-     * @param  \Illuminate\Support\Collection<\Illuminate\Console\Scheduling\Event>  $events
-     * @return void
-     */
-    protected function repeatEvents($events)
-    {
-        $hasEnteredMaintenanceMode = false;
-
-        $endOfMinute = $this->startedAt->copy()->endOfMinute();
-
-        while (Date::now()->lte($endOfMinute)) {
-            $paused = $this->isPaused();
-
-            foreach ($events as $event) {
-                if ($this->shouldInterrupt()) {
-                    return;
-                }
-
-                if (! $event->shouldRepeatNow()) {
-                    continue;
-                }
-
-                if (Date::now()->gt($endOfMinute)) {
-                    return;
-                }
-
-                $hasEnteredMaintenanceMode = $hasEnteredMaintenanceMode || $this->laravel->isDownForMaintenance();
-
-                if ($hasEnteredMaintenanceMode && ! $event->runsInMaintenanceMode()) {
-                    continue;
-                }
-
-                if ($paused && ! $event->runsWhenPaused()) {
-                    $this->dispatcher->dispatch(new ScheduledTaskSkipped($event, ScheduledTaskSkipReason::Paused));
-
-                    continue;
-                }
-
-                if (! $event->filtersPass($this->laravel)) {
-                    $this->dispatcher->dispatch(new ScheduledTaskSkipped($event, ScheduledTaskSkipReason::ConditionNotMet));
-
-                    continue;
-                }
-
-                if ($event->onOneServer) {
-                    $this->runSingleServerEvent($event);
-                } else {
-                    $this->runEvent($event);
-                }
-
-                $this->eventsRan = true;
-            }
-
-            Sleep::usleep(100_000);
-        }
-    }
-
-    /**
-     * Determine if the schedule is paused.
-     *
-     * @return bool
-     */
-    protected function isPaused()
-    {
-        if (! Schedule::$pausable) {
-            return false;
-        }
-
-        return $this->cache->get('illuminate:schedule:paused', false);
-    }
-
-    /**
-     * Determine if the schedule run should be interrupted.
-     *
-     * @return bool
-     */
-    protected function shouldInterrupt()
-    {
-        return $this->schedule->hasBeenInterruptedSince($this->startedAt);
     }
 }

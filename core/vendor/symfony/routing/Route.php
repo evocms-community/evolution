@@ -17,17 +17,21 @@ namespace Symfony\Component\Routing;
  * @author Fabien Potencier <fabien@symfony.com>
  * @author Tobias Schultze <http://tobion.de>
  */
-class Route
+class Route implements \Serializable
 {
-    private string $path = '/';
-    private string $host = '';
-    private array $schemes = [];
-    private array $methods = [];
-    private array $defaults = [];
-    private array $requirements = [];
-    private array $options = [];
-    private string $condition = '';
-    private ?CompiledRoute $compiled = null;
+    private $path = '/';
+    private $host = '';
+    private $schemes = [];
+    private $methods = [];
+    private $defaults = [];
+    private $requirements = [];
+    private $options = [];
+    private $condition = '';
+
+    /**
+     * @var CompiledRoute|null
+     */
+    private $compiled;
 
     /**
      * Constructor.
@@ -35,18 +39,18 @@ class Route
      * Available options:
      *
      *  * compiler_class: A class name able to compile this route instance (RouteCompiler by default)
-     *  * utf8:           Whether UTF-8 matching is enforced or not
+     *  * utf8:           Whether UTF-8 matching is enforced ot not
      *
-     * @param string                    $path         The path pattern to match
-     * @param array                     $defaults     An array of default parameter values
-     * @param array<string|\Stringable> $requirements An array of requirements for parameters (regexes)
-     * @param array                     $options      An array of options
-     * @param string|null               $host         The host pattern to match
-     * @param string|string[]           $schemes      A required URI scheme or an array of restricted schemes
-     * @param string|string[]           $methods      A required HTTP method or an array of restricted methods
-     * @param string|null               $condition    A condition that should evaluate to true for the route to match
+     * @param string          $path         The path pattern to match
+     * @param array           $defaults     An array of default parameter values
+     * @param array           $requirements An array of requirements for parameters (regexes)
+     * @param array           $options      An array of options
+     * @param string|null     $host         The host pattern to match
+     * @param string|string[] $schemes      A required URI scheme or an array of restricted schemes
+     * @param string|string[] $methods      A required HTTP method or an array of restricted methods
+     * @param string|null     $condition    A condition that should evaluate to true for the route to match
      */
-    public function __construct(string $path, array $defaults = [], array $requirements = [], array $options = [], ?string $host = '', string|array $schemes = [], string|array $methods = [], ?string $condition = '')
+    public function __construct(string $path, array $defaults = [], array $requirements = [], array $options = [], ?string $host = '', $schemes = [], $methods = [], ?string $condition = '')
     {
         $this->setPath($path);
         $this->addDefaults($defaults);
@@ -73,15 +77,16 @@ class Route
         ];
     }
 
+    /**
+     * @internal
+     */
+    final public function serialize(): string
+    {
+        return serialize($this->__serialize());
+    }
+
     public function __unserialize(array $data): void
     {
-        if (($data['path'] ?? null) instanceof \Stringable
-            || ($data['host'] ?? null) instanceof \Stringable
-            || ($data['condition'] ?? null) instanceof \Stringable
-        ) {
-            throw new \BadMethodCallException('Cannot unserialize '.self::class);
-        }
-
         $this->path = $data['path'];
         $this->host = $data['host'];
         $this->defaults = $data['defaults'];
@@ -98,7 +103,18 @@ class Route
         }
     }
 
-    public function getPath(): string
+    /**
+     * @internal
+     */
+    final public function unserialize($serialized)
+    {
+        $this->__unserialize(unserialize($serialized));
+    }
+
+    /**
+     * @return string
+     */
+    public function getPath()
     {
         return $this->path;
     }
@@ -106,7 +122,7 @@ class Route
     /**
      * @return $this
      */
-    public function setPath(string $pattern): static
+    public function setPath(string $pattern)
     {
         $pattern = $this->extractInlineDefaultsAndRequirements($pattern);
 
@@ -118,7 +134,10 @@ class Route
         return $this;
     }
 
-    public function getHost(): string
+    /**
+     * @return string
+     */
+    public function getHost()
     {
         return $this->host;
     }
@@ -126,7 +145,7 @@ class Route
     /**
      * @return $this
      */
-    public function setHost(?string $pattern): static
+    public function setHost(?string $pattern)
     {
         $this->host = $this->extractInlineDefaultsAndRequirements((string) $pattern);
         $this->compiled = null;
@@ -140,7 +159,7 @@ class Route
      *
      * @return string[]
      */
-    public function getSchemes(): array
+    public function getSchemes()
     {
         return $this->schemes;
     }
@@ -153,7 +172,7 @@ class Route
      *
      * @return $this
      */
-    public function setSchemes(string|array $schemes): static
+    public function setSchemes($schemes)
     {
         $this->schemes = array_map('strtolower', (array) $schemes);
         $this->compiled = null;
@@ -163,8 +182,10 @@ class Route
 
     /**
      * Checks if a scheme requirement has been set.
+     *
+     * @return bool
      */
-    public function hasScheme(string $scheme): bool
+    public function hasScheme(string $scheme)
     {
         return \in_array(strtolower($scheme), $this->schemes, true);
     }
@@ -175,7 +196,7 @@ class Route
      *
      * @return string[]
      */
-    public function getMethods(): array
+    public function getMethods()
     {
         return $this->methods;
     }
@@ -188,7 +209,7 @@ class Route
      *
      * @return $this
      */
-    public function setMethods(string|array $methods): static
+    public function setMethods($methods)
     {
         $this->methods = array_map('strtoupper', (array) $methods);
         $this->compiled = null;
@@ -196,7 +217,10 @@ class Route
         return $this;
     }
 
-    public function getOptions(): array
+    /**
+     * @return array
+     */
+    public function getOptions()
     {
         return $this->options;
     }
@@ -204,10 +228,10 @@ class Route
     /**
      * @return $this
      */
-    public function setOptions(array $options): static
+    public function setOptions(array $options)
     {
         $this->options = [
-            'compiler_class' => RouteCompiler::class,
+            'compiler_class' => 'Symfony\\Component\\Routing\\RouteCompiler',
         ];
 
         return $this->addOptions($options);
@@ -216,7 +240,7 @@ class Route
     /**
      * @return $this
      */
-    public function addOptions(array $options): static
+    public function addOptions(array $options)
     {
         foreach ($options as $name => $option) {
             $this->options[$name] = $option;
@@ -229,9 +253,11 @@ class Route
     /**
      * Sets an option value.
      *
+     * @param mixed $value The option value
+     *
      * @return $this
      */
-    public function setOption(string $name, mixed $value): static
+    public function setOption(string $name, $value)
     {
         $this->options[$name] = $value;
         $this->compiled = null;
@@ -241,18 +267,26 @@ class Route
 
     /**
      * Returns the option value or null when not found.
+     *
+     * @return mixed
      */
-    public function getOption(string $name): mixed
+    public function getOption(string $name)
     {
         return $this->options[$name] ?? null;
     }
 
-    public function hasOption(string $name): bool
+    /**
+     * @return bool
+     */
+    public function hasOption(string $name)
     {
         return \array_key_exists($name, $this->options);
     }
 
-    public function getDefaults(): array
+    /**
+     * @return array
+     */
+    public function getDefaults()
     {
         return $this->defaults;
     }
@@ -260,7 +294,7 @@ class Route
     /**
      * @return $this
      */
-    public function setDefaults(array $defaults): static
+    public function setDefaults(array $defaults)
     {
         $this->defaults = [];
 
@@ -270,7 +304,7 @@ class Route
     /**
      * @return $this
      */
-    public function addDefaults(array $defaults): static
+    public function addDefaults(array $defaults)
     {
         if (isset($defaults['_locale']) && $this->isLocalized()) {
             unset($defaults['_locale']);
@@ -284,20 +318,30 @@ class Route
         return $this;
     }
 
-    public function getDefault(string $name): mixed
+    /**
+     * @return mixed
+     */
+    public function getDefault(string $name)
     {
         return $this->defaults[$name] ?? null;
     }
 
-    public function hasDefault(string $name): bool
+    /**
+     * @return bool
+     */
+    public function hasDefault(string $name)
     {
         return \array_key_exists($name, $this->defaults);
     }
 
     /**
+     * Sets a default value.
+     *
+     * @param mixed $default The default value
+     *
      * @return $this
      */
-    public function setDefault(string $name, mixed $default): static
+    public function setDefault(string $name, $default)
     {
         if ('_locale' === $name && $this->isLocalized()) {
             return $this;
@@ -309,7 +353,10 @@ class Route
         return $this;
     }
 
-    public function getRequirements(): array
+    /**
+     * @return array
+     */
+    public function getRequirements()
     {
         return $this->requirements;
     }
@@ -317,7 +364,7 @@ class Route
     /**
      * @return $this
      */
-    public function setRequirements(array $requirements): static
+    public function setRequirements(array $requirements)
     {
         $this->requirements = [];
 
@@ -327,7 +374,7 @@ class Route
     /**
      * @return $this
      */
-    public function addRequirements(array $requirements): static
+    public function addRequirements(array $requirements)
     {
         if (isset($requirements['_locale']) && $this->isLocalized()) {
             unset($requirements['_locale']);
@@ -341,12 +388,18 @@ class Route
         return $this;
     }
 
-    public function getRequirement(string $key): ?string
+    /**
+     * @return string|null
+     */
+    public function getRequirement(string $key)
     {
         return $this->requirements[$key] ?? null;
     }
 
-    public function hasRequirement(string $key): bool
+    /**
+     * @return bool
+     */
+    public function hasRequirement(string $key)
     {
         return \array_key_exists($key, $this->requirements);
     }
@@ -354,7 +407,7 @@ class Route
     /**
      * @return $this
      */
-    public function setRequirement(string $key, string $regex): static
+    public function setRequirement(string $key, string $regex)
     {
         if ('_locale' === $key && $this->isLocalized()) {
             return $this;
@@ -366,7 +419,10 @@ class Route
         return $this;
     }
 
-    public function getCondition(): string
+    /**
+     * @return string
+     */
+    public function getCondition()
     {
         return $this->condition;
     }
@@ -374,7 +430,7 @@ class Route
     /**
      * @return $this
      */
-    public function setCondition(?string $condition): static
+    public function setCondition(?string $condition)
     {
         $this->condition = (string) $condition;
         $this->compiled = null;
@@ -383,28 +439,16 @@ class Route
     }
 
     /**
-     * Adds a condition, combined with the existing one using "and".
-     *
-     * @return $this
-     */
-    public function addCondition(string $condition): static
-    {
-        if ('' === $condition) {
-            return $this;
-        }
-
-        return $this->setCondition('' === $this->condition ? $condition : \sprintf('(%s) and (%s)', $this->condition, $condition));
-    }
-
-    /**
      * Compiles the route.
+     *
+     * @return CompiledRoute
      *
      * @throws \LogicException If the Route cannot be compiled because the
      *                         path or host pattern is invalid
      *
      * @see RouteCompiler which is responsible for the compilation process
      */
-    public function compile(): CompiledRoute
+    public function compile()
     {
         if (null !== $this->compiled) {
             return $this->compiled;
@@ -417,52 +461,28 @@ class Route
 
     private function extractInlineDefaultsAndRequirements(string $pattern): string
     {
-        if (false === strpbrk($pattern, '?<:')) {
+        if (false === strpbrk($pattern, '?<')) {
             return $pattern;
         }
 
-        $mapping = $this->getDefault('_route_mapping') ?? [];
+        return preg_replace_callback('#\{(!?)(\w++)(<.*?>)?(\?[^\}]*+)?\}#', function ($m) {
+            if (isset($m[4][0])) {
+                $this->setDefault($m[2], '?' !== $m[4] ? substr($m[4], 1) : null);
+            }
+            if (isset($m[3][0])) {
+                $this->setRequirement($m[2], substr($m[3], 1, -1));
+            }
 
-        $pattern = preg_replace_callback('/
-            \{
-                (!?)
-                ([\w\x80-\xFF]++)      # The variable name (e.g. "id" or "slug")
-                (
-                :                      # Match the colon for mapping
-                ([\w\x80-\xFF]++)      # The controller argument mapped to
-                (\.[\w\x80-\xFF]++)?   # Optional property path
-            )?
-            (<.*?>)?                   # The requirement
-            (\?[^\}]*+)?               # The default value
-            \}
-            /x',
-            function ($m) use (&$mapping) {
-                if (isset($m[7][0])) {
-                    $this->setDefault($m[2], '?' !== $m[7] ? substr($m[7], 1) : null);
-                }
-                if (isset($m[6][0])) {
-                    $this->setRequirement($m[2], substr($m[6], 1, -1));
-                }
-                if (isset($m[4][0])) {
-                    $mapping[$m[2]] = isset($m[5][0]) ? [$m[4], substr($m[5], 1)] : $m[4];
-                }
-
-                return '{'.$m[1].$m[2].'}';
-            }, $pattern);
-
-        if ($mapping) {
-            $this->setDefault('_route_mapping', $mapping);
-        }
-
-        return $pattern;
+            return '{'.$m[1].$m[2].'}';
+        }, $pattern);
     }
 
-    private function sanitizeRequirement(string $key, string $regex): string
+    private function sanitizeRequirement(string $key, string $regex)
     {
         if ('' !== $regex) {
             if ('^' === $regex[0]) {
                 $regex = substr($regex, 1);
-            } elseif (str_starts_with($regex, '\\A')) {
+            } elseif (0 === strpos($regex, '\\A')) {
                 $regex = substr($regex, 2);
             }
         }
@@ -474,7 +494,7 @@ class Route
         }
 
         if ('' === $regex) {
-            throw new \InvalidArgumentException(\sprintf('Routing requirement for "%s" cannot be empty.', $key));
+            throw new \InvalidArgumentException(sprintf('Routing requirement for "%s" cannot be empty.', $key));
         }
 
         return $regex;

@@ -15,20 +15,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Routing\Events\PreparingResponse;
-use Illuminate\Routing\Events\ResponsePrepared;
 use Illuminate\Routing\Events\RouteMatched;
-use Illuminate\Routing\Events\Routing;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
 use Illuminate\Support\Traits\Macroable;
-use Illuminate\Support\Traits\Tappable;
 use JsonSerializable;
 use Psr\Http\Message\ResponseInterface as PsrResponseInterface;
 use ReflectionClass;
-use stdClass;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -40,7 +34,6 @@ class Router implements BindingRegistrar, RegistrarContract
     use Macroable {
         __call as macroCall;
     }
-    use Tappable;
 
     /**
      * The event dispatcher instance.
@@ -122,23 +115,20 @@ class Router implements BindingRegistrar, RegistrarContract
     protected $groupStack = [];
 
     /**
-     * The registered custom implicit binding callback.
-     *
-     * @var callable|null
-     */
-    protected $implicitBindingCallback;
-
-    /**
      * All of the verbs supported by the router.
      *
      * @var string[]
      */
-    public static $verbs = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'QUERY'];
+    public static $verbs = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
     /**
      * Create a new Router instance.
+     *
+     * @param  \Illuminate\Contracts\Events\Dispatcher  $events
+     * @param  \Illuminate\Container\Container|null  $container
+     * @return void
      */
-    public function __construct(Dispatcher $events, ?Container $container = null)
+    public function __construct(Dispatcher $events, Container $container = null)
     {
         $this->events = $events;
         $this->routes = new RouteCollection;
@@ -218,18 +208,6 @@ class Router implements BindingRegistrar, RegistrarContract
     }
 
     /**
-     * Register a new QUERY route with the router.
-     *
-     * @param  string  $uri
-     * @param  array|string|callable|null  $action
-     * @return \Illuminate\Routing\Route
-     */
-    public function query($uri, $action = null)
-    {
-        return $this->addRoute('QUERY', $uri, $action);
-    }
-
-    /**
      * Register a new route responding to all verbs.
      *
      * @param  string  $uri
@@ -242,7 +220,7 @@ class Router implements BindingRegistrar, RegistrarContract
     }
 
     /**
-     * Register a new fallback route with the router.
+     * Register a new Fallback route with the router.
      *
      * @param  array|string|callable|null  $action
      * @return \Illuminate\Routing\Route
@@ -267,8 +245,8 @@ class Router implements BindingRegistrar, RegistrarContract
     public function redirect($uri, $destination, $status = 302)
     {
         return $this->any($uri, '\Illuminate\Routing\RedirectController')
-            ->defaults('destination', $destination)
-            ->defaults('status', $status);
+                ->defaults('destination', $destination)
+                ->defaults('status', $status);
     }
 
     /**
@@ -290,17 +268,18 @@ class Router implements BindingRegistrar, RegistrarContract
      * @param  string  $view
      * @param  array  $data
      * @param  int|array  $status
+     * @param  array  $headers
      * @return \Illuminate\Routing\Route
      */
     public function view($uri, $view, $data = [], $status = 200, array $headers = [])
     {
         return $this->match(['GET', 'HEAD'], $uri, '\Illuminate\Routing\ViewController')
-            ->setDefaults([
-                'view' => $view,
-                'data' => $data,
-                'status' => is_array($status) ? 200 : $status,
-                'headers' => is_array($status) ? $status : $headers,
-            ]);
+                ->setDefaults([
+                    'view' => $view,
+                    'data' => $data,
+                    'status' => is_array($status) ? 200 : $status,
+                    'headers' => is_array($status) ? $status : $headers,
+                ]);
     }
 
     /**
@@ -313,12 +292,14 @@ class Router implements BindingRegistrar, RegistrarContract
      */
     public function match($methods, $uri, $action = null)
     {
-        return $this->addRoute(array_map(strtoupper(...), (array) $methods), $uri, $action);
+        return $this->addRoute(array_map('strtoupper', (array) $methods), $uri, $action);
     }
 
     /**
      * Register an array of resource controllers.
      *
+     * @param  array  $resources
+     * @param  array  $options
      * @return void
      */
     public function resources(array $resources, array $options = [])
@@ -329,22 +310,11 @@ class Router implements BindingRegistrar, RegistrarContract
     }
 
     /**
-     * Register an array of resource controllers that can be soft deleted.
-     *
-     * @return void
-     */
-    public function softDeletableResources(array $resources, array $options = [])
-    {
-        foreach ($resources as $name => $controller) {
-            $this->resource($name, $controller, $options)->withTrashed();
-        }
-    }
-
-    /**
      * Route a resource to a controller.
      *
      * @param  string  $name
      * @param  string  $controller
+     * @param  array  $options
      * @return \Illuminate\Routing\PendingResourceRegistration
      */
     public function resource($name, $controller, array $options = [])
@@ -363,6 +333,8 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Register an array of API resource controllers.
      *
+     * @param  array  $resources
+     * @param  array  $options
      * @return void
      */
     public function apiResources(array $resources, array $options = [])
@@ -377,6 +349,7 @@ class Router implements BindingRegistrar, RegistrarContract
      *
      * @param  string  $name
      * @param  string  $controller
+     * @param  array  $options
      * @return \Illuminate\Routing\PendingResourceRegistration
      */
     public function apiResource($name, $controller, array $options = [])
@@ -393,94 +366,28 @@ class Router implements BindingRegistrar, RegistrarContract
     }
 
     /**
-     * Register an array of singleton resource controllers.
-     *
-     * @return void
-     */
-    public function singletons(array $singletons, array $options = [])
-    {
-        foreach ($singletons as $name => $controller) {
-            $this->singleton($name, $controller, $options);
-        }
-    }
-
-    /**
-     * Route a singleton resource to a controller.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @return \Illuminate\Routing\PendingSingletonResourceRegistration
-     */
-    public function singleton($name, $controller, array $options = [])
-    {
-        if ($this->container && $this->container->bound(ResourceRegistrar::class)) {
-            $registrar = $this->container->make(ResourceRegistrar::class);
-        } else {
-            $registrar = new ResourceRegistrar($this);
-        }
-
-        return new PendingSingletonResourceRegistration(
-            $registrar, $name, $controller, $options
-        );
-    }
-
-    /**
-     * Register an array of API singleton resource controllers.
-     *
-     * @return void
-     */
-    public function apiSingletons(array $singletons, array $options = [])
-    {
-        foreach ($singletons as $name => $controller) {
-            $this->apiSingleton($name, $controller, $options);
-        }
-    }
-
-    /**
-     * Route an API singleton resource to a controller.
-     *
-     * @param  string  $name
-     * @param  string  $controller
-     * @return \Illuminate\Routing\PendingSingletonResourceRegistration
-     */
-    public function apiSingleton($name, $controller, array $options = [])
-    {
-        $only = ['store', 'show', 'update', 'destroy'];
-
-        if (isset($options['except'])) {
-            $only = array_diff($only, (array) $options['except']);
-        }
-
-        return $this->singleton($name, $controller, array_merge([
-            'only' => $only,
-        ], $options));
-    }
-
-    /**
      * Create a route group with shared attributes.
      *
-     * @param  \Closure|array|string  $routes
-     * @return $this
+     * @param  array  $attributes
+     * @param  \Closure|string  $routes
+     * @return void
      */
     public function group(array $attributes, $routes)
     {
-        foreach (Arr::wrap($routes) as $groupRoutes) {
-            $this->updateGroupStack($attributes);
+        $this->updateGroupStack($attributes);
 
-            // Once we have updated the group stack, we'll load the provided routes and
-            // merge in the group's attributes when the routes are created. After we
-            // have created the routes, we will pop the attributes off the stack.
-            $this->loadRoutes($groupRoutes);
+        // Once we have updated the group stack, we'll load the provided routes and
+        // merge in the group's attributes when the routes are created. After we
+        // have created the routes, we will pop the attributes off the stack.
+        $this->loadRoutes($routes);
 
-            array_pop($this->groupStack);
-        }
-
-        return $this;
+        array_pop($this->groupStack);
     }
 
     /**
      * Update the group stack with the given attributes.
      *
+     * @param  array  $attributes
      * @return void
      */
     protected function updateGroupStack(array $attributes)
@@ -501,7 +408,7 @@ class Router implements BindingRegistrar, RegistrarContract
      */
     public function mergeWithLastGroup($new, $prependExistingPrefix = true)
     {
-        return RouteGroup::merge($new, array_last($this->groupStack), $prependExistingPrefix);
+        return RouteGroup::merge($new, end($this->groupStack), $prependExistingPrefix);
     }
 
     /**
@@ -527,7 +434,7 @@ class Router implements BindingRegistrar, RegistrarContract
     public function getLastGroupPrefix()
     {
         if ($this->hasGroupStack()) {
-            $last = array_last($this->groupStack);
+            $last = end($this->groupStack);
 
             return $last['prefix'] ?? '';
         }
@@ -632,11 +539,10 @@ class Router implements BindingRegistrar, RegistrarContract
      */
     protected function prependGroupNamespace($class)
     {
-        $group = array_last($this->groupStack);
+        $group = end($this->groupStack);
 
-        return isset($group['namespace']) && ! str_starts_with($class, '\\') && ! str_starts_with($class, $group['namespace'])
-            ? $group['namespace'].'\\'.$class
-            : $class;
+        return isset($group['namespace']) && strpos($class, '\\') !== 0
+                ? $group['namespace'].'\\'.$class : $class;
     }
 
     /**
@@ -647,7 +553,7 @@ class Router implements BindingRegistrar, RegistrarContract
      */
     protected function prependGroupController($class)
     {
-        $group = array_last($this->groupStack);
+        $group = end($this->groupStack);
 
         if (! isset($group['controller'])) {
             return $class;
@@ -657,7 +563,7 @@ class Router implements BindingRegistrar, RegistrarContract
             return $class;
         }
 
-        if (str_contains($class, '@')) {
+        if (strpos($class, '@') !== false) {
             return $class;
         }
 
@@ -675,8 +581,8 @@ class Router implements BindingRegistrar, RegistrarContract
     public function newRoute($methods, $uri, $action)
     {
         return (new Route($methods, $uri, $action))
-            ->setRouter($this)
-            ->setContainer($this->container);
+                    ->setRouter($this)
+                    ->setContainer($this->container);
     }
 
     /**
@@ -715,7 +621,7 @@ class Router implements BindingRegistrar, RegistrarContract
     {
         $route->setAction($this->mergeWithLastGroup(
             $route->getAction(),
-            prependExistingPrefix: false
+            $prependExistingPrefix = false
         ));
     }
 
@@ -735,12 +641,12 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Dispatch the request to the application.
      *
+     * @param  \Illuminate\Http\Request  $request
      * @return \Symfony\Component\HttpFoundation\Response
      */
     public function dispatch(Request $request)
     {
         $this->currentRequest = $request;
-        $this->current = null;
 
         return $this->dispatchToRoute($request);
     }
@@ -748,6 +654,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Dispatch the request to a route and return the response.
      *
+     * @param  \Illuminate\Http\Request  $request
      * @return \Symfony\Component\HttpFoundation\Response
      */
     public function dispatchToRoute(Request $request)
@@ -763,8 +670,6 @@ class Router implements BindingRegistrar, RegistrarContract
      */
     protected function findRoute($request)
     {
-        $this->events->dispatch(new Routing($request));
-
         $this->current = $route = $this->routes->match($request);
 
         $route->setContainer($this->container);
@@ -777,11 +682,15 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Return the response for the given route.
      *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Illuminate\Routing\Route  $route
      * @return \Symfony\Component\HttpFoundation\Response
      */
     protected function runRoute(Request $request, Route $route)
     {
-        $request->setRouteResolver(fn () => $route);
+        $request->setRouteResolver(function () use ($route) {
+            return $route;
+        });
 
         $this->events->dispatch(new RouteMatched($route, $request));
 
@@ -793,6 +702,8 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Run the given route within a Stack "onion" instance.
      *
+     * @param  \Illuminate\Routing\Route  $route
+     * @param  \Illuminate\Http\Request  $request
      * @return mixed
      */
     protected function runRouteWithinStack(Route $route, Request $request)
@@ -803,64 +714,54 @@ class Router implements BindingRegistrar, RegistrarContract
         $middleware = $shouldSkipMiddleware ? [] : $this->gatherRouteMiddleware($route);
 
         return (new Pipeline($this->container))
-            ->send($request)
-            ->through($middleware)
-            ->then(fn ($request) => $this->prepareResponse(
-                $request, $route->run()
-            ));
+                        ->send($request)
+                        ->through($middleware)
+                        ->then(function ($request) use ($route) {
+                            return $this->prepareResponse(
+                                $request, $route->run()
+                            );
+                        });
     }
 
     /**
      * Gather the middleware for the given route with resolved class names.
      *
+     * @param  \Illuminate\Routing\Route  $route
      * @return array
      */
     public function gatherRouteMiddleware(Route $route)
     {
-        return $this->resolveMiddleware($route->gatherMiddleware(), $route->excludedMiddleware());
-    }
+        $computedMiddleware = $route->gatherMiddleware();
 
-    /**
-     * Resolve a flat array of middleware classes from the provided array.
-     *
-     * @return array
-     */
-    public function resolveMiddleware(array $middleware, array $excluded = [])
-    {
-        $excluded = $excluded === []
-            ? $excluded
-            : (new Collection($excluded))
-                ->map(fn ($name) => (array) MiddlewareNameResolver::resolve($name, $this->middleware, $this->middlewareGroups))
-                ->flatten()
-                ->values()
-                ->all();
+        $excluded = collect($route->excludedMiddleware())->map(function ($name) {
+            return (array) MiddlewareNameResolver::resolve($name, $this->middleware, $this->middlewareGroups);
+        })->flatten()->values()->all();
 
-        $middleware = (new Collection($middleware))
-            ->map(fn ($name) => (array) MiddlewareNameResolver::resolve($name, $this->middleware, $this->middlewareGroups))
-            ->flatten()
-            ->when(
-                ! empty($excluded),
-                fn ($collection) => $collection->reject(function ($name) use ($excluded) {
-                    if ($name instanceof Closure) {
-                        return false;
-                    }
+        $middleware = collect($computedMiddleware)->map(function ($name) {
+            return (array) MiddlewareNameResolver::resolve($name, $this->middleware, $this->middlewareGroups);
+        })->flatten()->reject(function ($name) use ($excluded) {
+            if (empty($excluded)) {
+                return false;
+            }
 
-                    if (in_array($name, $excluded, true)) {
-                        return true;
-                    }
+            if ($name instanceof Closure) {
+                return false;
+            }
 
-                    if (! class_exists($name)) {
-                        return false;
-                    }
+            if (in_array($name, $excluded, true)) {
+                return true;
+            }
 
-                    $reflection = new ReflectionClass($name);
+            if (! class_exists($name)) {
+                return false;
+            }
 
-                    return (new Collection($excluded))->contains(
-                        fn ($exclude) => class_exists($exclude) && $reflection->isSubclassOf($exclude)
-                    );
-                })
-            )
-            ->values();
+            $reflection = new ReflectionClass($name);
+
+            return collect($excluded)->contains(function ($exclude) use ($reflection) {
+                return class_exists($exclude) && $reflection->isSubclassOf($exclude);
+            });
+        })->values();
 
         return $this->sortMiddleware($middleware);
     }
@@ -868,6 +769,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Sort the given middleware by priority.
      *
+     * @param  \Illuminate\Support\Collection  $middlewares
      * @return array
      */
     protected function sortMiddleware(Collection $middlewares)
@@ -884,11 +786,7 @@ class Router implements BindingRegistrar, RegistrarContract
      */
     public function prepareResponse($request, $response)
     {
-        $this->events->dispatch(new PreparingResponse($request, $response));
-
-        return tap(static::toResponse($request, $response), function ($response) use ($request) {
-            $this->events->dispatch(new ResponsePrepared($request, $response));
-        });
+        return static::toResponse($request, $response);
     }
 
     /**
@@ -915,7 +813,7 @@ class Router implements BindingRegistrar, RegistrarContract
                     $response instanceof Jsonable ||
                     $response instanceof ArrayObject ||
                     $response instanceof JsonSerializable ||
-                    $response instanceof stdClass ||
+                    $response instanceof \stdClass ||
                     is_array($response))) {
             $response = new JsonResponse($response);
         } elseif (! $response instanceof SymfonyResponse) {
@@ -935,8 +833,7 @@ class Router implements BindingRegistrar, RegistrarContract
      * @param  \Illuminate\Routing\Route  $route
      * @return \Illuminate\Routing\Route
      *
-     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<\Illuminate\Database\Eloquent\Model>
-     * @throws \Illuminate\Routing\Exceptions\BackedEnumCaseNotFoundException
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
      */
     public function substituteBindings($route)
     {
@@ -950,34 +847,16 @@ class Router implements BindingRegistrar, RegistrarContract
     }
 
     /**
-     * Substitute the implicit route bindings for the given route.
+     * Substitute the implicit Eloquent model bindings for the route.
      *
      * @param  \Illuminate\Routing\Route  $route
      * @return void
      *
-     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<\Illuminate\Database\Eloquent\Model>
-     * @throws \Illuminate\Routing\Exceptions\BackedEnumCaseNotFoundException
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
      */
     public function substituteImplicitBindings($route)
     {
-        $default = fn () => ImplicitRouteBinding::resolveForRoute($this->container, $route);
-
-        return call_user_func(
-            $this->implicitBindingCallback ?? $default, $this->container, $route, $default
-        );
-    }
-
-    /**
-     * Register a callback to run after implicit bindings are substituted.
-     *
-     * @param  callable  $callback
-     * @return $this
-     */
-    public function substituteImplicitBindingsUsing($callback)
-    {
-        $this->implicitBindingCallback = $callback;
-
-        return $this;
+        ImplicitRouteBinding::resolveForRoute($this->container, $route);
     }
 
     /**
@@ -988,7 +867,7 @@ class Router implements BindingRegistrar, RegistrarContract
      * @param  \Illuminate\Routing\Route  $route
      * @return mixed
      *
-     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<\Illuminate\Database\Eloquent\Model>
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
      */
     protected function performBinding($key, $value, $route)
     {
@@ -1055,6 +934,7 @@ class Router implements BindingRegistrar, RegistrarContract
      * Register a group of middleware.
      *
      * @param  string  $name
+     * @param  array  $middleware
      * @return $this
      */
     public function middlewareGroup($name, array $middleware)
@@ -1105,32 +985,6 @@ class Router implements BindingRegistrar, RegistrarContract
     }
 
     /**
-     * Remove the given middleware from the specified group.
-     *
-     * @param  string  $group
-     * @param  string  $middleware
-     * @return $this
-     */
-    public function removeMiddlewareFromGroup($group, $middleware)
-    {
-        if (! $this->hasMiddlewareGroup($group)) {
-            return $this;
-        }
-
-        $reversedMiddlewaresArray = array_flip($this->middlewareGroups[$group]);
-
-        if (! array_key_exists($middleware, $reversedMiddlewaresArray)) {
-            return $this;
-        }
-
-        $middlewareKey = $reversedMiddlewaresArray[$middleware];
-
-        unset($this->middlewareGroups[$group][$middlewareKey]);
-
-        return $this;
-    }
-
-    /**
      * Flush the router's middleware groups.
      *
      * @return $this
@@ -1161,9 +1015,10 @@ class Router implements BindingRegistrar, RegistrarContract
      *
      * @param  string  $key
      * @param  string  $class
+     * @param  \Closure|null  $callback
      * @return void
      */
-    public function model($key, $class, ?Closure $callback = null)
+    public function model($key, $class, Closure $callback = null)
     {
         $this->bind($key, RouteBinding::forModel($this->container, $class, $callback));
     }
@@ -1281,14 +1136,20 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Check if a route with the given name exists.
      *
-     * @param  string|array  $name
+     * @param  string  $name
      * @return bool
      */
     public function has($name)
     {
         $names = is_array($name) ? $name : func_get_args();
 
-        return array_all($names, fn ($value) => $this->routes->hasNamedRoute($value));
+        foreach ($names as $value) {
+            if (! $this->routes->hasNamedRoute($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -1338,12 +1199,18 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Alias for the "currentRouteUses" method.
      *
-     * @param  array|string  ...$patterns
+     * @param  array  ...$patterns
      * @return bool
      */
     public function uses(...$patterns)
     {
-        return array_any($patterns, fn ($pattern) => Str::is($pattern, $this->currentRouteAction()));
+        foreach ($patterns as $pattern) {
+            if (Str::is($pattern, $this->currentRouteAction())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1371,6 +1238,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Set the global resource parameter mapping.
      *
+     * @param  array  $parameters
      * @return void
      */
     public function resourceParameters(array $parameters = [])
@@ -1381,6 +1249,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Get or set the verbs used in the resource URIs.
      *
+     * @param  array  $verbs
      * @return array|null
      */
     public function resourceVerbs(array $verbs = [])
@@ -1401,6 +1270,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Set the route collection instance.
      *
+     * @param  \Illuminate\Routing\RouteCollection  $routes
      * @return void
      */
     public function setRoutes(RouteCollection $routes)
@@ -1417,6 +1287,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Set the compiled route collection instance.
      *
+     * @param  array  $routes
      * @return void
      */
     public function setCompiledRoutes(array $routes)
@@ -1431,6 +1302,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Remove any duplicate middleware from the given array.
      *
+     * @param  array  $middleware
      * @return array
      */
     public static function uniqueMiddleware(array $middleware)
@@ -1453,6 +1325,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * Set the container instance used by the router.
      *
+     * @param  \Illuminate\Container\Container  $container
      * @return $this
      */
     public function setContainer(Container $container)
@@ -1477,14 +1350,6 @@ class Router implements BindingRegistrar, RegistrarContract
 
         if ($method === 'middleware') {
             return (new RouteRegistrar($this))->attribute($method, is_array($parameters[0]) ? $parameters[0] : $parameters);
-        }
-
-        if ($method === 'can') {
-            return (new RouteRegistrar($this))->attribute($method, [$parameters]);
-        }
-
-        if ($method !== 'where' && Str::startsWith($method, 'where')) {
-            return (new RouteRegistrar($this))->{$method}(...$parameters);
         }
 
         return (new RouteRegistrar($this))->attribute($method, array_key_exists(0, $parameters) ? $parameters[0] : true);

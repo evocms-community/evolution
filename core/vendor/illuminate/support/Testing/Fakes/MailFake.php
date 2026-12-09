@@ -2,36 +2,23 @@
 
 namespace Illuminate\Support\Testing\Fakes;
 
-use BackedEnum;
 use Closure;
 use Illuminate\Contracts\Mail\Factory;
 use Illuminate\Contracts\Mail\Mailable;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Contracts\Mail\MailQueue;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Mail\MailManager;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
-use Illuminate\Support\Traits\ForwardsCalls;
 use Illuminate\Support\Traits\ReflectsClosures;
 use PHPUnit\Framework\Assert as PHPUnit;
 
-class MailFake implements Factory, Fake, Mailer, MailQueue
+class MailFake implements Factory, Mailer, MailQueue
 {
-    use ForwardsCalls, ReflectsClosures;
-
-    /**
-     * The mailer instance.
-     *
-     * @var MailManager
-     */
-    public $manager;
+    use ReflectsClosures;
 
     /**
      * The mailer currently being used to send a message.
      *
-     * @var string|null
+     * @var string
      */
     protected $currentMailer;
 
@@ -50,19 +37,10 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
     protected $queuedMailables = [];
 
     /**
-     * Create a new mail fake.
-     */
-    public function __construct(MailManager $manager)
-    {
-        $this->manager = $manager;
-        $this->currentMailer = $manager->getDefaultDriver();
-    }
-
-    /**
      * Assert if a mailable was sent based on a truth-test callback.
      *
      * @param  string|\Closure  $mailable
-     * @param  callable|array|string|int|null  $callback
+     * @param  callable|int|null  $callback
      * @return void
      */
     public function assertSent($mailable, $callback = null)
@@ -73,24 +51,15 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
             return $this->assertSentTimes($mailable, $callback);
         }
 
-        $suggestion = count($this->queuedMailables) ? ' Did you mean to use assertQueued() instead?' : '';
+        $message = "The expected [{$mailable}] mailable was not sent.";
 
-        if (is_array($callback) || is_string($callback)) {
-            foreach (Arr::wrap($callback) as $address) {
-                $callback = fn ($mail) => $mail->hasTo($address);
-
-                PHPUnit::assertTrue(
-                    $this->sent($mailable, $callback)->isNotEmpty(),
-                    "The expected [{$mailable}] mailable was not sent to address [{$address}].".$suggestion
-                );
-            }
-
-            return;
+        if (count($this->queuedMailables) > 0) {
+            $message .= ' Did you mean to use assertQueued() instead?';
         }
 
         PHPUnit::assertTrue(
-            $this->sent($mailable, $callback)->isNotEmpty(),
-            "The expected [{$mailable}] mailable was not sent.".$suggestion
+            $this->sent($mailable, $callback)->count() > 0,
+            $message
         );
     }
 
@@ -101,29 +70,14 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      * @param  int  $times
      * @return void
      */
-    public function assertSentTimes($mailable, $times = 1)
+    protected function assertSentTimes($mailable, $times = 1)
     {
         $count = $this->sent($mailable)->count();
 
         PHPUnit::assertSame(
             $times, $count,
-            sprintf(
-                "The expected [{$mailable}] mailable was sent {$count} %s instead of {$times} %s.",
-                Str::plural('time', $count),
-                Str::plural('time', $times)
-            )
+            "The expected [{$mailable}] mailable was sent {$count} times instead of {$times} times."
         );
-    }
-
-    /**
-     * Assert if a mailable was sent exactly once.
-     *
-     * @param  string  $mailable
-     * @return void
-     */
-    public function assertSentOnce($mailable)
-    {
-        $this->assertSentTimes($mailable, 1);
     }
 
     /**
@@ -143,24 +97,11 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      * Determine if a mailable was not sent based on a truth-test callback.
      *
      * @param  string|\Closure  $mailable
-     * @param  callable|array|string|null  $callback
+     * @param  callable|null  $callback
      * @return void
      */
     public function assertNotSent($mailable, $callback = null)
     {
-        if (is_string($callback) || is_array($callback)) {
-            foreach (Arr::wrap($callback) as $address) {
-                $callback = fn ($mail) => $mail->hasTo($address);
-
-                PHPUnit::assertCount(
-                    0, $this->sent($mailable, $callback),
-                    "The unexpected [{$mailable}] mailable was sent to address [{$address}]."
-                );
-            }
-
-            return;
-        }
-
         [$mailable, $callback] = $this->prepareMailableAndCallback($mailable, $callback);
 
         PHPUnit::assertCount(
@@ -187,18 +128,18 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      */
     public function assertNothingSent()
     {
-        $mailableNames = (new Collection($this->mailables))->map(
-            fn ($mailable) => $mailable::class
-        )->join("\n- ");
+        $mailableNames = collect($this->mailables)->map(function ($mailable) {
+            return get_class($mailable);
+        })->join(', ');
 
-        PHPUnit::assertEmpty($this->mailables, "The following mailables were sent unexpectedly:\n\n- $mailableNames\n");
+        PHPUnit::assertEmpty($this->mailables, 'The following mailables were sent unexpectedly: '.$mailableNames);
     }
 
     /**
      * Assert if a mailable was queued based on a truth-test callback.
      *
      * @param  string|\Closure  $mailable
-     * @param  callable|array|string|int|null  $callback
+     * @param  callable|int|null  $callback
      * @return void
      */
     public function assertQueued($mailable, $callback = null)
@@ -209,21 +150,8 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
             return $this->assertQueuedTimes($mailable, $callback);
         }
 
-        if (is_string($callback) || is_array($callback)) {
-            foreach (Arr::wrap($callback) as $address) {
-                $callback = fn ($mail) => $mail->hasTo($address);
-
-                PHPUnit::assertTrue(
-                    $this->queued($mailable, $callback)->isNotEmpty(),
-                    "The expected [{$mailable}] mailable was not queued to address [{$address}]."
-                );
-            }
-
-            return;
-        }
-
         PHPUnit::assertTrue(
-            $this->queued($mailable, $callback)->isNotEmpty(),
+            $this->queued($mailable, $callback)->count() > 0,
             "The expected [{$mailable}] mailable was not queued."
         );
     }
@@ -235,53 +163,25 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      * @param  int  $times
      * @return void
      */
-    public function assertQueuedTimes($mailable, $times = 1)
+    protected function assertQueuedTimes($mailable, $times = 1)
     {
         $count = $this->queued($mailable)->count();
 
         PHPUnit::assertSame(
             $times, $count,
-            sprintf(
-                "The expected [{$mailable}] mailable was queued {$count} %s instead of {$times} %s.",
-                Str::plural('time', $count),
-                Str::plural('time', $times)
-            )
+            "The expected [{$mailable}] mailable was queued {$count} times instead of {$times} times."
         );
-    }
-
-    /**
-     * Assert if a mailable was queued exactly once.
-     *
-     * @param  string  $mailable
-     * @return void
-     */
-    public function assertQueuedOnce($mailable)
-    {
-        $this->assertQueuedTimes($mailable, 1);
     }
 
     /**
      * Determine if a mailable was not queued based on a truth-test callback.
      *
      * @param  string|\Closure  $mailable
-     * @param  callable|array|string|null  $callback
+     * @param  callable|null  $callback
      * @return void
      */
     public function assertNotQueued($mailable, $callback = null)
     {
-        if (is_string($callback) || is_array($callback)) {
-            foreach (Arr::wrap($callback) as $address) {
-                $callback = fn ($mail) => $mail->hasTo($address);
-
-                PHPUnit::assertCount(
-                    0, $this->queued($mailable, $callback),
-                    "The unexpected [{$mailable}] mailable was queued to address [{$address}]."
-                );
-            }
-
-            return;
-        }
-
         [$mailable, $callback] = $this->prepareMailableAndCallback($mailable, $callback);
 
         PHPUnit::assertCount(
@@ -297,61 +197,11 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      */
     public function assertNothingQueued()
     {
-        $mailableNames = (new Collection($this->queuedMailables))->map(
-            fn ($mailable) => $mailable::class
-        )->join("\n- ");
+        $mailableNames = collect($this->queuedMailables)->map(function ($mailable) {
+            return get_class($mailable);
+        })->join(', ');
 
-        PHPUnit::assertEmpty($this->queuedMailables, "The following mailables were queued unexpectedly:\n\n- $mailableNames\n");
-    }
-
-    /**
-     * Assert the total number of mailables that were sent.
-     *
-     * @param  int  $count
-     * @return void
-     */
-    public function assertSentCount($count)
-    {
-        $total = (new Collection($this->mailables))->count();
-
-        PHPUnit::assertSame(
-            $count, $total,
-            "The total number of mailables sent was {$total} instead of {$count}."
-        );
-    }
-
-    /**
-     * Assert the total number of mailables that were queued.
-     *
-     * @param  int  $count
-     * @return void
-     */
-    public function assertQueuedCount($count)
-    {
-        $total = (new Collection($this->queuedMailables))->count();
-
-        PHPUnit::assertSame(
-            $count, $total,
-            "The total number of mailables queued was {$total} instead of {$count}."
-        );
-    }
-
-    /**
-     * Assert the total number of mailables that were sent or queued.
-     *
-     * @param  int  $count
-     * @return void
-     */
-    public function assertOutgoingCount($count)
-    {
-        $total = (new Collection($this->mailables))
-            ->concat($this->queuedMailables)
-            ->count();
-
-        PHPUnit::assertSame(
-            $count, $total,
-            "The total number of outgoing mailables was {$total} instead of {$count}."
-        );
+        PHPUnit::assertEmpty($this->queuedMailables, 'The following mailables were queued unexpectedly: '.$mailableNames);
     }
 
     /**
@@ -366,12 +216,16 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
         [$mailable, $callback] = $this->prepareMailableAndCallback($mailable, $callback);
 
         if (! $this->hasSent($mailable)) {
-            return new Collection;
+            return collect();
         }
 
-        $callback = $callback ?: fn () => true;
+        $callback = $callback ?: function () {
+            return true;
+        };
 
-        return $this->mailablesOf($mailable)->filter(fn ($mailable) => $callback($mailable));
+        return $this->mailablesOf($mailable)->filter(function ($mailable) use ($callback) {
+            return $callback($mailable);
+        });
     }
 
     /**
@@ -382,7 +236,7 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      */
     public function hasSent($mailable)
     {
-        return $this->mailablesOf($mailable)->isNotEmpty();
+        return $this->mailablesOf($mailable)->count() > 0;
     }
 
     /**
@@ -397,12 +251,16 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
         [$mailable, $callback] = $this->prepareMailableAndCallback($mailable, $callback);
 
         if (! $this->hasQueued($mailable)) {
-            return new Collection;
+            return collect();
         }
 
-        $callback = $callback ?: fn () => true;
+        $callback = $callback ?: function () {
+            return true;
+        };
 
-        return $this->queuedMailablesOf($mailable)->filter(fn ($mailable) => $callback($mailable));
+        return $this->queuedMailablesOf($mailable)->filter(function ($mailable) use ($callback) {
+            return $callback($mailable);
+        });
     }
 
     /**
@@ -413,7 +271,7 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      */
     public function hasQueued($mailable)
     {
-        return $this->queuedMailablesOf($mailable)->isNotEmpty();
+        return $this->queuedMailablesOf($mailable)->count() > 0;
     }
 
     /**
@@ -424,7 +282,9 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      */
     protected function mailablesOf($type)
     {
-        return (new Collection($this->mailables))->filter(fn ($mailable) => $mailable instanceof $type);
+        return collect($this->mailables)->filter(function ($mailable) use ($type) {
+            return $mailable instanceof $type;
+        });
     }
 
     /**
@@ -435,7 +295,9 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      */
     protected function queuedMailablesOf($type)
     {
-        return (new Collection($this->queuedMailables))->filter(fn ($mailable) => $mailable instanceof $type);
+        return collect($this->queuedMailables)->filter(function ($mailable) use ($type) {
+            return $mailable instanceof $type;
+        });
     }
 
     /**
@@ -449,17 +311,6 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
         $this->currentMailer = $name;
 
         return $this;
-    }
-
-    /**
-     * Get a mailer driver instance.
-     *
-     * @param  string|null  $driver
-     * @return \Illuminate\Contracts\Mail\Mailer
-     */
-    public function driver($driver = null)
-    {
-        return $this->mailer($driver);
     }
 
     /**
@@ -479,32 +330,9 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      * @param  mixed  $users
      * @return \Illuminate\Mail\PendingMail
      */
-    public function cc($users)
-    {
-        return (new PendingMailFake($this))->cc($users);
-    }
-
-    /**
-     * Begin the process of mailing a mailable class instance.
-     *
-     * @param  mixed  $users
-     * @return \Illuminate\Mail\PendingMail
-     */
     public function bcc($users)
     {
         return (new PendingMailFake($this))->bcc($users);
-    }
-
-    /**
-     * Send a new message with only an HTML part.
-     *
-     * @param  string  $html
-     * @param  \Closure|string  $callback
-     * @return void
-     */
-    public function html($html, $callback)
-    {
-        //
     }
 
     /**
@@ -520,49 +348,14 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
     }
 
     /**
-     * Send a new message with only a plain part.
-     *
-     * @param  string  $view
-     * @param  \Closure|string  $callback
-     * @return void
-     */
-    public function plain($view, array $data, $callback)
-    {
-        //
-    }
-
-    /**
      * Send a new message using a view.
      *
      * @param  \Illuminate\Contracts\Mail\Mailable|string|array  $view
+     * @param  array  $data
      * @param  \Closure|string|null  $callback
-     * @return mixed|void
+     * @return void
      */
     public function send($view, array $data = [], $callback = null)
-    {
-        return $this->sendMail($view, $view instanceof ShouldQueue);
-    }
-
-    /**
-     * Send a new message synchronously using a view.
-     *
-     * @param  \Illuminate\Contracts\Mail\Mailable|string|array  $mailable
-     * @param  \Closure|string|null  $callback
-     * @return void
-     */
-    public function sendNow($mailable, array $data = [], $callback = null)
-    {
-        $this->sendMail($mailable, shouldQueue: false);
-    }
-
-    /**
-     * Send a new message using a view.
-     *
-     * @param  \Illuminate\Contracts\Mail\Mailable|string|array  $view
-     * @param  bool  $shouldQueue
-     * @return mixed|void
-     */
-    protected function sendMail($view, $shouldQueue = false)
     {
         if (! $view instanceof Mailable) {
             return;
@@ -570,8 +363,8 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
 
         $view->mailer($this->currentMailer);
 
-        if ($shouldQueue) {
-            return $this->queue($view);
+        if ($view instanceof ShouldQueue) {
+            return $this->queue($view, $data);
         }
 
         $this->currentMailer = null;
@@ -580,10 +373,10 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
     }
 
     /**
-     * Queue a new message for sending.
+     * Queue a new e-mail message for sending.
      *
      * @param  \Illuminate\Contracts\Mail\Mailable|string|array  $view
-     * @param  \BackedEnum|string|null  $queue
+     * @param  string|null  $queue
      * @return mixed
      */
     public function queue($view, $queue = null)
@@ -592,39 +385,11 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
             return;
         }
 
-        if (is_string($queue) || $queue instanceof BackedEnum) {
-            $view->onQueue($queue);
-        }
-
         $view->mailer($this->currentMailer);
 
         $this->currentMailer = null;
 
         $this->queuedMailables[] = $view;
-    }
-
-    /**
-     * Queue a new mail message for sending on the given queue.
-     *
-     * @param  \BackedEnum|string|null  $queue
-     * @param  \Illuminate\Contracts\Mail\Mailable  $view
-     * @return mixed
-     */
-    public function onQueue($queue, $view)
-    {
-        return $this->queue($view, $queue);
-    }
-
-    /**
-     * Queue a new mail message for sending on the given queue.
-     *
-     * @param  \BackedEnum|string|null  $queue
-     * @param  \Illuminate\Contracts\Mail\Mailable  $view
-     * @return mixed
-     */
-    public function queueOn($queue, $view)
-    {
-        return $this->onQueue($queue, $view);
     }
 
     /**
@@ -637,24 +402,17 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
      */
     public function later($delay, $view, $queue = null)
     {
-        if ($view instanceof Mailable && ! is_null($queue)) {
-            $view->onQueue($queue);
-        }
-
-        $this->queue($view);
+        $this->queue($view, $queue);
     }
 
     /**
-     * Queue a new e-mail message for sending after (n) seconds on the given queue.
+     * Get the array of failed recipients.
      *
-     * @param  string|null  $queue
-     * @param  \DateTimeInterface|\DateInterval|int  $delay
-     * @param  \Illuminate\Contracts\Mail\Mailable  $view
-     * @return mixed
+     * @return array
      */
-    public function laterOn($queue, $delay, $view)
+    public function failures()
     {
-        return $this->later($delay, $view, $queue);
+        return [];
     }
 
     /**
@@ -683,17 +441,5 @@ class MailFake implements Factory, Fake, Mailer, MailQueue
         $this->currentMailer = null;
 
         return $this;
-    }
-
-    /**
-     * Handle dynamic method calls to the mailer.
-     *
-     * @param  string  $method
-     * @param  array  $parameters
-     * @return mixed
-     */
-    public function __call($method, $parameters)
-    {
-        return $this->forwardCallTo($this->manager, $method, $parameters);
     }
 }

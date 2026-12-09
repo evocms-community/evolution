@@ -2,84 +2,42 @@
 
 namespace Illuminate\View\Compilers;
 
-use ErrorException;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 abstract class Compiler
 {
     /**
-     * The filesystem instance.
+     * The Filesystem instance.
      *
      * @var \Illuminate\Filesystem\Filesystem
      */
     protected $files;
 
     /**
-     * The cache path for the compiled views.
+     * Get the cache path for the compiled views.
      *
      * @var string
      */
     protected $cachePath;
 
     /**
-     * The base path that should be removed from paths before hashing.
-     *
-     * @var string
-     */
-    protected $basePath;
-
-    /**
-     * Determines if compiled views should be cached.
-     *
-     * @var bool
-     */
-    protected $shouldCache;
-
-    /**
-     * The compiled view file extension.
-     *
-     * @var string
-     */
-    protected $compiledExtension = 'php';
-
-    /**
-     * Indicates if view cache timestamps should be checked.
-     *
-     * @var bool
-     */
-    protected $shouldCheckTimestamps;
-
-    /**
      * Create a new compiler instance.
      *
+     * @param  \Illuminate\Filesystem\Filesystem  $files
      * @param  string  $cachePath
-     * @param  string  $basePath
-     * @param  bool  $shouldCache
-     * @param  string  $compiledExtension
-     * @param  bool  $shouldCheckTimestamps
+     * @return void
      *
      * @throws \InvalidArgumentException
      */
-    public function __construct(
-        Filesystem $files,
-        $cachePath,
-        $basePath = '',
-        $shouldCache = true,
-        $compiledExtension = 'php',
-        $shouldCheckTimestamps = true,
-    ) {
+    public function __construct(Filesystem $files, $cachePath)
+    {
         if (! $cachePath) {
             throw new InvalidArgumentException('Please provide a valid cache path.');
         }
 
         $this->files = $files;
         $this->cachePath = $cachePath;
-        $this->basePath = $basePath;
-        $this->shouldCache = $shouldCache;
-        $this->compiledExtension = $compiledExtension;
-        $this->shouldCheckTimestamps = $shouldCheckTimestamps;
     }
 
     /**
@@ -90,7 +48,7 @@ abstract class Compiler
      */
     public function getCompiledPath($path)
     {
-        return $this->cachePath.'/'.hash('xxh128', 'v2'.Str::after($path, $this->basePath)).'.'.$this->compiledExtension;
+        return $this->cachePath.'/'.sha1('v2'.$path).'.php';
     }
 
     /**
@@ -98,15 +56,9 @@ abstract class Compiler
      *
      * @param  string  $path
      * @return bool
-     *
-     * @throws \ErrorException
      */
     public function isExpired($path)
     {
-        if (! $this->shouldCache) {
-            return true;
-        }
-
         $compiled = $this->getCompiledPath($path);
 
         // If the compiled file doesn't exist we will indicate that the view is expired
@@ -116,20 +68,8 @@ abstract class Compiler
             return true;
         }
 
-        if (! $this->shouldCheckTimestamps) {
-            return false;
-        }
-
-        try {
-            return $this->files->lastModified($path) >=
-                $this->files->lastModified($compiled);
-        } catch (ErrorException $exception) {
-            if (! $this->files->exists($compiled)) {
-                return true;
-            }
-
-            throw $exception;
-        }
+        return $this->files->lastModified($path) >=
+               $this->files->lastModified($compiled);
     }
 
     /**

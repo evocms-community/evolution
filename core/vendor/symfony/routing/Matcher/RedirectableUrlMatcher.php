@@ -19,7 +19,10 @@ use Symfony\Component\Routing\Exception\ResourceNotFoundException;
  */
 abstract class RedirectableUrlMatcher extends UrlMatcher implements RedirectableUrlMatcherInterface
 {
-    public function match(string $pathinfo): array
+    /**
+     * {@inheritdoc}
+     */
+    public function match(string $pathinfo)
     {
         try {
             return parent::match($pathinfo);
@@ -36,8 +39,8 @@ abstract class RedirectableUrlMatcher extends UrlMatcher implements Redirectable
                     $ret = parent::match($pathinfo);
 
                     // a leading "//" or "/\", even with tabs or newlines in between, would make the redirection point to another host
-                    return ['_scheme_redirect' => true] + $this->redirect(preg_replace(['#^/[\t\n\r]*+\K/#', '#^/[\t\n\r]*+\K\\\\#'], ['%2F', '%5C'], $pathinfo), $ret['_route'] ?? null, $this->context->getScheme()) + $ret;
-                } catch (ExceptionInterface) {
+                    return $this->redirect(preg_replace(['#^/[\t\n\r]*+\K/#', '#^/[\t\n\r]*+\K\\\\#'], ['%2F', '%5C'], $pathinfo), $ret['_route'] ?? null, $this->context->getScheme()) + $ret;
+                } catch (ExceptionInterface $e2) {
                     throw $e;
                 } finally {
                     $this->context->setScheme($scheme);
@@ -45,22 +48,13 @@ abstract class RedirectableUrlMatcher extends UrlMatcher implements Redirectable
             } elseif ('' === $trimmedPathinfo = rtrim($pathinfo, '/')) {
                 throw $e;
             } else {
-                $fallbackSchemes = $this->trailingSlashSchemes;
-                $fallbackPathinfo = $pathinfo;
                 try {
                     $pathinfo = $trimmedPathinfo === $pathinfo ? $pathinfo.'/' : $trimmedPathinfo;
                     $ret = parent::match($pathinfo);
 
                     return $this->redirect(preg_replace(['#^/[\t\n\r]*+\K/#', '#^/[\t\n\r]*+\K\\\\#'], ['%2F', '%5C'], $pathinfo), $ret['_route'] ?? null) + $ret;
-                } catch (ExceptionInterface) {
+                } catch (ExceptionInterface $e2) {
                     if ($this->allowSchemes) {
-                        goto redirect_scheme;
-                    }
-                    if ($this->allowSchemes = $this->trailingSlashSchemes) {
-                        goto redirect_scheme;
-                    }
-                    if ($this->allowSchemes = $fallbackSchemes) {
-                        $pathinfo = $fallbackPathinfo;
                         goto redirect_scheme;
                     }
                     throw $e;

@@ -3,15 +3,11 @@
 namespace Illuminate\Cache;
 
 use Illuminate\Database\Connection;
-use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\QueryException;
-use Illuminate\Database\SqlServerConnection;
-use Throwable;
+use Illuminate\Support\Carbon;
 
 class DatabaseLock extends Lock
 {
-    use DetectsConcurrencyErrors;
-
     /**
      * The database connection instance.
      *
@@ -29,69 +25,52 @@ class DatabaseLock extends Lock
     /**
      * The prune probability odds.
      *
-     * @var array{int, int}|null
+     * @var array
      */
     protected $lottery;
 
     /**
-     * The default number of seconds that a lock should be held.
-     *
-     * @var int
-     */
-    protected $defaultTimeoutInSeconds;
-
-    /**
      * Create a new lock instance.
      *
+     * @param  \Illuminate\Database\Connection  $connection
      * @param  string  $table
      * @param  string  $name
      * @param  int  $seconds
      * @param  string|null  $owner
-     * @param  array{int, int}|null  $lottery
-     * @param  int  $defaultTimeoutInSeconds
+     * @param  array  $lottery
+     * @return void
      */
-    public function __construct(Connection $connection, $table, $name, $seconds, $owner = null, $lottery = [2, 100], $defaultTimeoutInSeconds = 86400)
+    public function __construct(Connection $connection, $table, $name, $seconds, $owner = null, $lottery = [2, 100])
     {
         parent::__construct($name, $seconds, $owner);
 
         $this->connection = $connection;
         $this->table = $table;
         $this->lottery = $lottery;
-        $this->defaultTimeoutInSeconds = $defaultTimeoutInSeconds;
     }
 
     /**
      * Attempt to acquire the lock.
      *
      * @return bool
-     *
-     * @throws \Throwable
      */
     public function acquire()
     {
-        $record = [
-            'key' => $this->name,
-            'owner' => $this->owner,
-            'expiration' => $this->expiresAt(),
-        ];
+        $acquired = false;
 
         try {
-            $acquired = $this->connection instanceof SqlServerConnection
-                ? $this->connection->table($this->table)->insert($record)
-                : $this->connection->table($this->table)->insertOrIgnore($record) > 0;
+            $this->connection->table($this->table)->insert([
+                'key' => $this->name,
+                'owner' => $this->owner,
+                'expiration' => $this->expiresAt(),
+            ]);
+
+            $acquired = true;
         } catch (QueryException $e) {
-            if ($this->connection->transactionLevel() > 0 && $this->causedByConcurrencyError($e)) {
-                throw $e;
-            }
-
-            $acquired = false;
-        }
-
-        if (! $acquired) {
             $updated = $this->connection->table($this->table)
                 ->where('key', $this->name)
                 ->where(function ($query) {
-                    return $query->where('owner', $this->owner)->orWhere('expiration', '<=', $this->currentTime());
+                    return $query->where('owner', $this->owner)->orWhere('expiration', '<=', time());
                 })->update([
                     'owner' => $this->owner,
                     'expiration' => $this->expiresAt(),
@@ -100,28 +79,11 @@ class DatabaseLock extends Lock
             $acquired = $updated >= 1;
         }
 
-        if (count($this->lottery ?? []) === 2 && random_int(1, $this->lottery[1]) <= $this->lottery[0]) {
-            $this->pruneExpiredLocks();
+        if (random_int(1, $this->lottery[1]) <= $this->lottery[0]) {
+            $this->connection->table($this->table)->where('expiration', '<=', time())->delete();
         }
 
         return $acquired;
-    }
-
-    /**
-     * Attempt to refresh the lock for the given number of seconds.
-     *
-     * @param  int|null  $seconds
-     * @return bool
-     */
-    public function refresh($seconds = null)
-    {
-        $seconds ??= $this->seconds;
-
-        return $this->connection->table($this->table)
-            ->where('key', $this->name)
-            ->where('owner', $this->owner)
-            ->where('expiration', '>', $this->currentTime())
-            ->update(['expiration' => $this->expiresAt($seconds)]) >= 1;
     }
 
     /**
@@ -129,36 +91,28 @@ class DatabaseLock extends Lock
      *
      * @return int
      */
-    protected function expiresAt($seconds = null)
+    protected function expiresAt()
     {
-        $seconds ??= $this->seconds;
-
-        $lockTimeout = $seconds > 0 ? $seconds : $this->defaultTimeoutInSeconds;
-
-        return $this->currentTime() + $lockTimeout;
+        return $this->seconds > 0 ? time() + $this->seconds : Carbon::now()->addDays(1)->getTimestamp();
     }
 
     /**
      * Release the lock.
      *
      * @return bool
-     *
-     * @throws \Throwable
      */
     public function release()
     {
-        try {
-            return $this->connection->table($this->table)
-                ->where('key', $this->name)
-                ->where('owner', $this->owner)
-                ->delete() > 0;
-        } catch (Throwable $e) {
-            if ($this->causedByConcurrencyError($e) && $this->connection->transactionLevel() === 0) {
-                return true;
-            }
+        if ($this->isOwnedByCurrentProcess()) {
+            $this->connection->table($this->table)
+                        ->where('key', $this->name)
+                        ->where('owner', $this->owner)
+                        ->delete();
 
-            throw $e;
+            return true;
         }
+
+        return false;
     }
 
     /**
@@ -169,41 +123,18 @@ class DatabaseLock extends Lock
     public function forceRelease()
     {
         $this->connection->table($this->table)
-            ->where('key', $this->name)
-            ->delete();
-    }
-
-    /**
-     * Deletes locks that are past expiration.
-     *
-     * @return void
-     *
-     * @throws \Throwable
-     */
-    public function pruneExpiredLocks()
-    {
-        try {
-            $this->connection->table($this->table)
-                ->where('expiration', '<=', $this->currentTime())
-                ->delete();
-        } catch (Throwable $e) {
-            if (! $this->causedByConcurrencyError($e) || $this->connection->transactionLevel() > 0) {
-                throw $e;
-            }
-        }
+                    ->where('key', $this->name)
+                    ->delete();
     }
 
     /**
      * Returns the owner value written into the driver for this lock.
      *
-     * @return string|null
+     * @return string
      */
     protected function getCurrentOwner()
     {
-        return $this->connection->table($this->table)
-            ->where('key', $this->name)
-            ->where('expiration', '>', $this->currentTime())
-            ->first()?->owner;
+        return optional($this->connection->table($this->table)->where('key', $this->name)->first())->owner;
     }
 
     /**

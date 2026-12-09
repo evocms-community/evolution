@@ -33,14 +33,14 @@ class Stub
     public const ARRAY_ASSOC = 1;
     public const ARRAY_INDEXED = 2;
 
-    public int $type = self::TYPE_REF;
-    public string|int|null $class = '';
-    public mixed $value = null;
-    public int $cut = 0;
-    public int $handle = 0;
-    public int $refCount = 0;
-    public int $position = 0;
-    public array $attr = [];
+    public $type = self::TYPE_REF;
+    public $class = '';
+    public $value;
+    public $cut = 0;
+    public $handle = 0;
+    public $refCount = 0;
+    public $position = 0;
+    public $attr = [];
 
     /**
      * @internal
@@ -52,10 +52,10 @@ class Stub
         static $noDefault = new \stdClass();
 
         if (self::class === static::class) {
-            $defaults = self::$propertyDefaults[self::class] ??= get_class_vars(self::class);
             $data = [];
             foreach ($this as $k => $v) {
-                if (($defaults[$k] ?? null) !== $v) {
+                $default = self::$propertyDefaults[$this::class][$k] ??= ($p = new \ReflectionProperty($this, $k))->hasDefaultValue() ? $p->getDefaultValue() : ($p->hasType() ? $noDefault : null);
+                if ($noDefault === $default || $default !== $v) {
                     $data[$k] = $v;
                 }
             }

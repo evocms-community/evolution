@@ -25,17 +25,19 @@ namespace Symfony\Component\HttpFoundation\Session\Storage;
  */
 class MockFileSessionStorage extends MockArraySessionStorage
 {
-    private string $savePath;
+    private $savePath;
 
     /**
      * @param string|null $savePath Path of directory to save session files
      */
     public function __construct(?string $savePath = null, string $name = 'MOCKSESSID', ?MetadataBag $metaBag = null)
     {
-        $savePath ??= sys_get_temp_dir();
+        if (null === $savePath) {
+            $savePath = sys_get_temp_dir();
+        }
 
-        if (!is_dir($savePath) && !@mkdir($savePath, 0o777, true) && !is_dir($savePath)) {
-            throw new \RuntimeException(\sprintf('Session Storage was not able to create directory "%s".', $savePath));
+        if (!is_dir($savePath) && !@mkdir($savePath, 0777, true) && !is_dir($savePath)) {
+            throw new \RuntimeException(sprintf('Session Storage was not able to create directory "%s".', $savePath));
         }
 
         $this->savePath = $savePath;
@@ -43,7 +45,10 @@ class MockFileSessionStorage extends MockArraySessionStorage
         parent::__construct($name, $metaBag);
     }
 
-    public function start(): bool
+    /**
+     * {@inheritdoc}
+     */
+    public function start()
     {
         if ($this->started) {
             return true;
@@ -60,7 +65,10 @@ class MockFileSessionStorage extends MockArraySessionStorage
         return true;
     }
 
-    public function regenerate(bool $destroy = false, ?int $lifetime = null): bool
+    /**
+     * {@inheritdoc}
+     */
+    public function regenerate(bool $destroy = false, ?int $lifetime = null)
     {
         if (!$this->started) {
             $this->start();
@@ -73,7 +81,10 @@ class MockFileSessionStorage extends MockArraySessionStorage
         return parent::regenerate($destroy, $lifetime);
     }
 
-    public function setId(string $id): void
+    /**
+     * {@inheritdoc}
+     */
+    public function setId(string $id)
     {
         // the id is turned into a file name, so keep it to the charset PHP allows for session ids
         // and to the 255 bytes a file name can hold once the ".mocksess" suffix is added
@@ -84,7 +95,10 @@ class MockFileSessionStorage extends MockArraySessionStorage
         parent::setId($id);
     }
 
-    public function save(): void
+    /**
+     * @return void
+     */
+    public function save()
     {
         if (!$this->started) {
             throw new \RuntimeException('Trying to save a session that was not started yet or was already closed.');
@@ -114,7 +128,7 @@ class MockFileSessionStorage extends MockArraySessionStorage
             $this->data = $data;
         }
 
-        // this is needed when the session object is reused across multiple requests
+        // this is needed when the session object is re-used across multiple requests
         // in functional tests.
         $this->started = false;
     }
@@ -153,7 +167,7 @@ class MockFileSessionStorage extends MockArraySessionStorage
             restore_error_handler();
         }
 
-        $this->data = $data ? unserialize($data, ['allowed_classes' => true]) : [];
+        $this->data = $data ? unserialize($data) : [];
 
         $this->loadSession();
     }

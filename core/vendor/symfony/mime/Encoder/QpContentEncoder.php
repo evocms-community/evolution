@@ -19,7 +19,7 @@ final class QpContentEncoder implements ContentEncoderInterface
     public function encodeByteStream($stream, int $maxLineLength = 0): iterable
     {
         if (!\is_resource($stream)) {
-            throw new \TypeError(\sprintf('Method "%s" takes a stream as a first argument.', __METHOD__));
+            throw new \TypeError(sprintf('Method "%s" takes a stream as a first argument.', __METHOD__));
         }
 
         // we don't use PHP stream filters here as the content should be small enough
@@ -41,14 +41,20 @@ final class QpContentEncoder implements ContentEncoderInterface
      */
     private function standardize(string $string): string
     {
-        // quoted_printable_encode() keeps CRLF as is and encodes tabs, so only the encoded CR and LF are left
-        // to transform into CRLF, after encoding the space that precedes them
-        $string = preg_replace(['/ =0[AD]/', '/=0[AD]/'], ["=20\r\n", "\r\n"], $string);
+        // transform CR or LF to CRLF
+        $string = preg_replace('~=0D(?!=0A)|(?<!=0D)=0A~', '=0D=0A', $string);
+        // transform =0D=0A to CRLF
+        $string = str_replace(["\t=0D=0A", ' =0D=0A', '=0D=0A'], ["=09\r\n", "=20\r\n", "\r\n"], $string);
 
-        return match ($string[-1] ?? '') {
-            "\x09" => substr_replace($string, '=09', -1),
-            "\x20" => substr_replace($string, '=20', -1),
-            default => $string,
-        };
+        switch (\ord(substr($string, -1))) {
+            case 0x09:
+                $string = substr_replace($string, '=09', -1);
+                break;
+            case 0x20:
+                $string = substr_replace($string, '=20', -1);
+                break;
+        }
+
+        return $string;
     }
 }

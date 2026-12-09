@@ -2,9 +2,6 @@
 
 namespace Illuminate\Console\Concerns;
 
-use Symfony\Component\Console\Completion\CompletionInput;
-use Symfony\Component\Console\Completion\CompletionSuggestions;
-use Symfony\Component\Console\Completion\Suggestion;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
@@ -24,7 +21,7 @@ trait HasParameters
             if ($arguments instanceof InputArgument) {
                 $this->getDefinition()->addArgument($arguments);
             } else {
-                $this->addArgument(...$arguments);
+                $this->addArgument(...array_values($arguments));
             }
         }
 
@@ -32,7 +29,7 @@ trait HasParameters
             if ($options instanceof InputOption) {
                 $this->getDefinition()->addOption($options);
             } else {
-                $this->addOption(...$options);
+                $this->addOption(...array_values($options));
             }
         }
     }
@@ -40,13 +37,7 @@ trait HasParameters
     /**
      * Get the console command arguments.
      *
-     * @return (InputArgument|array{
-     *    0: non-empty-string,
-     *    1?: int-mask-of<InputArgument::REQUIRED|InputArgument::OPTIONAL|InputArgument::IS_ARRAY>,
-     *    2?: string,
-     *    3?: mixed,
-     *    4?: list<string|Suggestion>|\Closure(CompletionInput, CompletionSuggestions): list<string|Suggestion>
-     * })[]
+     * @return array
      */
     protected function getArguments()
     {
@@ -56,14 +47,7 @@ trait HasParameters
     /**
      * Get the console command options.
      *
-     * @return (InputOption|array{
-     *    0: non-empty-string,
-     *    1?: string|non-empty-array<string>|null,
-     *    2?: int-mask-of<InputOption::VALUE_*>,
-     *    3?: string,
-     *    4?: mixed,
-     *    5?: list<string|Suggestion>|\Closure(CompletionInput, CompletionSuggestions): list<string|Suggestion>
-     * })[]
+     * @return array
      */
     protected function getOptions()
     {

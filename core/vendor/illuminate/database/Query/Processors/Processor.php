@@ -9,6 +9,7 @@ class Processor
     /**
      * Process the results of a "select" query.
      *
+     * @param  \Illuminate\Database\Query\Builder  $query
      * @param  array  $results
      * @return array
      */
@@ -20,6 +21,7 @@ class Processor
     /**
      * Process an  "insert get ID" query.
      *
+     * @param  \Illuminate\Database\Query\Builder  $query
      * @param  string  $sql
      * @param  array  $values
      * @param  string|null  $sequence
@@ -35,107 +37,12 @@ class Processor
     }
 
     /**
-     * Process the results of a schemas query.
+     * Process the results of a column listing query.
      *
-     * @param  list<array<string, mixed>>  $results
-     * @return list<array{name: string, path: string|null, default: bool}>
+     * @param  array  $results
+     * @return array
      */
-    public function processSchemas($results)
-    {
-        return array_map(function ($result) {
-            $result = (object) $result;
-
-            return [
-                'name' => $result->name,
-                'path' => $result->path ?? null, // SQLite Only...
-                'default' => (bool) $result->default,
-            ];
-        }, $results);
-    }
-
-    /**
-     * Process the results of a tables query.
-     *
-     * @param  list<array<string, mixed>>  $results
-     * @return list<array{name: string, schema: string|null, schema_qualified_name: string, size: int|null, comment: string|null, collation: string|null, engine: string|null}>
-     */
-    public function processTables($results)
-    {
-        return array_map(function ($result) {
-            $result = (object) $result;
-
-            return [
-                'name' => $result->name,
-                'schema' => $result->schema ?? null,
-                'schema_qualified_name' => isset($result->schema) ? $result->schema.'.'.$result->name : $result->name,
-                'size' => isset($result->size) ? (int) $result->size : null,
-                'comment' => $result->comment ?? null, // MySQL and PostgreSQL
-                'collation' => $result->collation ?? null, // MySQL only
-                'engine' => $result->engine ?? null, // MySQL only
-            ];
-        }, $results);
-    }
-
-    /**
-     * Process the results of a views query.
-     *
-     * @param  list<array<string, mixed>>  $results
-     * @return list<array{name: string, schema: string|null, schema_qualified_name: string, definition: string}>
-     */
-    public function processViews($results)
-    {
-        return array_map(function ($result) {
-            $result = (object) $result;
-
-            return [
-                'name' => $result->name,
-                'schema' => $result->schema ?? null,
-                'schema_qualified_name' => isset($result->schema) ? $result->schema.'.'.$result->name : $result->name,
-                'definition' => $result->definition,
-            ];
-        }, $results);
-    }
-
-    /**
-     * Process the results of a types query.
-     *
-     * @param  list<array<string, mixed>>  $results
-     * @return list<array{name: string, schema: string, schema_qualified_name: string, type: string, category: string, implicit: bool}>
-     */
-    public function processTypes($results)
-    {
-        return $results;
-    }
-
-    /**
-     * Process the results of a columns query.
-     *
-     * @param  list<array<string, mixed>>  $results
-     * @return list<array{name: string, type: string, type_name: string, collation: string|null, nullable: bool, default: mixed, auto_increment: bool, comment: string|null, generation: array{type: string|null, expression: string|null}|null}>
-     */
-    public function processColumns($results)
-    {
-        return $results;
-    }
-
-    /**
-     * Process the results of an indexes query.
-     *
-     * @param  list<array<string, mixed>>  $results
-     * @return list<array{name: string, columns: list<string>, type: string|null, unique: bool, primary: bool}>
-     */
-    public function processIndexes($results)
-    {
-        return $results;
-    }
-
-    /**
-     * Process the results of a foreign keys query.
-     *
-     * @param  list<array<string, mixed>>  $results
-     * @return list<array{name: string|null, columns: list<string>, foreign_schema: string|null, foreign_table: string, foreign_columns: list<string>, on_update: string|null, on_delete: string|null}>
-     */
-    public function processForeignKeys($results)
+    public function processColumnListing($results)
     {
         return $results;
     }

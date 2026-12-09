@@ -2,7 +2,6 @@
 
 namespace Illuminate\Http\Client;
 
-use Closure;
 use Illuminate\Support\Traits\Macroable;
 use OutOfBoundsException;
 
@@ -27,12 +26,15 @@ class ResponseSequence
     /**
      * The response that should be returned when the sequence is empty.
      *
-     * @var \GuzzleHttp\Promise\PromiseInterface|\Closure|null
+     * @var \GuzzleHttp\Promise\PromiseInterface
      */
     protected $emptyResponse;
 
     /**
      * Create a new response sequence.
+     *
+     * @param  array  $responses
+     * @return void
      */
     public function __construct(array $responses)
     {
@@ -42,11 +44,15 @@ class ResponseSequence
     /**
      * Push a response to the sequence.
      *
-     * @param  \Psr\Http\Message\StreamInterface|array|string|resource|null  $body
+     * @param  string|array  $body
+     * @param  int  $status
+     * @param  array  $headers
      * @return $this
      */
-    public function push($body = null, int $status = 200, array $headers = [])
+    public function push($body = '', int $status = 200, array $headers = [])
     {
+        $body = is_array($body) ? json_encode($body) : $body;
+
         return $this->pushResponse(
             Factory::response($body, $status, $headers)
         );
@@ -55,6 +61,8 @@ class ResponseSequence
     /**
      * Push a response with the given status code to the sequence.
      *
+     * @param  int  $status
+     * @param  array  $headers
      * @return $this
      */
     public function pushStatus(int $status, array $headers = [])
@@ -65,8 +73,11 @@ class ResponseSequence
     }
 
     /**
-     * Push a response with the contents of a file as the body to the sequence.
+     * Push response with the contents of a file as the body to the sequence.
      *
+     * @param  string  $filePath
+     * @param  int  $status
+     * @param  array  $headers
      * @return $this
      */
     public function pushFile(string $filePath, int $status = 200, array $headers = [])
@@ -75,19 +86,6 @@ class ResponseSequence
 
         return $this->pushResponse(
             Factory::response($string, $status, $headers)
-        );
-    }
-
-    /**
-     * Push a connection exception to the sequence.
-     *
-     * @param  string|null  $message
-     * @return $this
-     */
-    public function pushFailedConnection($message = null)
-    {
-        return $this->pushResponse(
-            Factory::failedConnection($message)
         );
     }
 
@@ -141,23 +139,20 @@ class ResponseSequence
     /**
      * Get the next response in the sequence.
      *
-     * @param  \Illuminate\Http\Client\Request  $request
      * @return mixed
      *
      * @throws \OutOfBoundsException
      */
-    public function __invoke($request)
+    public function __invoke()
     {
-        if ($this->failWhenEmpty && $this->isEmpty()) {
+        if ($this->failWhenEmpty && count($this->responses) === 0) {
             throw new OutOfBoundsException('A request was made, but the response sequence is empty.');
         }
 
-        if (! $this->failWhenEmpty && $this->isEmpty()) {
+        if (! $this->failWhenEmpty && count($this->responses) === 0) {
             return value($this->emptyResponse ?? Factory::response());
         }
 
-        $response = array_shift($this->responses);
-
-        return $response instanceof Closure ? $response($request) : $response;
+        return array_shift($this->responses);
     }
 }

@@ -7,13 +7,11 @@ use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\RateLimiting\Unlimited;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
-use Illuminate\Routing\Exceptions\MissingRateLimiterException;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\InteractsWithTime;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
-
-use function Illuminate\Support\enum_value;
 
 class ThrottleRequests
 {
@@ -27,14 +25,10 @@ class ThrottleRequests
     protected $limiter;
 
     /**
-     * Indicates if the rate limiter keys should be hashed.
-     *
-     * @var bool
-     */
-    protected static $shouldHashKeys = true;
-
-    /**
      * Create a new request throttler.
+     *
+     * @param  \Illuminate\Cache\RateLimiter  $limiter
+     * @return void
      */
     public function __construct(RateLimiter $limiter)
     {
@@ -42,42 +36,16 @@ class ThrottleRequests
     }
 
     /**
-     * Specify the named rate limiter to use for the middleware.
-     *
-     * @param  \UnitEnum|string  $name
-     * @return string
-     */
-    public static function using($name)
-    {
-        return static::class.':'.enum_value($name);
-    }
-
-    /**
-     * Specify the rate limiter configuration for the middleware.
-     *
-     * @param  int  $maxAttempts
-     * @param  int  $decayMinutes
-     * @param  string  $prefix
-     * @return string
-     *
-     * @named-arguments-supported
-     */
-    public static function with($maxAttempts = 60, $decayMinutes = 1, $prefix = '')
-    {
-        return static::class.':'.implode(',', func_get_args());
-    }
-
-    /**
      * Handle an incoming request.
      *
      * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
      * @param  int|string  $maxAttempts
      * @param  float|int  $decayMinutes
      * @param  string  $prefix
      * @return \Symfony\Component\HttpFoundation\Response
      *
      * @throws \Illuminate\Http\Exceptions\ThrottleRequestsException
-     * @throws \Illuminate\Routing\Exceptions\MissingRateLimiterException
      */
     public function handle($request, Closure $next, $maxAttempts = 60, $decayMinutes = 1, $prefix = '')
     {
@@ -94,8 +62,7 @@ class ThrottleRequests
                 (object) [
                     'key' => $prefix.$this->resolveRequestSignature($request),
                     'maxAttempts' => $this->resolveMaxAttempts($request, $maxAttempts),
-                    'decaySeconds' => 60 * $decayMinutes,
-                    'afterCallback' => null,
+                    'decayMinutes' => $decayMinutes,
                     'responseCallback' => null,
                 ],
             ]
@@ -106,14 +73,16 @@ class ThrottleRequests
      * Handle an incoming request.
      *
      * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
      * @param  string  $limiterName
+     * @param  \Closure  $limiter
      * @return \Symfony\Component\HttpFoundation\Response
      *
      * @throws \Illuminate\Http\Exceptions\ThrottleRequestsException
      */
     protected function handleRequestUsingNamedLimiter($request, Closure $next, $limiterName, Closure $limiter)
     {
-        $limiterResponse = $limiter($request);
+        $limiterResponse = call_user_func($limiter, $request);
 
         if ($limiterResponse instanceof Response) {
             return $limiterResponse;
@@ -124,12 +93,11 @@ class ThrottleRequests
         return $this->handleRequest(
             $request,
             $next,
-            Collection::wrap($limiterResponse)->map(function ($limit) use ($limiterName) {
+            collect(Arr::wrap($limiterResponse))->map(function ($limit) use ($limiterName) {
                 return (object) [
-                    'key' => self::$shouldHashKeys ? md5($limiterName.$limit->key) : $limiterName.':'.$limit->key,
+                    'key' => md5($limiterName.$limit->key),
                     'maxAttempts' => $limit->maxAttempts,
-                    'decaySeconds' => $limit->decaySeconds,
-                    'afterCallback' => $limit->afterCallback,
+                    'decayMinutes' => $limit->decayMinutes,
                     'responseCallback' => $limit->responseCallback,
                 ];
             })->all()
@@ -140,6 +108,8 @@ class ThrottleRequests
      * Handle an incoming request.
      *
      * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure  $next
+     * @param  array  $limits
      * @return \Symfony\Component\HttpFoundation\Response
      *
      * @throws \Illuminate\Http\Exceptions\ThrottleRequestsException
@@ -150,21 +120,13 @@ class ThrottleRequests
             if ($this->limiter->tooManyAttempts($limit->key, $limit->maxAttempts)) {
                 throw $this->buildException($request, $limit->key, $limit->maxAttempts, $limit->responseCallback);
             }
-        }
 
-        foreach ($limits as $limit) {
-            if (! $limit->afterCallback) {
-                $this->limiter->hit($limit->key, $limit->decaySeconds);
-            }
+            $this->limiter->hit($limit->key, $limit->decayMinutes * 60);
         }
 
         $response = $next($request);
 
         foreach ($limits as $limit) {
-            if ($limit->afterCallback && ($limit->afterCallback)($response)) {
-                $this->limiter->hit($limit->key, $limit->decaySeconds);
-            }
-
             $response = $this->addHeaders(
                 $response,
                 $limit->maxAttempts,
@@ -181,26 +143,15 @@ class ThrottleRequests
      * @param  \Illuminate\Http\Request  $request
      * @param  int|string  $maxAttempts
      * @return int
-     *
-     * @throws \Illuminate\Routing\Exceptions\MissingRateLimiterException
      */
     protected function resolveMaxAttempts($request, $maxAttempts)
     {
-        if (str_contains($maxAttempts, '|')) {
+        if (Str::contains($maxAttempts, '|')) {
             $maxAttempts = explode('|', $maxAttempts, 2)[$request->user() ? 1 : 0];
         }
 
-        if (! is_numeric($maxAttempts) &&
-            $request->user()?->hasAttribute($maxAttempts)
-        ) {
+        if (! is_numeric($maxAttempts) && $request->user()) {
             $maxAttempts = $request->user()->{$maxAttempts};
-        }
-
-        // If we still don't have a numeric value, there was no matching rate limiter...
-        if (! is_numeric($maxAttempts)) {
-            is_null($request->user())
-                ? throw MissingRateLimiterException::forLimiter($maxAttempts)
-                : throw MissingRateLimiterException::forLimiterAndUser($maxAttempts, get_class($request->user()));
         }
 
         return (int) $maxAttempts;
@@ -217,9 +168,9 @@ class ThrottleRequests
     protected function resolveRequestSignature($request)
     {
         if ($user = $request->user()) {
-            return $this->formatIdentifier($user->getAuthIdentifier());
+            return sha1($user->getAuthIdentifier());
         } elseif ($route = $request->route()) {
-            return $this->formatIdentifier($route->getDomain().'|'.$request->ip());
+            return sha1($route->getDomain().'|'.$request->ip());
         }
 
         throw new RuntimeException('Unable to generate the request signature. Route unavailable.');
@@ -232,7 +183,7 @@ class ThrottleRequests
      * @param  string  $key
      * @param  int  $maxAttempts
      * @param  callable|null  $responseCallback
-     * @return \Illuminate\Http\Exceptions\ThrottleRequestsException|\Illuminate\Http\Exceptions\HttpResponseException
+     * @return \Illuminate\Http\Exceptions\ThrottleRequestsException
      */
     protected function buildException($request, $key, $maxAttempts, $responseCallback = null)
     {
@@ -245,8 +196,8 @@ class ThrottleRequests
         );
 
         return is_callable($responseCallback)
-            ? new HttpResponseException($responseCallback($request, $headers))
-            : new ThrottleRequestsException('Too Many Attempts.', null, $headers);
+                    ? new HttpResponseException($responseCallback($request, $headers))
+                    : new ThrottleRequestsException('Too Many Attempts.', null, $headers);
     }
 
     /**
@@ -263,6 +214,7 @@ class ThrottleRequests
     /**
      * Add the limit header information to the given response.
      *
+     * @param  \Symfony\Component\HttpFoundation\Response  $response
      * @param  int  $maxAttempts
      * @param  int  $remainingAttempts
      * @param  int|null  $retryAfter
@@ -283,12 +235,13 @@ class ThrottleRequests
      * @param  int  $maxAttempts
      * @param  int  $remainingAttempts
      * @param  int|null  $retryAfter
+     * @param  \Symfony\Component\HttpFoundation\Response|null  $response
      * @return array
      */
     protected function getHeaders($maxAttempts,
-        $remainingAttempts,
-        $retryAfter = null,
-        ?Response $response = null)
+                                  $remainingAttempts,
+                                  $retryAfter = null,
+                                  ?Response $response = null)
     {
         if ($response &&
             ! is_null($response->headers->get('X-RateLimit-Remaining')) &&
@@ -320,26 +273,5 @@ class ThrottleRequests
     protected function calculateRemainingAttempts($key, $maxAttempts, $retryAfter = null)
     {
         return is_null($retryAfter) ? $this->limiter->retriesLeft($key, $maxAttempts) : 0;
-    }
-
-    /**
-     * Format the given identifier based on the configured hashing settings.
-     *
-     * @param  string  $value
-     * @return string
-     */
-    private function formatIdentifier($value)
-    {
-        return self::$shouldHashKeys ? sha1($value) : $value;
-    }
-
-    /**
-     * Specify whether rate limiter keys should be hashed.
-     *
-     * @return void
-     */
-    public static function shouldHashKeys(bool $shouldHashKeys = true)
-    {
-        self::$shouldHashKeys = $shouldHashKeys;
     }
 }

@@ -10,6 +10,20 @@ class DurationLimiterBuilder
     use InteractsWithTime;
 
     /**
+     * The Redis connection.
+     *
+     * @var \Illuminate\Redis\Connections\Connection
+     */
+    public $connection;
+
+    /**
+     * The name of the lock.
+     *
+     * @var string
+     */
+    public $name;
+
+    /**
      * The maximum number of locks that can be obtained per time window.
      *
      * @var int
@@ -31,22 +45,16 @@ class DurationLimiterBuilder
     public $timeout = 3;
 
     /**
-     * The number of milliseconds to wait between attempts to acquire the lock.
-     *
-     * @var int
-     */
-    public $sleep = 750;
-
-    /**
      * Create a new builder instance.
      *
-     * @param  \Illuminate\Redis\Connections\Connection  $connection  The Redis connection.
-     * @param  string  $name  The name of the lock.
+     * @param  \Illuminate\Redis\Connections\Connection  $connection
+     * @param  string  $name
+     * @return void
      */
-    public function __construct(
-        public $connection,
-        public $name,
-    ) {
+    public function __construct($connection, $name)
+    {
+        $this->name = $name;
+        $this->connection = $connection;
     }
 
     /**
@@ -89,31 +97,20 @@ class DurationLimiterBuilder
     }
 
     /**
-     * The number of milliseconds to wait between lock acquisition attempts.
-     *
-     * @param  int  $sleep
-     * @return $this
-     */
-    public function sleep($sleep)
-    {
-        $this->sleep = $sleep;
-
-        return $this;
-    }
-
-    /**
      * Execute the given callback if a lock is obtained, otherwise call the failure callback.
      *
+     * @param  callable  $callback
+     * @param  callable|null  $failure
      * @return mixed
      *
      * @throws \Illuminate\Contracts\Redis\LimiterTimeoutException
      */
-    public function then(callable $callback, ?callable $failure = null)
+    public function then(callable $callback, callable $failure = null)
     {
         try {
             return (new DurationLimiter(
                 $this->connection, $this->name, $this->maxLocks, $this->decay
-            ))->block($this->timeout, $callback, $this->sleep);
+            ))->block($this->timeout, $callback);
         } catch (LimiterTimeoutException $e) {
             if ($failure) {
                 return $failure($e);

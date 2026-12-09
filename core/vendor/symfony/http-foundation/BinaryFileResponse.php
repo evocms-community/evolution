@@ -32,25 +32,27 @@ class BinaryFileResponse extends Response
         'x-lighttpd-send-file' => 'X-LIGHTTPD-send-file',
     ];
 
-    protected static bool $trustXSendfileTypeHeader = false;
+    protected static $trustXSendfileTypeHeader = false;
 
-    protected File $file;
-    protected ?\SplTempFileObject $tempFileObject = null;
-    protected int $offset = 0;
-    protected int $maxlen = -1;
-    protected bool $deleteFileAfterSend = false;
-    protected int $chunkSize = 16 * 1024;
+    /**
+     * @var File
+     */
+    protected $file;
+    protected $offset = 0;
+    protected $maxlen = -1;
+    protected $deleteFileAfterSend = false;
+    protected $chunkSize = 16 * 1024;
 
     /**
      * @param \SplFileInfo|string $file               The file to stream
-     * @param int                 $status             The response status code (200 "OK" by default)
+     * @param int                 $status             The response status code
      * @param array               $headers            An array of response headers
      * @param bool                $public             Files are public by default
      * @param string|null         $contentDisposition The type of Content-Disposition to set automatically with the filename
      * @param bool                $autoEtag           Whether the ETag header should be automatically set
      * @param bool                $autoLastModified   Whether the Last-Modified header should be automatically set
      */
-    public function __construct(\SplFileInfo|string $file, int $status = 200, array $headers = [], bool $public = true, ?string $contentDisposition = null, bool $autoEtag = false, bool $autoLastModified = true)
+    public function __construct($file, int $status = 200, array $headers = [], bool $public = true, ?string $contentDisposition = null, bool $autoEtag = false, bool $autoLastModified = true)
     {
         parent::__construct(null, $status, $headers);
 
@@ -62,26 +64,45 @@ class BinaryFileResponse extends Response
     }
 
     /**
+     * @param \SplFileInfo|string $file               The file to stream
+     * @param int                 $status             The response status code
+     * @param array               $headers            An array of response headers
+     * @param bool                $public             Files are public by default
+     * @param string|null         $contentDisposition The type of Content-Disposition to set automatically with the filename
+     * @param bool                $autoEtag           Whether the ETag header should be automatically set
+     * @param bool                $autoLastModified   Whether the Last-Modified header should be automatically set
+     *
+     * @return static
+     *
+     * @deprecated since Symfony 5.2, use __construct() instead.
+     */
+    public static function create($file = null, int $status = 200, array $headers = [], bool $public = true, ?string $contentDisposition = null, bool $autoEtag = false, bool $autoLastModified = true)
+    {
+        trigger_deprecation('symfony/http-foundation', '5.2', 'The "%s()" method is deprecated, use "new %s()" instead.', __METHOD__, static::class);
+
+        return new static($file, $status, $headers, $public, $contentDisposition, $autoEtag, $autoLastModified);
+    }
+
+    /**
      * Sets the file to stream.
+     *
+     * @param \SplFileInfo|string $file The file to stream
      *
      * @return $this
      *
      * @throws FileException
      */
-    public function setFile(\SplFileInfo|string $file, ?string $contentDisposition = null, bool $autoEtag = false, bool $autoLastModified = true): static
+    public function setFile($file, ?string $contentDisposition = null, bool $autoEtag = false, bool $autoLastModified = true)
     {
-        $isTemporaryFile = $file instanceof \SplTempFileObject;
-        $this->tempFileObject = $isTemporaryFile ? $file : null;
-
         if (!$file instanceof File) {
             if ($file instanceof \SplFileInfo) {
-                $file = new File($file->getPathname(), !$isTemporaryFile);
+                $file = new File($file->getPathname());
             } else {
-                $file = new File($file);
+                $file = new File((string) $file);
             }
         }
 
-        if (!$file->isReadable() && !$isTemporaryFile) {
+        if (!$file->isReadable()) {
             throw new FileException('File must be readable.');
         }
 
@@ -91,7 +112,7 @@ class BinaryFileResponse extends Response
             $this->setAutoEtag();
         }
 
-        if ($autoLastModified && !$isTemporaryFile) {
+        if ($autoLastModified) {
             $this->setAutoLastModified();
         }
 
@@ -104,8 +125,10 @@ class BinaryFileResponse extends Response
 
     /**
      * Gets the file.
+     *
+     * @return File
      */
-    public function getFile(): File
+    public function getFile()
     {
         return $this->file;
     }
@@ -115,10 +138,10 @@ class BinaryFileResponse extends Response
      *
      * @return $this
      */
-    public function setChunkSize(int $chunkSize): static
+    public function setChunkSize(int $chunkSize): self
     {
-        if ($chunkSize < 1) {
-            throw new \InvalidArgumentException('The chunk size of a BinaryFileResponse cannot be less than 1.');
+        if ($chunkSize < 1 || $chunkSize > \PHP_INT_MAX) {
+            throw new \LogicException('The chunk size of a BinaryFileResponse cannot be less than 1 or greater than PHP_INT_MAX.');
         }
 
         $this->chunkSize = $chunkSize;
@@ -131,9 +154,9 @@ class BinaryFileResponse extends Response
      *
      * @return $this
      */
-    public function setAutoLastModified(): static
+    public function setAutoLastModified()
     {
-        $this->setLastModified(\DateTimeImmutable::createFromFormat('U', $this->tempFileObject ? time() : $this->file->getMTime()));
+        $this->setLastModified(\DateTime::createFromFormat('U', $this->file->getMTime()));
 
         return $this;
     }
@@ -143,9 +166,9 @@ class BinaryFileResponse extends Response
      *
      * @return $this
      */
-    public function setAutoEtag(): static
+    public function setAutoEtag()
     {
-        $this->setEtag(base64_encode(hash_file('xxh128', $this->file->getPathname(), true)));
+        $this->setEtag(base64_encode(hash_file('sha256', $this->file->getPathname(), true)));
 
         return $this;
     }
@@ -159,19 +182,19 @@ class BinaryFileResponse extends Response
      *
      * @return $this
      */
-    public function setContentDisposition(string $disposition, string $filename = '', string $filenameFallback = ''): static
+    public function setContentDisposition(string $disposition, string $filename = '', string $filenameFallback = '')
     {
         if ('' === $filename) {
             $filename = $this->file->getFilename();
         }
 
-        if ('' === $filenameFallback && (!preg_match('/^[\x20-\x7e]*$/D', $filename) || str_contains($filename, '%'))) {
+        if ('' === $filenameFallback && (!preg_match('/^[\x20-\x7e]*$/', $filename) || str_contains($filename, '%'))) {
             $encoding = mb_detect_encoding($filename, null, true) ?: '8bit';
 
             for ($i = 0, $filenameLength = mb_strlen($filename, $encoding); $i < $filenameLength; ++$i) {
                 $char = mb_substr($filename, $i, 1, $encoding);
 
-                if ('%' === $char || \ord($char[0]) < 32 || \ord($char[0]) > 126) {
+                if ('%' === $char || \ord($char) < 32 || \ord($char) > 126) {
                     $filenameFallback .= '_';
                 } else {
                     $filenameFallback .= $char;
@@ -185,9 +208,12 @@ class BinaryFileResponse extends Response
         return $this;
     }
 
-    public function prepare(Request $request): static
+    /**
+     * {@inheritdoc}
+     */
+    public function prepare(Request $request)
     {
-        if (!$this->isSuccessful() || $this->isEmpty()) {
+        if ($this->isInformational() || $this->isEmpty()) {
             parent::prepare($request);
 
             $this->maxlen = 0;
@@ -196,12 +222,7 @@ class BinaryFileResponse extends Response
         }
 
         if (!$this->headers->has('Content-Type')) {
-            $mimeType = null;
-            if (!$this->tempFileObject) {
-                $mimeType = $this->file->getMimeType();
-            }
-
-            $this->headers->set('Content-Type', $mimeType ?: 'application/octet-stream');
+            $this->headers->set('Content-Type', $this->file->getMimeType() ?: 'application/octet-stream');
         }
 
         parent::prepare($request);
@@ -209,9 +230,7 @@ class BinaryFileResponse extends Response
         $this->offset = 0;
         $this->maxlen = -1;
 
-        if ($this->tempFileObject) {
-            $fileSize = $this->tempFileObject->fstat()['size'];
-        } elseif (false === $fileSize = $this->file->getSize()) {
+        if (false === $fileSize = $this->file->getSize()) {
             return $this;
         }
         $this->headers->remove('Transfer-Encoding');
@@ -242,7 +261,7 @@ class BinaryFileResponse extends Response
                 $parts = HeaderUtils::split($request->headers->get('X-Accel-Mapping'), ',=');
                 foreach ($parts as $part) {
                     [$pathPrefix, $location] = $part;
-                    if (str_starts_with($path, $pathPrefix)) {
+                    if (substr($path, 0, \strlen($pathPrefix)) === $pathPrefix) {
                         $path = $location.substr($path, \strlen($pathPrefix));
                         // Only set X-Accel-Redirect header if a valid URI can be produced
                         // as nginx does not serve arbitrary file paths.
@@ -260,15 +279,13 @@ class BinaryFileResponse extends Response
             if (!$request->headers->has('If-Range') || $this->hasValidIfRangeHeader($request->headers->get('If-Range'))) {
                 $range = $request->headers->get('Range');
 
-                if (preg_match('/^bytes=(\d*)-(\d*)$/i', $range, $matches) && ('' !== $matches[1] || '' !== $matches[2])) {
-                    $start = $matches[1];
-                    $end = $matches[2];
+                if (str_starts_with($range, 'bytes=')) {
+                    [$start, $end] = explode('-', substr($range, 6), 2) + [1 => 0];
 
                     $end = ('' === $end) ? $fileSize - 1 : (int) $end;
 
                     if ('' === $start) {
-                        // a suffix longer than the file selects the whole file, see RFC 9110 section 14.1.2
-                        $start = max(0, $fileSize - $end);
+                        $start = $fileSize - $end;
                         $end = $fileSize - 1;
                     } else {
                         $start = (int) $start;
@@ -278,13 +295,13 @@ class BinaryFileResponse extends Response
                         $end = min($end, $fileSize - 1);
                         if ($start < 0 || $start > $end) {
                             $this->setStatusCode(416);
-                            $this->headers->set('Content-Range', \sprintf('bytes */%s', $fileSize));
-                        } else {
+                            $this->headers->set('Content-Range', sprintf('bytes */%s', $fileSize));
+                        } elseif ($end - $start < $fileSize - 1) {
                             $this->maxlen = $end < $fileSize ? $end - $start + 1 : -1;
                             $this->offset = $start;
 
                             $this->setStatusCode(206);
-                            $this->headers->set('Content-Range', \sprintf('bytes %s-%s/%s', $start, $end, $fileSize));
+                            $this->headers->set('Content-Range', sprintf('bytes %s-%s/%s', $start, $end, $fileSize));
                             $this->headers->set('Content-Length', $end - $start + 1);
                         }
                     }
@@ -312,11 +329,14 @@ class BinaryFileResponse extends Response
         return $lastModified->format('D, d M Y H:i:s').' GMT' === $header;
     }
 
-    public function sendContent(): static
+    /**
+     * {@inheritdoc}
+     */
+    public function sendContent()
     {
         try {
             if (!$this->isSuccessful()) {
-                return $this;
+                return parent::sendContent();
             }
 
             if (0 === $this->maxlen) {
@@ -324,25 +344,19 @@ class BinaryFileResponse extends Response
             }
 
             $out = fopen('php://output', 'w');
-
-            if ($this->tempFileObject) {
-                $file = $this->tempFileObject;
-                $file->rewind();
-            } else {
-                $file = new \SplFileObject($this->file->getPathname(), 'r');
-            }
+            $file = fopen($this->file->getPathname(), 'r');
 
             ignore_user_abort(true);
 
             if (0 !== $this->offset) {
-                $file->fseek($this->offset);
+                fseek($file, $this->offset);
             }
 
             $length = $this->maxlen;
-            while ($length && !$file->eof()) {
+            while ($length && !feof($file)) {
                 $read = $length > $this->chunkSize || 0 > $length ? $this->chunkSize : $length;
 
-                if (false === $data = $file->fread($read)) {
+                if (false === $data = fread($file, $read)) {
                     break;
                 }
                 while ('' !== $data) {
@@ -358,8 +372,9 @@ class BinaryFileResponse extends Response
             }
 
             fclose($out);
+            fclose($file);
         } finally {
-            if (null === $this->tempFileObject && $this->deleteFileAfterSend && is_file($this->file->getPathname())) {
+            if ($this->deleteFileAfterSend && is_file($this->file->getPathname())) {
                 unlink($this->file->getPathname());
             }
         }
@@ -368,9 +383,11 @@ class BinaryFileResponse extends Response
     }
 
     /**
+     * {@inheritdoc}
+     *
      * @throws \LogicException when the content is not null
      */
-    public function setContent(?string $content): static
+    public function setContent(?string $content)
     {
         if (null !== $content) {
             throw new \LogicException('The content cannot be set on a BinaryFileResponse instance.');
@@ -379,7 +396,10 @@ class BinaryFileResponse extends Response
         return $this;
     }
 
-    public function getContent(): string|false
+    /**
+     * {@inheritdoc}
+     */
+    public function getContent()
     {
         return false;
     }
@@ -387,7 +407,7 @@ class BinaryFileResponse extends Response
     /**
      * Trust X-Sendfile-Type header.
      */
-    public static function trustXSendfileTypeHeader(): void
+    public static function trustXSendfileTypeHeader()
     {
         self::$trustXSendfileTypeHeader = true;
     }
@@ -398,7 +418,7 @@ class BinaryFileResponse extends Response
      *
      * @return $this
      */
-    public function deleteFileAfterSend(bool $shouldDelete = true): static
+    public function deleteFileAfterSend(bool $shouldDelete = true)
     {
         $this->deleteFileAfterSend = $shouldDelete;
 

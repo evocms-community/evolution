@@ -3,19 +3,16 @@
 namespace Illuminate\Http;
 
 use Illuminate\Contracts\Support\MessageProvider;
-use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Session\Store as SessionStore;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\ForwardsCalls;
 use Illuminate\Support\Traits\Macroable;
-use Illuminate\Support\Uri;
 use Illuminate\Support\ViewErrorBag;
-use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\File\UploadedFile as SymfonyUploadedFile;
 use Symfony\Component\HttpFoundation\RedirectResponse as BaseRedirectResponse;
 
-class RedirectResponse extends BaseRedirectResponse implements Responsable
+class RedirectResponse extends BaseRedirectResponse
 {
     use ForwardsCalls, ResponseTrait, Macroable {
         Macroable::__call as macroCall;
@@ -54,14 +51,30 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
     }
 
     /**
-     * Flash an array of input to the session.
+     * Add multiple cookies to the response.
      *
+     * @param  array  $cookies
      * @return $this
      */
-    public function withInput(?array $input = null)
+    public function withCookies(array $cookies)
+    {
+        foreach ($cookies as $cookie) {
+            $this->headers->setCookie($cookie);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Flash an array of input to the session.
+     *
+     * @param  array|null  $input
+     * @return $this
+     */
+    public function withInput(array $input = null)
     {
         $this->session->flashInput($this->removeFilesFromInput(
-            $input ?? $this->request->input()
+            ! is_null($input) ? $input : $this->request->input()
         ));
 
         return $this;
@@ -70,6 +83,7 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
     /**
      * Remove all uploaded files form the given input array.
      *
+     * @param  array  $input
      * @return array
      */
     protected function removeFilesFromInput(array $input)
@@ -155,7 +169,7 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
     public function withFragment($fragment)
     {
         return $this->withoutFragment()
-            ->setTargetUrl($this->getTargetUrl().'#'.Str::after($fragment, '#'));
+                ->setTargetUrl($this->getTargetUrl().'#'.Str::after($fragment, '#'));
     }
 
     /**
@@ -166,37 +180,6 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
     public function withoutFragment()
     {
         return $this->setTargetUrl(Str::before($this->getTargetUrl(), '#'));
-    }
-
-    /**
-     * Enforce that the redirect target must have the same host as the current request.
-     */
-    public function enforceSameOrigin(
-        string $fallback,
-        bool $validateScheme = true,
-        bool $validatePort = true,
-    ): static {
-        if (preg_match('/[\\\\\x00-\x20\x7F]/', $this->targetUrl)) {
-            return $this->setTargetUrl($fallback);
-        }
-
-        try {
-            $target = Uri::of($this->targetUrl);
-        } catch (InvalidArgumentException) {
-            return $this->setTargetUrl($fallback);
-        }
-
-        $current = Uri::of($this->request->getSchemeAndHttpHost());
-
-        if ($target->host() !== $current->host() ||
-            ($validateScheme && $target->scheme() !== $current->scheme()) ||
-            ($validatePort && $target->port() !== $current->port())) {
-            return $this->setTargetUrl($fallback);
-        }
-
-        return $this->setTargetUrl(
-            (string) $target->withUser(null)->withHost($current->host())
-        );
     }
 
     /**
@@ -222,13 +205,12 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
     /**
      * Set the request instance.
      *
-     * @return $this
+     * @param  \Illuminate\Http\Request  $request
+     * @return void
      */
     public function setRequest(Request $request)
     {
         $this->request = $request;
-
-        return $this;
     }
 
     /**
@@ -245,24 +227,11 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
      * Set the session store instance.
      *
      * @param  \Illuminate\Session\Store  $session
-     * @return $this
+     * @return void
      */
     public function setSession(SessionStore $session)
     {
         $this->session = $session;
-
-        return $this;
-    }
-
-    /**
-     * Create an HTTP response that represents the object.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return $this
-     */
-    public function toResponse(mixed $request): static
-    {
-        return $this;
     }
 
     /**
@@ -280,7 +249,7 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
             return $this->macroCall($method, $parameters);
         }
 
-        if (str_starts_with($method, 'with')) {
+        if (Str::startsWith($method, 'with')) {
             return $this->with(Str::snake(substr($method, 4)), $parameters[0]);
         }
 

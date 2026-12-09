@@ -12,6 +12,7 @@
 namespace Symfony\Component\VarDumper\Dumper\ContextProvider;
 
 use Symfony\Component\ErrorHandler\ErrorRenderer\FileLinkFormatter;
+use Symfony\Component\HttpKernel\Debug\FileLinkFormatter as LegacyFileLinkFormatter;
 use Symfony\Component\VarDumper\Cloner\VarCloner;
 use Symfony\Component\VarDumper\Dumper\HtmlDumper;
 use Symfony\Component\VarDumper\VarDumper;
@@ -25,12 +26,17 @@ use Twig\Template;
  */
 final class SourceContextProvider implements ContextProviderInterface
 {
-    public function __construct(
-        private ?string $charset = null,
-        private ?string $projectDir = null,
-        private ?FileLinkFormatter $fileLinkFormatter = null,
-        private int $limit = 9,
-    ) {
+    private int $limit;
+    private ?string $charset;
+    private ?string $projectDir;
+    private FileLinkFormatter|LegacyFileLinkFormatter|null $fileLinkFormatter;
+
+    public function __construct(?string $charset = null, ?string $projectDir = null, FileLinkFormatter|LegacyFileLinkFormatter|null $fileLinkFormatter = null, int $limit = 9)
+    {
+        $this->charset = $charset;
+        $this->projectDir = $projectDir;
+        $this->fileLinkFormatter = $fileLinkFormatter;
+        $this->limit = $limit;
     }
 
     public function getContext(): ?array
@@ -107,11 +113,6 @@ final class SourceContextProvider implements ContextProviderInterface
 
     private function htmlEncode(string $s): string
     {
-        // skip HtmlDumper for printable ASCII contents (same output but much faster)
-        if (preg_match('/^[\x20-\x7E]*+$/D', $s)) {
-            return htmlspecialchars($s, \ENT_QUOTES, 'UTF-8');
-        }
-
         $html = '';
 
         $dumper = new HtmlDumper(static function ($line) use (&$html) { $html .= $line; }, $this->charset);

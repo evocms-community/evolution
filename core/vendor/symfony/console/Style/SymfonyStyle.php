@@ -15,27 +15,19 @@ use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Helper;
-use Symfony\Component\Console\Helper\OutputWrapper;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Helper\SymfonyQuestionHelper;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Helper\TableCell;
 use Symfony\Component\Console\Helper\TableSeparator;
-use Symfony\Component\Console\Helper\TreeHelper;
-use Symfony\Component\Console\Helper\TreeNode;
-use Symfony\Component\Console\Helper\TreeStyle;
-use Symfony\Component\Console\Input\File\InputFile;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
-use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Output\TrimmedBufferOutput;
 use Symfony\Component\Console\Question\ChoiceQuestion;
 use Symfony\Component\Console\Question\ConfirmationQuestion;
-use Symfony\Component\Console\Question\FileQuestion;
 use Symfony\Component\Console\Question\Question;
 use Symfony\Component\Console\Terminal;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Output decorator helpers for the Symfony Style Guide.
@@ -46,28 +38,30 @@ class SymfonyStyle extends OutputStyle
 {
     public const MAX_LINE_LENGTH = 120;
 
-    private SymfonyQuestionHelper $questionHelper;
-    private ProgressBar $progressBar;
-    private int $lineLength;
-    private TrimmedBufferOutput $bufferedOutput;
+    private $input;
+    private $output;
+    private $questionHelper;
+    private $progressBar;
+    private $lineLength;
+    private $bufferedOutput;
 
-    public function __construct(
-        private InputInterface $input,
-        private OutputInterface $output,
-        private ?EventDispatcherInterface $dispatcher = null,
-    ) {
+    public function __construct(InputInterface $input, OutputInterface $output)
+    {
+        $this->input = $input;
         $this->bufferedOutput = new TrimmedBufferOutput(\DIRECTORY_SEPARATOR === '\\' ? 4 : 2, $output->getVerbosity(), false, clone $output->getFormatter());
         // Windows cmd wraps lines as soon as the terminal width is reached, whether there are following chars or not.
         $width = (new Terminal())->getWidth() ?: self::MAX_LINE_LENGTH;
         $this->lineLength = min($width - (int) (\DIRECTORY_SEPARATOR === '\\'), self::MAX_LINE_LENGTH);
 
-        parent::__construct($output);
+        parent::__construct($this->output = $output);
     }
 
     /**
      * Formats a message as a block of text.
+     *
+     * @param string|array $messages The message to write in the block
      */
-    public function block(string|array $messages, ?string $type = null, ?string $style = null, string $prefix = ' ', bool $padding = false, bool $escape = true): void
+    public function block($messages, ?string $type = null, ?string $style = null, string $prefix = ' ', bool $padding = false, bool $escape = true)
     {
         $messages = \is_array($messages) ? array_values($messages) : [$messages];
 
@@ -76,132 +70,123 @@ class SymfonyStyle extends OutputStyle
         $this->newLine();
     }
 
-    public function title(string $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function title(string $message)
     {
         $this->autoPrependBlock();
         $this->writeln([
-            \sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
-            \sprintf('<comment>%s</>', str_repeat('=', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
+            sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
+            sprintf('<comment>%s</>', str_repeat('=', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
         ]);
         $this->newLine();
     }
 
-    public function section(string $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function section(string $message)
     {
         $this->autoPrependBlock();
         $this->writeln([
-            \sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
-            \sprintf('<comment>%s</>', str_repeat('-', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
+            sprintf('<comment>%s</>', OutputFormatter::escapeTrailingBackslash($message)),
+            sprintf('<comment>%s</>', str_repeat('-', Helper::width(Helper::removeDecoration($this->getFormatter(), $message)))),
         ]);
         $this->newLine();
     }
 
-    public function listing(array $elements): void
+    /**
+     * {@inheritdoc}
+     */
+    public function listing(array $elements)
     {
         $this->autoPrependText();
-        $elements = array_map(static fn ($element) => \sprintf(' * %s', $element), $elements);
+        $elements = array_map(function ($element) {
+            return sprintf(' * %s', $element);
+        }, $elements);
 
         $this->writeln($elements);
         $this->newLine();
     }
 
-    public function text(string|array $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function text($message)
     {
         $this->autoPrependText();
 
         $messages = \is_array($message) ? array_values($message) : [$message];
         foreach ($messages as $message) {
-            $this->writeln(\sprintf(' %s', $message));
+            $this->writeln(sprintf(' %s', $message));
         }
     }
 
     /**
      * Formats a command comment.
+     *
+     * @param string|array $message
      */
-    public function comment(string|array $message): void
+    public function comment($message)
     {
         $this->block($message, null, null, '<fg=default;bg=default> // </>', false, false);
     }
 
-    public function success(string|array $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function success($message)
     {
         $this->block($message, 'OK', 'fg=black;bg=green', ' ', true);
     }
 
-    public function error(string|array $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function error($message)
     {
         $this->block($message, 'ERROR', 'fg=white;bg=red', ' ', true);
     }
 
-    public function warning(string|array $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function warning($message)
     {
         $this->block($message, 'WARNING', 'fg=black;bg=yellow', ' ', true);
     }
 
-    public function note(string|array $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function note($message)
     {
         $this->block($message, 'NOTE', 'fg=yellow', ' ! ');
     }
 
     /**
      * Formats an info message.
+     *
+     * @param string|array $message
      */
-    public function info(string|array $message): void
+    public function info($message)
     {
         $this->block($message, 'INFO', 'fg=green', ' ', true);
     }
 
-    public function caution(string|array $message): void
+    /**
+     * {@inheritdoc}
+     */
+    public function caution($message)
     {
         $this->block($message, 'CAUTION', 'fg=white;bg=red', ' ! ', true);
     }
 
     /**
-     * Formats a message as an outlined block of text.
-     *
-     * Unlike block(), this renders colored borders instead of colored backgrounds,
-     * improving readability across terminal color schemes.
+     * {@inheritdoc}
      */
-    public function outlineBlock(string|array $messages, ?string $type = null, ?string $style = null, bool $padding = true, bool $escape = true): void
-    {
-        $messages = \is_array($messages) ? array_values($messages) : [$messages];
-
-        $this->autoPrependBlock();
-        $this->writeln($this->createOutlineBlock($messages, $type, $style, $padding, $escape));
-        $this->newLine();
-    }
-
-    public function outlineSuccess(string|array $message): void
-    {
-        $this->outlineBlock($message, '✅ Success', 'fg=green');
-    }
-
-    public function outlineError(string|array $message): void
-    {
-        $this->outlineBlock($message, '❌ Error', 'fg=red');
-    }
-
-    public function outlineWarning(string|array $message): void
-    {
-        $this->outlineBlock($message, '⚠️ Warning', 'fg=yellow');
-    }
-
-    public function outlineNote(string|array $message): void
-    {
-        $this->outlineBlock($message, '📝 Note', 'fg=blue');
-    }
-
-    public function outlineInfo(string|array $message): void
-    {
-        $this->outlineBlock($message, 'ℹ️ Info', 'fg=green');
-    }
-
-    public function outlineCaution(string|array $message): void
-    {
-        $this->outlineBlock($message, '🚨 Caution', 'fg=red');
-    }
-
-    public function table(array $headers, array $rows): void
+    public function table(array $headers, array $rows)
     {
         $this->createTable()
             ->setHeaders($headers)
@@ -215,7 +200,7 @@ class SymfonyStyle extends OutputStyle
     /**
      * Formats a horizontal table.
      */
-    public function horizontalTable(array $headers, array $rows): void
+    public function horizontalTable(array $headers, array $rows)
     {
         $this->createTable()
             ->setHorizontal(true)
@@ -234,8 +219,10 @@ class SymfonyStyle extends OutputStyle
      * * 'A title'
      * * ['key' => 'value']
      * * new TableSeparator()
+     *
+     * @param string|array|TableSeparator ...$list
      */
-    public function definitionList(string|array|TableSeparator ...$list): void
+    public function definitionList(...$list)
     {
         $headers = [];
         $row = [];
@@ -260,7 +247,10 @@ class SymfonyStyle extends OutputStyle
         $this->horizontalTable($headers, [$row]);
     }
 
-    public function ask(string $question, ?string $default = null, ?callable $validator = null): mixed
+    /**
+     * {@inheritdoc}
+     */
+    public function ask(string $question, ?string $default = null, ?callable $validator = null)
     {
         $question = new Question($question, $default);
         $question->setValidator($validator);
@@ -268,7 +258,10 @@ class SymfonyStyle extends OutputStyle
         return $this->askQuestion($question);
     }
 
-    public function askHidden(string $question, ?callable $validator = null): mixed
+    /**
+     * {@inheritdoc}
+     */
+    public function askHidden(string $question, ?callable $validator = null)
     {
         $question = new Question($question);
 
@@ -278,66 +271,59 @@ class SymfonyStyle extends OutputStyle
         return $this->askQuestion($question);
     }
 
-    public function confirm(string $question, bool $default = true): bool
+    /**
+     * {@inheritdoc}
+     */
+    public function confirm(string $question, bool $default = true)
     {
         return $this->askQuestion(new ConfirmationQuestion($question, $default));
     }
 
-    public function choice(string $question, array $choices, mixed $default = null, bool $multiSelect = false): mixed
+    /**
+     * {@inheritdoc}
+     */
+    public function choice(string $question, array $choices, $default = null)
     {
         if (null !== $default) {
             $values = array_flip($choices);
             $default = $values[$default] ?? $default;
         }
 
-        $questionChoice = new ChoiceQuestion($question, $choices, $default);
-        $questionChoice->setMultiselect($multiSelect);
-
-        return $this->askQuestion($questionChoice);
-    }
-
-    public function askFile(string $question): ?InputFile
-    {
-        return $this->askQuestion(new FileQuestion($question));
+        return $this->askQuestion(new ChoiceQuestion($question, $choices, $default));
     }
 
     /**
-     * @return InputFile[] The files provided by the user, e.g. by dragging and dropping several
-     *                     files at once or by pasting space-separated paths
+     * {@inheritdoc}
      */
-    public function askFiles(string $question): array
+    public function progressStart(int $max = 0)
     {
-        return $this->askQuestion(new FileQuestion($question, multiple: true));
-    }
-
-    /**
-     * @param string|null $format
-     */
-    public function progressStart(int $max = 0 /* , ?string $format = null */): void
-    {
-        $format = 2 <= \func_num_args() ? func_get_arg(1) : null;
-        $this->progressBar = $this->createProgressBar($max, $format);
+        $this->progressBar = $this->createProgressBar($max);
         $this->progressBar->start();
     }
 
-    public function progressAdvance(int $step = 1): void
+    /**
+     * {@inheritdoc}
+     */
+    public function progressAdvance(int $step = 1)
     {
         $this->getProgressBar()->advance($step);
     }
 
-    public function progressFinish(): void
+    /**
+     * {@inheritdoc}
+     */
+    public function progressFinish()
     {
         $this->getProgressBar()->finish();
         $this->newLine(2);
-        unset($this->progressBar);
+        $this->progressBar = null;
     }
 
     /**
-     * @param string|null $format
+     * {@inheritdoc}
      */
-    public function createProgressBar(int $max = 0 /* , ?string $format = null */): ProgressBar
+    public function createProgressBar(int $max = 0)
     {
-        $format = 2 <= \func_num_args() ? func_get_arg(1) : null;
         $progressBar = parent::createProgressBar($max);
 
         if ('\\' !== \DIRECTORY_SEPARATOR || 'Hyper' === getenv('TERM_PROGRAM')) {
@@ -346,62 +332,46 @@ class SymfonyStyle extends OutputStyle
             $progressBar->setBarCharacter('▓'); // dark shade character \u2593
         }
 
-        if (null !== $format) {
-            $progressBar->setFormat($format);
-        }
-
         return $progressBar;
     }
 
     /**
      * @see ProgressBar::iterate()
-     *
-     * @template TKey
-     * @template TValue
-     *
-     * @param iterable<TKey, TValue> $iterable
-     * @param int|null               $max      Number of steps to complete the bar (0 if indeterminate), if null it will be inferred from $iterable
-     * @param string|null            $format   A ProgressBar format string (e.g. ' %current%/%max% [%bar%] %memory:6s%'); null uses the default format
-     *
-     * @return iterable<TKey, TValue>
      */
-    public function progressIterate(iterable $iterable, ?int $max = null /* , ?string $format = null */): iterable
+    public function progressIterate(iterable $iterable, ?int $max = null): iterable
     {
-        $format = 3 <= \func_num_args() ? func_get_arg(2) : null;
-        yield from $this->createProgressBar(0, $format)->iterate($iterable, $max);
+        yield from $this->createProgressBar()->iterate($iterable, $max);
 
         $this->newLine(2);
     }
 
-    public function askQuestion(Question $question): mixed
+    /**
+     * @return mixed
+     */
+    public function askQuestion(Question $question)
     {
         if ($this->input->isInteractive()) {
             $this->autoPrependBlock();
         }
 
-        $this->questionHelper ??= new SymfonyQuestionHelper($this->dispatcher);
+        if (!$this->questionHelper) {
+            $this->questionHelper = new SymfonyQuestionHelper();
+        }
 
         $answer = $this->questionHelper->ask($this->input, $this, $question);
 
         if ($this->input->isInteractive()) {
-            if ($this->output instanceof ConsoleSectionOutput) {
-                // add the new line of the `return` to submit the input to ConsoleSectionOutput, because ConsoleSectionOutput is holding all it's lines.
-                // this is relevant when a `ConsoleSectionOutput::clear` is called.
-                // the section already renders the prompt as a whole line, so an extra
-                // newLine() here would leave a doubled blank line below the answer; only
-                // keep the buffer in sync so autoPrependBlock() spaces the next block.
-                $this->output->addNewLineOfInputSubmit();
-                $this->bufferedOutput->write("\n\n");
-            } else {
-                $this->newLine();
-                $this->bufferedOutput->write("\n");
-            }
+            $this->newLine();
+            $this->bufferedOutput->write("\n");
         }
 
         return $answer;
     }
 
-    public function writeln(string|iterable $messages, int $type = self::OUTPUT_NORMAL): void
+    /**
+     * {@inheritdoc}
+     */
+    public function writeln($messages, int $type = self::OUTPUT_NORMAL)
     {
         if (!is_iterable($messages)) {
             $messages = [$messages];
@@ -413,7 +383,10 @@ class SymfonyStyle extends OutputStyle
         }
     }
 
-    public function write(string|iterable $messages, bool $newline = false, int $type = self::OUTPUT_NORMAL): void
+    /**
+     * {@inheritdoc}
+     */
+    public function write($messages, bool $newline = false, int $type = self::OUTPUT_NORMAL)
     {
         if (!is_iterable($messages)) {
             $messages = [$messages];
@@ -425,7 +398,10 @@ class SymfonyStyle extends OutputStyle
         }
     }
 
-    public function newLine(int $count = 1): void
+    /**
+     * {@inheritdoc}
+     */
+    public function newLine(int $count = 1)
     {
         parent::newLine($count);
         $this->bufferedOutput->write(str_repeat("\n", $count));
@@ -433,8 +409,10 @@ class SymfonyStyle extends OutputStyle
 
     /**
      * Returns a new instance which makes use of stderr if available.
+     *
+     * @return self
      */
-    public function getErrorStyle(): self
+    public function getErrorStyle()
     {
         return new self($this->input, $this->getErrorOutput());
     }
@@ -450,26 +428,11 @@ class SymfonyStyle extends OutputStyle
 
     private function getProgressBar(): ProgressBar
     {
-        return $this->progressBar
-            ?? throw new RuntimeException('The ProgressBar is not started.');
-    }
+        if (!$this->progressBar) {
+            throw new RuntimeException('The ProgressBar is not started.');
+        }
 
-    /**
-     * @param iterable<string, iterable|string|TreeNode> $nodes
-     */
-    public function tree(iterable $nodes, string $root = ''): void
-    {
-        $this->createTree($nodes, $root)->render();
-    }
-
-    /**
-     * @param iterable<string, iterable|string|TreeNode> $nodes
-     */
-    public function createTree(iterable $nodes, string $root = ''): TreeHelper
-    {
-        $output = $this->output instanceof ConsoleOutputInterface ? $this->output->section() : $this->output;
-
-        return TreeHelper::createTree($output, $root, $nodes, TreeStyle::default());
+        return $this->progressBar;
     }
 
     private function autoPrependBlock(): void
@@ -489,7 +452,7 @@ class SymfonyStyle extends OutputStyle
     {
         $fetched = $this->bufferedOutput->fetch();
         // Prepend new line if last char isn't EOL:
-        if ($fetched && !str_ends_with($fetched, "\n")) {
+        if (!str_ends_with($fetched, "\n")) {
             $this->newLine();
         }
     }
@@ -507,28 +470,23 @@ class SymfonyStyle extends OutputStyle
         $lines = [];
 
         if (null !== $type) {
-            $type = \sprintf('[%s] ', $type);
-            $indentLength = Helper::width($type);
+            $type = sprintf('[%s] ', $type);
+            $indentLength = \strlen($type);
             $lineIndentation = str_repeat(' ', $indentLength);
         }
 
         // wrap and add newlines for each element
-        $outputWrapper = new OutputWrapper();
         foreach ($messages as $key => $message) {
             if ($escape) {
                 $message = OutputFormatter::escape($message);
             }
 
-            $message = str_replace("\r\n", "\n", $message);
-
-            $lines = array_merge(
-                $lines,
-                explode("\n", $outputWrapper->wrap(
-                    $message,
-                    $this->lineLength - $prefixLength - $indentLength,
-                    "\n"
-                ))
-            );
+            $decorationLength = Helper::width($message) - Helper::width(Helper::removeDecoration($this->getFormatter(), $message));
+            $messageLineLength = min($this->lineLength - $prefixLength - $indentLength + $decorationLength, $this->lineLength);
+            $messageLines = explode(\PHP_EOL, wordwrap($message, $messageLineLength, \PHP_EOL, true));
+            foreach ($messageLines as $messageLine) {
+                $lines[] = $messageLine;
+            }
 
             if (\count($messages) > 1 && $key < \count($messages) - 1) {
                 $lines[] = '';
@@ -548,68 +506,13 @@ class SymfonyStyle extends OutputStyle
             }
 
             $line = $prefix.$line;
-            $paddingLength = max($this->lineLength - Helper::width(Helper::removeDecoration($this->getFormatter(), $line)), 0);
-
-            // ECH paints the trailing cells with the current background and CUF moves the cursor past
-            // them without writing characters, so most terminals trim them when copying the selection.
-            $line .= $style && $this->isDecorated() && 0 < $paddingLength
-                ? \sprintf("\e[%1\$dX\e[%1\$dC", $paddingLength)
-                : str_repeat(' ', $paddingLength);
+            $line .= str_repeat(' ', max($this->lineLength - Helper::width(Helper::removeDecoration($this->getFormatter(), $line)), 0));
 
             if ($style) {
-                $line = \sprintf('<%s>%s</>', $style, OutputFormatter::escapeTrailingBackslash($line));
+                $line = sprintf('<%s>%s</>', $style, $line);
             }
         }
 
         return $lines;
-    }
-
-    private function createOutlineBlock(array $messages, ?string $type = null, ?string $style = null, bool $padding = false, bool $escape = false): array
-    {
-        // Line format: ' │ '(3) + content($contentWidth) + ' │'(2) = lineLength
-        $contentWidth = $this->lineLength - 5;
-
-        $lines = [];
-        $outputWrapper = new OutputWrapper();
-
-        foreach ($messages as $key => $message) {
-            if ($escape) {
-                $message = OutputFormatter::escape($message);
-            }
-
-            $message = str_replace("\r\n", "\n", $message);
-            $lines = array_merge($lines, explode("\n", $outputWrapper->wrap($message, $contentWidth, "\n")));
-
-            if (\count($messages) > 1 && $key < \count($messages) - 1) {
-                $lines[] = '';
-            }
-        }
-
-        if ($padding) {
-            array_unshift($lines, '');
-            $lines[] = '';
-        }
-
-        $result = [];
-
-        // Top border: ' ┌─ Type ────┐' or ' ┌────┐' when no type
-        if (null !== $type) {
-            $line = ' ┌─ '.$type.' '.str_repeat('─', max(0, $this->lineLength - 6 - Helper::width($type))).'┐';
-        } else {
-            $line = ' ┌'.str_repeat('─', max(0, $this->lineLength - 3)).'┐';
-        }
-        $result[] = $style ? \sprintf('<%s>%s</>', $style, $line) : $line;
-
-        foreach ($lines as $line) {
-            $lineContentWidth = Helper::width(Helper::removeDecoration($this->getFormatter(), $line));
-            $padded = $line.str_repeat(' ', max($contentWidth - $lineContentWidth, 0));
-            $result[] = $style ? \sprintf('<%s> │ </>%s<%1$s> │</>', $style, OutputFormatter::escapeTrailingBackslash($padded)) : ' │ '.$padded.' │';
-        }
-
-        $borderDashes = str_repeat('─', max(0, $this->lineLength - 3));
-        $line = ' └'.$borderDashes.'┘';
-        $result[] = $style ? \sprintf('<%s>%s</>', $style, $line) : $line;
-
-        return $result;
     }
 }

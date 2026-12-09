@@ -15,78 +15,98 @@ use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
-use Symfony\Component\Console\Completion\Suggestion;
 use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
-use Symfony\Component\Console\Helper\CommandInvocation;
-use Symfony\Component\Console\Helper\DescriptorHelper;
-use Symfony\Component\Console\Helper\FormatterHelper;
-use Symfony\Component\Console\Helper\HelperInterface;
 use Symfony\Component\Console\Helper\HelperSet;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\BufferedOutput;
-use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Defines the name, arguments and options of a console command, and the code it runs.
+ * Base class for all commands.
  *
  * @author Fabien Potencier <fabien@symfony.com>
  */
-class Command implements SignalableCommandInterface
+class Command
 {
     // see https://tldp.org/LDP/abs/html/exitcodes.html
     public const SUCCESS = 0;
     public const FAILURE = 1;
     public const INVALID = 2;
 
-    private ?Application $application = null;
-    private ?string $name = null;
-    private ?string $processTitle = null;
-    private array $aliases = [];
-    private InputDefinition $definition;
-    private bool $hidden = false;
-    private string $help = '';
-    private string $description = '';
-    private ?InputDefinition $fullDefinition = null;
-    private bool $ignoreValidationErrors = false;
-    private ?InvokableCommand $code = null;
-    private array $synopsis = [];
-    private array $usages = [];
-    private ?HelperSet $helperSet = null;
+    /**
+     * @var string|null The default command name
+     */
+    protected static $defaultName;
+
+    /**
+     * @var string|null The default command description
+     */
+    protected static $defaultDescription;
+
+    private $application;
+    private $name;
+    private $processTitle;
+    private $aliases = [];
+    private $definition;
+    private $hidden = false;
+    private $help = '';
+    private $description = '';
+    private $fullDefinition;
+    private $ignoreValidationErrors = false;
+    private $code;
+    private $synopsis = [];
+    private $usages = [];
+    private $helperSet;
+
+    /**
+     * @return string|null
+     */
+    public static function getDefaultName()
+    {
+        $class = static::class;
+
+        if (\PHP_VERSION_ID >= 80000 && $attribute = (new \ReflectionClass($class))->getAttributes(AsCommand::class)) {
+            return $attribute[0]->newInstance()->name;
+        }
+
+        $r = new \ReflectionProperty($class, 'defaultName');
+
+        return $class === $r->class ? static::$defaultName : null;
+    }
+
+    public static function getDefaultDescription(): ?string
+    {
+        $class = static::class;
+
+        if (\PHP_VERSION_ID >= 80000 && $attribute = (new \ReflectionClass($class))->getAttributes(AsCommand::class)) {
+            return $attribute[0]->newInstance()->description;
+        }
+
+        $r = new \ReflectionProperty($class, 'defaultDescription');
+
+        return $class === $r->class ? static::$defaultDescription : null;
+    }
 
     /**
      * @param string|null $name The name of the command; passing null means it must be set in configure()
      *
      * @throws LogicException When the command name is empty
      */
-    public function __construct(?string $name = null, ?callable $code = null)
+    public function __construct(?string $name = null)
     {
         $this->definition = new InputDefinition();
 
-        $attribute = $this->getCommandAttribute($code);
-
-        if ($code) {
-            $this->setCode($code);
-        }
-
-        if (null !== $name ??= $attribute?->name) {
+        if (null === $name && null !== $name = static::getDefaultName()) {
             $aliases = explode('|', $name);
 
             if ('' === $name = array_shift($aliases)) {
                 $this->setHidden(true);
                 $name = array_shift($aliases);
             }
-
-            // we must not overwrite existing aliases, combine new ones with existing ones
-            $aliases = array_unique([
-                ...$this->aliases,
-                ...$aliases,
-            ]);
 
             $this->setAliases($aliases);
         }
@@ -96,29 +116,10 @@ class Command implements SignalableCommandInterface
         }
 
         if ('' === $this->description) {
-            $this->setDescription($attribute?->description ?? '');
-        }
-
-        if ('' === $this->help) {
-            $this->setHelp($attribute?->help ?? '');
-        }
-
-        foreach ($attribute?->usages ?? [] as $usage) {
-            $this->addUsage($usage);
-        }
-
-        if (!$code && \is_callable($this) && self::class === (new \ReflectionMethod($this, 'execute'))->class) {
-            $this->code = new InvokableCommand($this, $this(...));
+            $this->setDescription(static::getDefaultDescription() ?? '');
         }
 
         $this->configure();
-
-        if (!$this->code) {
-            // the options listed in the attribute come last, after configure(), which a command with code gets from InvokableCommand
-            foreach ($attribute->options ?? [] as $option) {
-                $this->definition->addOption($option);
-            }
-        }
     }
 
     /**
@@ -126,12 +127,12 @@ class Command implements SignalableCommandInterface
      *
      * This is mainly useful for the help command.
      */
-    public function ignoreValidationErrors(): void
+    public function ignoreValidationErrors()
     {
         $this->ignoreValidationErrors = true;
     }
 
-    public function setApplication(?Application $application): void
+    public function setApplication(?Application $application = null)
     {
         $this->application = $application;
         if ($application) {
@@ -143,23 +144,27 @@ class Command implements SignalableCommandInterface
         $this->fullDefinition = null;
     }
 
-    public function setHelperSet(HelperSet $helperSet): void
+    public function setHelperSet(HelperSet $helperSet)
     {
         $this->helperSet = $helperSet;
     }
 
     /**
      * Gets the helper set.
+     *
+     * @return HelperSet|null
      */
-    public function getHelperSet(): ?HelperSet
+    public function getHelperSet()
     {
         return $this->helperSet;
     }
 
     /**
      * Gets the application instance for this command.
+     *
+     * @return Application|null
      */
-    public function getApplication(): ?Application
+    public function getApplication()
     {
         return $this->application;
     }
@@ -169,8 +174,10 @@ class Command implements SignalableCommandInterface
      *
      * Override this to check for x or y and return false if the command cannot
      * run properly under the current conditions.
+     *
+     * @return bool
      */
-    public function isEnabled(): bool
+    public function isEnabled()
     {
         return true;
     }
@@ -178,7 +185,7 @@ class Command implements SignalableCommandInterface
     /**
      * Configures the current command.
      */
-    protected function configure(): void
+    protected function configure()
     {
     }
 
@@ -196,17 +203,8 @@ class Command implements SignalableCommandInterface
      *
      * @see setCode()
      */
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    protected function execute(InputInterface $input, OutputInterface $output)
     {
-        if (null !== $this->name && ($application = $this->getApplication()) && $application->all($this->name)) {
-            // a command with sub-commands and no code of its own lists them, like a bare namespace
-            $buffer = new BufferedOutput($output->getVerbosity(), $output->isDecorated(), $output->getFormatter());
-            (new DescriptorHelper())->describe($buffer, $application, ['namespace' => $this->name]);
-            ($output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output)->write($buffer->fetch(), false, OutputInterface::OUTPUT_RAW);
-
-            return 1;
-        }
-
         throw new LogicException('You must override the execute() method in the concrete command class.');
     }
 
@@ -217,7 +215,7 @@ class Command implements SignalableCommandInterface
      * This means that this is the only place where the command can
      * interactively ask for values of missing required arguments.
      */
-    protected function interact(InputInterface $input, OutputInterface $output): void
+    protected function interact(InputInterface $input, OutputInterface $output)
     {
     }
 
@@ -231,7 +229,7 @@ class Command implements SignalableCommandInterface
      * @see InputInterface::bind()
      * @see InputInterface::validate()
      */
-    protected function initialize(InputInterface $input, OutputInterface $output): void
+    protected function initialize(InputInterface $input, OutputInterface $output)
     {
     }
 
@@ -249,29 +247,18 @@ class Command implements SignalableCommandInterface
      * @see setCode()
      * @see execute()
      */
-    public function run(InputInterface $input, OutputInterface $output): int
+    public function run(InputInterface $input, OutputInterface $output)
     {
         // add the application arguments and options
         $this->mergeApplicationDefinition();
 
-        $inputDefinition = null;
-
         // bind the input against the command specific arguments/options
         try {
-            $inputDefinition = $this->getDefinition();
-            $input->bind($inputDefinition);
+            $input->bind($this->getDefinition());
         } catch (ExceptionInterface $e) {
             if (!$this->ignoreValidationErrors) {
                 throw $e;
             }
-        }
-
-        // The command name argument is often omitted when a command is executed directly with its run() method,
-        // and it may hold an abbreviation or an alias when the command was resolved from one (e.g. Application::find()).
-        // Normalize it to the command's actual name so it can be relied on afterwards, since it's required by the
-        // application, and so argument resolution during interact() below can already rely on it.
-        if ($input->hasArgument('command') && null !== $name = $this->getName()) {
-            $input->setArgument('command', $name);
         }
 
         $this->initialize($input, $output);
@@ -294,46 +281,35 @@ class Command implements SignalableCommandInterface
 
         if ($input->isInteractive()) {
             $this->interact($input, $output);
+        }
 
-            if ($this->code?->isInteractive()) {
-                $this->code->interact($input, $output);
-            }
+        // The command name argument is often omitted when a command is executed directly with its run() method.
+        // It would fail the validation if we didn't make sure the command argument is present,
+        // since it's required by the application.
+        if ($input->hasArgument('command') && null === $input->getArgument('command')) {
+            $input->setArgument('command', $this->getName());
         }
 
         $input->validate();
 
-        if ($inputDefinition) {
-            $this->writeDeprecationMessages($inputDefinition, $input, $output);
-        }
-
         if ($this->code) {
-            return ($this->code)($input, $output);
+            $statusCode = ($this->code)($input, $output);
+        } else {
+            $statusCode = $this->execute($input, $output);
+
+            if (!\is_int($statusCode)) {
+                throw new \TypeError(sprintf('Return value of "%s::execute()" must be of the type int, "%s" returned.', static::class, get_debug_type($statusCode)));
+            }
         }
 
-        return $this->execute($input, $output);
+        return is_numeric($statusCode) ? (int) $statusCode : 0;
     }
 
     /**
-     * Supplies suggestions when resolving possible completion options for input (e.g. option or argument).
+     * Adds suggestions to $suggestions for the current completion input (e.g. option or argument).
      */
     public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
     {
-        $definition = $this->getDefinition();
-        if (CompletionInput::TYPE_OPTION_VALUE === $input->getCompletionType() && $definition->hasOption($input->getCompletionName())) {
-            $definition->getOption($input->getCompletionName())->complete($input, $suggestions);
-        } elseif (CompletionInput::TYPE_ARGUMENT_VALUE === $input->getCompletionType() && $definition->hasArgument($input->getCompletionName())) {
-            $definition->getArgument($input->getCompletionName())->complete($input, $suggestions);
-        }
-    }
-
-    /**
-     * Gets the code that is executed by the command.
-     *
-     * @return ?callable null if the code has not been set with setCode()
-     */
-    public function getCode(): ?callable
-    {
-        return $this->code?->getCode();
     }
 
     /**
@@ -350,9 +326,23 @@ class Command implements SignalableCommandInterface
      *
      * @see execute()
      */
-    public function setCode(callable $code): static
+    public function setCode(callable $code)
     {
-        $this->code = new InvokableCommand($this, $code);
+        if ($code instanceof \Closure) {
+            $r = new \ReflectionFunction($code);
+            if (null === $r->getClosureThis()) {
+                set_error_handler(static function () {});
+                try {
+                    if ($c = \Closure::bind($code, $this)) {
+                        $code = $c;
+                    }
+                } finally {
+                    restore_error_handler();
+                }
+            }
+        }
+
+        $this->code = $code;
 
         return $this;
     }
@@ -366,7 +356,7 @@ class Command implements SignalableCommandInterface
      *
      * @internal
      */
-    public function mergeApplicationDefinition(bool $mergeArgs = true): void
+    public function mergeApplicationDefinition(bool $mergeArgs = true)
     {
         if (null === $this->application) {
             return;
@@ -375,7 +365,6 @@ class Command implements SignalableCommandInterface
         $this->fullDefinition = new InputDefinition();
         $this->fullDefinition->setOptions($this->definition->getOptions());
         $this->fullDefinition->addOptions($this->application->getDefinition()->getOptions());
-        $this->fullDefinition->setIgnoreExtraArguments($this->definition->ignoresExtraArguments());
 
         if ($mergeArgs) {
             $this->fullDefinition->setArguments($this->application->getDefinition()->getArguments());
@@ -388,9 +377,11 @@ class Command implements SignalableCommandInterface
     /**
      * Sets an array of argument and option instances.
      *
+     * @param array|InputDefinition $definition An array of argument and option instances or a definition instance
+     *
      * @return $this
      */
-    public function setDefinition(array|InputDefinition $definition): static
+    public function setDefinition($definition)
     {
         if ($definition instanceof InputDefinition) {
             $this->definition = $definition;
@@ -405,8 +396,10 @@ class Command implements SignalableCommandInterface
 
     /**
      * Gets the InputDefinition attached to this Command.
+     *
+     * @return InputDefinition
      */
-    public function getDefinition(): InputDefinition
+    public function getDefinition()
     {
         return $this->fullDefinition ?? $this->getNativeDefinition();
     }
@@ -418,33 +411,34 @@ class Command implements SignalableCommandInterface
      * be changed by merging with the application InputDefinition.
      *
      * This method is not part of public API and should not be used directly.
+     *
+     * @return InputDefinition
      */
-    public function getNativeDefinition(): InputDefinition
+    public function getNativeDefinition()
     {
-        $definition = $this->definition ?? throw new LogicException(\sprintf('Command class "%s" is not correctly initialized. You probably forgot to call the parent constructor.', static::class));
-
-        if ($this->code && !$definition->getArguments() && !$definition->getOptions()) {
-            $this->code->configure($definition);
+        if (null === $this->definition) {
+            throw new LogicException(sprintf('Command class "%s" is not correctly initialized. You probably forgot to call the parent constructor.', static::class));
         }
 
-        return $definition;
+        return $this->definition;
     }
 
     /**
      * Adds an argument.
      *
-     * @param int-mask-of<InputArgument::*>|null                                            $mode            The argument mode: InputArgument::REQUIRED or InputArgument::OPTIONAL
-     * @param mixed                                                                         $default         The default value (for InputArgument::OPTIONAL mode only)
-     * @param array|\Closure(CompletionInput,CompletionSuggestions):list<string|Suggestion> $suggestedValues The values used for input completion
+     * @param int|null $mode    The argument mode: InputArgument::REQUIRED or InputArgument::OPTIONAL
+     * @param mixed    $default The default value (for InputArgument::OPTIONAL mode only)
      *
      * @return $this
      *
      * @throws InvalidArgumentException When argument mode is not valid
      */
-    public function addArgument(string $name, ?int $mode = null, string $description = '', mixed $default = null, array|\Closure $suggestedValues = []): static
+    public function addArgument(string $name, ?int $mode = null, string $description = '', $default = null)
     {
-        $this->definition->addArgument(new InputArgument($name, $mode, $description, $default, $suggestedValues));
-        $this->fullDefinition?->addArgument(new InputArgument($name, $mode, $description, $default, $suggestedValues));
+        $this->definition->addArgument(new InputArgument($name, $mode, $description, $default));
+        if (null !== $this->fullDefinition) {
+            $this->fullDefinition->addArgument(new InputArgument($name, $mode, $description, $default));
+        }
 
         return $this;
     }
@@ -452,19 +446,20 @@ class Command implements SignalableCommandInterface
     /**
      * Adds an option.
      *
-     * @param string|string[]|null                                                          $shortcut        The shortcuts, can be null, a string of shortcuts delimited by | or an array of shortcuts
-     * @param int-mask-of<InputOption::*>|null                                              $mode            The option mode: One of the InputOption::VALUE_* constants
-     * @param mixed                                                                         $default         The default value (must be null for InputOption::VALUE_NONE)
-     * @param array|\Closure(CompletionInput,CompletionSuggestions):list<string|Suggestion> $suggestedValues The values used for input completion
+     * @param string|array|null $shortcut The shortcuts, can be null, a string of shortcuts delimited by | or an array of shortcuts
+     * @param int|null          $mode     The option mode: One of the InputOption::VALUE_* constants
+     * @param mixed             $default  The default value (must be null for InputOption::VALUE_NONE)
      *
      * @return $this
      *
      * @throws InvalidArgumentException If option mode is invalid or incompatible
      */
-    public function addOption(string $name, string|array|null $shortcut = null, ?int $mode = null, string $description = '', mixed $default = null, array|\Closure $suggestedValues = []): static
+    public function addOption(string $name, $shortcut = null, ?int $mode = null, string $description = '', $default = null)
     {
-        $this->definition->addOption(new InputOption($name, $shortcut, $mode, $description, $default, $suggestedValues));
-        $this->fullDefinition?->addOption(new InputOption($name, $shortcut, $mode, $description, $default, $suggestedValues));
+        $this->definition->addOption(new InputOption($name, $shortcut, $mode, $description, $default));
+        if (null !== $this->fullDefinition) {
+            $this->fullDefinition->addOption(new InputOption($name, $shortcut, $mode, $description, $default));
+        }
 
         return $this;
     }
@@ -481,7 +476,7 @@ class Command implements SignalableCommandInterface
      *
      * @throws InvalidArgumentException When the name is invalid
      */
-    public function setName(string $name): static
+    public function setName(string $name)
     {
         $this->validateName($name);
 
@@ -498,7 +493,7 @@ class Command implements SignalableCommandInterface
      *
      * @return $this
      */
-    public function setProcessTitle(string $title): static
+    public function setProcessTitle(string $title)
     {
         $this->processTitle = $title;
 
@@ -507,18 +502,23 @@ class Command implements SignalableCommandInterface
 
     /**
      * Returns the command name.
+     *
+     * @return string|null
      */
-    public function getName(): ?string
+    public function getName()
     {
         return $this->name;
     }
 
     /**
      * @param bool $hidden Whether or not the command should be hidden from the list of commands
+     *                     The default value will be true in Symfony 6.0
      *
      * @return $this
+     *
+     * @final since Symfony 5.1
      */
-    public function setHidden(bool $hidden = true): static
+    public function setHidden(bool $hidden /* = true */)
     {
         $this->hidden = $hidden;
 
@@ -528,7 +528,7 @@ class Command implements SignalableCommandInterface
     /**
      * @return bool whether the command should be publicly shown or not
      */
-    public function isHidden(): bool
+    public function isHidden()
     {
         return $this->hidden;
     }
@@ -538,7 +538,7 @@ class Command implements SignalableCommandInterface
      *
      * @return $this
      */
-    public function setDescription(string $description): static
+    public function setDescription(string $description)
     {
         $this->description = $description;
 
@@ -547,8 +547,10 @@ class Command implements SignalableCommandInterface
 
     /**
      * Returns the description for the command.
+     *
+     * @return string
      */
-    public function getDescription(): string
+    public function getDescription()
     {
         return $this->description;
     }
@@ -558,7 +560,7 @@ class Command implements SignalableCommandInterface
      *
      * @return $this
      */
-    public function setHelp(string $help): static
+    public function setHelp(string $help)
     {
         $this->help = $help;
 
@@ -567,26 +569,35 @@ class Command implements SignalableCommandInterface
 
     /**
      * Returns the help for the command.
+     *
+     * @return string
      */
-    public function getHelp(): string
+    public function getHelp()
     {
         return $this->help;
     }
 
     /**
-     * Replaces %command.name%, %command.full_name% and %command.invocation% in the help text.
+     * Returns the processed help for the command replacing the %command.name% and
+     * %command.full_name% patterns with the real values dynamically.
+     *
+     * @return string
      */
-    public function getProcessedHelp(): string
+    public function getProcessedHelp()
     {
         $name = $this->name;
-        $isSingleCommand = $this->application?->isSingleCommand();
-        $help = $this->getHelp() ?: $this->getDescription();
+        $isSingleCommand = $this->application && $this->application->isSingleCommand();
 
-        return strtr($help, [
-            '%command.name%' => $name ?? '',
-            '%command.full_name%' => $isSingleCommand ? $_SERVER['PHP_SELF'] : $_SERVER['PHP_SELF'].' '.$name,
-            '%command.invocation%' => str_contains($help, '%command.invocation%') ? CommandInvocation::formatEscaped($this) : '',
-        ]);
+        $placeholders = [
+            '%command.name%',
+            '%command.full_name%',
+        ];
+        $replacements = [
+            $name,
+            $isSingleCommand ? $_SERVER['PHP_SELF'] : $_SERVER['PHP_SELF'].' '.$name,
+        ];
+
+        return str_replace($placeholders, $replacements, $this->getHelp() ?: $this->getDescription());
     }
 
     /**
@@ -598,7 +609,7 @@ class Command implements SignalableCommandInterface
      *
      * @throws InvalidArgumentException When an alias is invalid
      */
-    public function setAliases(iterable $aliases): static
+    public function setAliases(iterable $aliases)
     {
         $list = [];
 
@@ -607,15 +618,17 @@ class Command implements SignalableCommandInterface
             $list[] = $alias;
         }
 
-        $this->aliases = $list;
+        $this->aliases = \is_array($aliases) ? $aliases : $list;
 
         return $this;
     }
 
     /**
      * Returns the aliases for the command.
+     *
+     * @return array
      */
-    public function getAliases(): array
+    public function getAliases()
     {
         return $this->aliases;
     }
@@ -624,13 +637,15 @@ class Command implements SignalableCommandInterface
      * Returns the synopsis for the command.
      *
      * @param bool $short Whether to show the short version of the synopsis (with options folded) or not
+     *
+     * @return string
      */
-    public function getSynopsis(bool $short = false): string
+    public function getSynopsis(bool $short = false)
     {
         $key = $short ? 'short' : 'long';
 
         if (!isset($this->synopsis[$key])) {
-            $this->synopsis[$key] = trim(\sprintf('%s %s', $this->name, $this->definition->getSynopsis($short)));
+            $this->synopsis[$key] = trim(sprintf('%s %s', $this->name, $this->definition->getSynopsis($short)));
         }
 
         return $this->synopsis[$key];
@@ -641,10 +656,10 @@ class Command implements SignalableCommandInterface
      *
      * @return $this
      */
-    public function addUsage(string $usage): static
+    public function addUsage(string $usage)
     {
         if (!str_starts_with($usage, $this->name)) {
-            $usage = \sprintf('%s %s', $this->name, $usage);
+            $usage = sprintf('%s %s', $this->name, $usage);
         }
 
         $this->usages[] = $usage;
@@ -654,8 +669,10 @@ class Command implements SignalableCommandInterface
 
     /**
      * Returns alternative usages of the command.
+     *
+     * @return array
      */
-    public function getUsages(): array
+    public function getUsages()
     {
         return $this->usages;
     }
@@ -663,61 +680,18 @@ class Command implements SignalableCommandInterface
     /**
      * Gets a helper instance by name.
      *
+     * @return mixed
+     *
      * @throws LogicException           if no HelperSet is defined
      * @throws InvalidArgumentException if the helper is not defined
      */
-    public function getHelper(string $name): HelperInterface
+    public function getHelper(string $name)
     {
         if (null === $this->helperSet) {
-            throw new LogicException(\sprintf('Cannot retrieve helper "%s" because there is no HelperSet defined. Did you forget to add your command to the application or to set the application on the command using the setApplication() method? You can also set the HelperSet directly using the setHelperSet() method.', $name));
+            throw new LogicException(sprintf('Cannot retrieve helper "%s" because there is no HelperSet defined. Did you forget to add your command to the application or to set the application on the command using the setApplication() method? You can also set the HelperSet directly using the setHelperSet() method.', $name));
         }
 
         return $this->helperSet->get($name);
-    }
-
-    public function getSubscribedSignals(): array
-    {
-        return $this->code?->getSubscribedSignals() ?? [];
-    }
-
-    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
-    {
-        return $this->code?->handleSignal($signal, $previousExitCode) ?? false;
-    }
-
-    private function writeDeprecationMessages(InputDefinition $definition, InputInterface $input, OutputInterface $output): void
-    {
-        $messages = [];
-
-        foreach ($definition->getOptions() as $option) {
-            if (!$option->isDeprecated()) {
-                continue;
-            }
-
-            $names = ['--'.$option->getName()];
-            if ($option->isNegatable()) {
-                $names[] = '--no-'.$option->getName();
-            }
-            if (null !== $option->getShortcut()) {
-                foreach (explode('|', $option->getShortcut()) as $shortcut) {
-                    $names[] = '-'.$shortcut;
-                }
-            }
-
-            if ($input->hasParameterOption($names, true)) {
-                $messages[] = \sprintf('The option "%s" is deprecated.', implode('|', $names));
-            }
-        }
-
-        if (!$messages) {
-            return;
-        }
-
-        if ($output instanceof ConsoleOutputInterface) {
-            $output = $output->getErrorOutput();
-        }
-
-        $output->writeln(new FormatterHelper()->formatBlock($messages, 'fg=black;bg=yellow', true));
     }
 
     /**
@@ -727,66 +701,10 @@ class Command implements SignalableCommandInterface
      *
      * @throws InvalidArgumentException When the name is invalid
      */
-    private function validateName(string $name): void
+    private function validateName(string $name)
     {
         if (!preg_match('/^[^\:]++(\:[^\:]++)*$/', $name)) {
-            throw new InvalidArgumentException(\sprintf('Command name "%s" is invalid.', $name));
+            throw new InvalidArgumentException(sprintf('Command name "%s" is invalid.', $name));
         }
-    }
-
-    private function getCommandAttribute(?callable $code): ?AsCommand
-    {
-        if (null === $code) {
-            /** @var AsCommand|null $attribute */
-            $attribute = (new \ReflectionClass(static::class)->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
-
-            return $attribute;
-        }
-
-        $reflection = new \ReflectionFunction($code(...));
-
-        if ($reflection->isAnonymous() || !$class = $reflection->getClosureScopeClass()) {
-            throw new InvalidArgumentException(\sprintf('The command must be an instance of "%s", an invokable object or a method of an object.', self::class));
-        }
-
-        /** @var AsCommand|null $attribute */
-        $attribute = ($reflection->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
-
-        if ('__invoke' === $reflection->getName()) {
-            $classAttribute = $class->getAttributes(AsCommand::class)[0] ?? null;
-
-            if ($attribute && $classAttribute) {
-                throw new LogicException(\sprintf('The "%s" class and its "__invoke()" method cannot both have the "%s" attribute.', $class->getName(), AsCommand::class));
-            }
-
-            /** @var AsCommand|null $attribute */
-            $attribute ??= $classAttribute?->newInstance();
-        } elseif ($attribute && $prefix = ($class->getAttributes(AsCommand::class)[0] ?? null)?->newInstance()->name) {
-            // the class-level name prefixes the names declared on methods
-            $hidden = str_starts_with($prefix, '|');
-            if ($prefix = explode('|', ltrim($prefix, '|'))[0]) {
-                $names = explode('|', $attribute->name);
-                if ($hidden && '' !== $names[0]) {
-                    // the method commands of a hidden class-level command are hidden too
-                    array_unshift($names, '');
-                }
-                $attribute->name = implode('|', array_map(static function (string $name) use ($prefix, $class, $reflection) {
-                    if ('' === $name) {
-                        return $name;
-                    }
-                    if (str_starts_with($name, $prefix.':')) {
-                        throw new LogicException(\sprintf('The name "%s" of the command "%s::%s()" repeats the class-level name "%s": method-level names are relative to it, use "%s" instead.', $name, $class->getName(), $reflection->getName(), $prefix, substr($name, \strlen($prefix) + 1)));
-                    }
-
-                    return $prefix.':'.$name;
-                }, $names));
-            }
-        }
-
-        if (!$attribute) {
-            throw new LogicException(\sprintf('The command must use the "%s" attribute.', AsCommand::class));
-        }
-
-        return $attribute;
     }
 }

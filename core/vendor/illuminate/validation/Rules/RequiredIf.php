@@ -2,31 +2,26 @@
 
 namespace Illuminate\Validation\Rules;
 
-use Closure;
 use InvalidArgumentException;
-use Stringable;
 
-class RequiredIf implements Stringable
+class RequiredIf
 {
     /**
      * The condition that validates the attribute.
      *
-     * @var (\Closure(): bool)|bool
+     * @var callable|bool
      */
     public $condition;
 
     /**
      * Create a new required validation rule based on a condition.
      *
-     * @param  (\Closure(): bool)|bool|null  $condition
-     *
-     * @throws \InvalidArgumentException
+     * @param  callable|bool  $condition
+     * @return void
      */
     public function __construct($condition)
     {
-        $condition ??= false;
-
-        if ($condition instanceof Closure || is_bool($condition)) {
+        if (! is_string($condition)) {
             $this->condition = $condition;
         } else {
             throw new InvalidArgumentException('The provided condition must be a callable or boolean.');

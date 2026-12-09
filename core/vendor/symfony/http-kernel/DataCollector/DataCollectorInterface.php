@@ -25,10 +25,12 @@ interface DataCollectorInterface extends ResetInterface
     /**
      * Collects data for the given Request and Response.
      */
-    public function collect(Request $request, Response $response, ?\Throwable $exception = null): void;
+    public function collect(Request $request, Response $response, ?\Throwable $exception = null);
 
     /**
      * Returns the name of the collector.
+     *
+     * @return string
      */
-    public function getName(): string;
+    public function getName();
 }

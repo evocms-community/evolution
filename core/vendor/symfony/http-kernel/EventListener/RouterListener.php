@@ -42,30 +42,39 @@ use Symfony\Component\Routing\RequestContextAwareInterface;
  */
 class RouterListener implements EventSubscriberInterface
 {
-    private RequestContext $context;
-    private array $parentContexts = [];
+    private $matcher;
+    private $context;
+    private $logger;
+    private $requestStack;
+    private $projectDir;
+    private $debug;
+    private $parentContexts = [];
 
     /**
-     * @param RequestContext|null $context The RequestContext (can be null when $matcher implements RequestContextAwareInterface)
+     * @param UrlMatcherInterface|RequestMatcherInterface $matcher The Url or Request matcher
+     * @param RequestContext|null                         $context The RequestContext (can be null when $matcher implements RequestContextAwareInterface)
      *
      * @throws \InvalidArgumentException
      */
-    public function __construct(
-        private UrlMatcherInterface|RequestMatcherInterface $matcher,
-        private RequestStack $requestStack,
-        ?RequestContext $context = null,
-        private ?LoggerInterface $logger = null,
-        private ?string $projectDir = null,
-        private bool $debug = true,
-    ) {
+    public function __construct($matcher, RequestStack $requestStack, ?RequestContext $context = null, ?LoggerInterface $logger = null, ?string $projectDir = null, bool $debug = true)
+    {
+        if (!$matcher instanceof UrlMatcherInterface && !$matcher instanceof RequestMatcherInterface) {
+            throw new \InvalidArgumentException('Matcher must either implement UrlMatcherInterface or RequestMatcherInterface.');
+        }
+
         if (null === $context && !$matcher instanceof RequestContextAwareInterface) {
             throw new \InvalidArgumentException('You must either pass a RequestContext or the matcher must implement RequestContextAwareInterface.');
         }
 
+        $this->matcher = $matcher;
         $this->context = $context ?? $matcher->getContext();
+        $this->requestStack = $requestStack;
+        $this->logger = $logger;
+        $this->projectDir = $projectDir;
+        $this->debug = $debug;
     }
 
-    private function setCurrentRequest(?Request $request): void
+    private function setCurrentRequest(?Request $request = null)
     {
         if (null !== $request) {
             try {
@@ -80,14 +89,8 @@ class RouterListener implements EventSubscriberInterface
      * After a sub-request is done, we need to reset the routing context to the parent request so that the URL generator
      * operates on the correct context again.
      */
-    public function onKernelFinishRequest(?FinishRequestEvent $event = null): void
+    public function onKernelFinishRequest(FinishRequestEvent $event)
     {
-        if (null === $event) {
-            $this->setCurrentRequest($this->requestStack->getParentRequest());
-
-            return;
-        }
-
         $id = spl_object_id($event->getRequest());
 
         if (!isset($this->parentContexts[$id])) {
@@ -110,7 +113,7 @@ class RouterListener implements EventSubscriberInterface
             ->setQueryString($parentContext->getQueryString());
     }
 
-    public function onKernelRequest(RequestEvent $event): void
+    public function onKernelRequest(RequestEvent $event)
     {
         $request = $event->getRequest();
 
@@ -134,65 +137,34 @@ class RouterListener implements EventSubscriberInterface
                 $parameters = $this->matcher->match($request->getPathInfo());
             }
 
-            $this->logger?->info('Matched route "{route}".', [
-                'route' => $parameters['_route'] ?? 'n/a',
-                'route_parameters' => $parameters,
-                'request_uri' => $request->getUri(),
-                'method' => $request->getMethod(),
-            ]);
-
-            $attributes = $parameters;
-            if ($mapping = $parameters['_route_mapping'] ?? false) {
-                unset($parameters['_route_mapping']);
-                $mappedAttributes = [];
-                $attributes = [];
-
-                foreach ($parameters as $parameter => $value) {
-                    if (!isset($mapping[$parameter])) {
-                        $attribute = $parameter;
-                    } elseif (\is_array($mapping[$parameter])) {
-                        [$attribute, $parameter] = $mapping[$parameter];
-                        $mappedAttributes[$attribute] = '';
-                    } else {
-                        $attribute = $mapping[$parameter];
-                    }
-
-                    if (!isset($mappedAttributes[$attribute])) {
-                        $attributes[$attribute] = $value;
-                        $mappedAttributes[$attribute] = $parameter;
-                    } elseif ('' !== $mappedAttributes[$attribute]) {
-                        $attributes[$attribute] = [
-                            $mappedAttributes[$attribute] => $attributes[$attribute],
-                            $parameter => $value,
-                        ];
-                        $mappedAttributes[$attribute] = '';
-                    } else {
-                        $attributes[$attribute][$parameter] = $value;
-                    }
-                }
-
-                $attributes['_route_mapping'] = $mapping;
+            if (null !== $this->logger) {
+                $this->logger->info('Matched route "{route}".', [
+                    'route' => $parameters['_route'] ?? 'n/a',
+                    'route_parameters' => $parameters,
+                    'request_uri' => $request->getUri(),
+                    'method' => $request->getMethod(),
+                ]);
             }
 
-            $request->attributes->add($attributes);
+            $request->attributes->add($parameters);
             unset($parameters['_route'], $parameters['_controller']);
             $request->attributes->set('_route_params', $parameters);
         } catch (ResourceNotFoundException $e) {
-            $message = \sprintf('No route found for "%s %s"', $request->getMethod(), $request->getUriForPath($request->getPathInfo()));
+            $message = sprintf('No route found for "%s %s"', $request->getMethod(), $request->getUriForPath($request->getPathInfo()));
 
             if ($referer = $request->headers->get('referer')) {
-                $message .= \sprintf(' (from "%s")', $referer);
+                $message .= sprintf(' (from "%s")', $referer);
             }
 
             throw new NotFoundHttpException($message, $e);
         } catch (MethodNotAllowedException $e) {
-            $message = \sprintf('No route found for "%s %s": Method Not Allowed (Allow: %s)', $request->getMethod(), $request->getUriForPath($request->getPathInfo()), implode(', ', $e->getAllowedMethods()));
+            $message = sprintf('No route found for "%s %s": Method Not Allowed (Allow: %s)', $request->getMethod(), $request->getUriForPath($request->getPathInfo()), implode(', ', $e->getAllowedMethods()));
 
             throw new MethodNotAllowedHttpException($e->getAllowedMethods(), $message, $e);
         }
     }
 
-    public function onKernelException(ExceptionEvent $event): void
+    public function onKernelException(ExceptionEvent $event)
     {
         if (!$this->debug || !($e = $event->getThrowable()) instanceof NotFoundHttpException) {
             return;
@@ -214,8 +186,9 @@ class RouterListener implements EventSubscriberInterface
 
     private function createWelcomeResponse(): Response
     {
+        $version = Kernel::VERSION;
         $projectDir = realpath((string) $this->projectDir).\DIRECTORY_SEPARATOR;
-        $version = $docVersion = Kernel::MAJOR_VERSION.'.'.Kernel::MINOR_VERSION;
+        $docVersion = substr(Kernel::VERSION, 0, 3);
 
         ob_start();
         include \dirname(__DIR__).'/Resources/welcome.html.php';

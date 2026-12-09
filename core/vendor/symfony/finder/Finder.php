@@ -37,7 +37,7 @@ use Symfony\Component\Finder\Iterator\SortableIterator;
  *
  * @author Fabien Potencier <fabien@symfony.com>
  *
- * @implements \IteratorAggregate<non-empty-string, SplFileInfo>
+ * @implements \IteratorAggregate<string, SplFileInfo>
  */
 class Finder implements \IteratorAggregate, \Countable
 {
@@ -45,31 +45,27 @@ class Finder implements \IteratorAggregate, \Countable
     public const IGNORE_DOT_FILES = 2;
     public const IGNORE_VCS_IGNORED_FILES = 4;
 
-    private int $mode = 0;
-    private array $names = [];
-    private array $notNames = [];
-    private array $exclude = [];
-    private array $filters = [];
-    private array $pruneFilters = [];
-    private array $depths = [];
-    private array $sizes = [];
-    private bool $followLinks = false;
-    private bool $unixPaths = false;
-    private bool $reverseSorting = false;
-    private \Closure|int|false $sort = false;
-    private int $ignore = 0;
-    /** @var list<string> */
-    private array $dirs = [];
-    private array $dates = [];
-    /** @var list<iterable<SplFileInfo|\SplFileInfo|string>> */
-    private array $iterators = [];
-    private array $contains = [];
-    private array $notContains = [];
-    private array $paths = [];
-    private array $notPaths = [];
-    private bool $ignoreUnreadableDirs = false;
+    private $mode = 0;
+    private $names = [];
+    private $notNames = [];
+    private $exclude = [];
+    private $filters = [];
+    private $depths = [];
+    private $sizes = [];
+    private $followLinks = false;
+    private $reverseSorting = false;
+    private $sort = false;
+    private $ignore = 0;
+    private $dirs = [];
+    private $dates = [];
+    private $iterators = [];
+    private $contains = [];
+    private $notContains = [];
+    private $paths = [];
+    private $notPaths = [];
+    private $ignoreUnreadableDirs = false;
 
-    private static array $vcsPatterns = ['.svn', '_svn', 'CVS', '_darcs', '.arch-params', '.monotone', '.bzr', '.git', '.hg'];
+    private static $vcsPatterns = ['.svn', '_svn', 'CVS', '_darcs', '.arch-params', '.monotone', '.bzr', '.git', '.hg'];
 
     public function __construct()
     {
@@ -78,8 +74,10 @@ class Finder implements \IteratorAggregate, \Countable
 
     /**
      * Creates a new Finder.
+     *
+     * @return static
      */
-    public static function create(): static
+    public static function create()
     {
         return new static();
     }
@@ -89,7 +87,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @return $this
      */
-    public function directories(): static
+    public function directories()
     {
         $this->mode = Iterator\FileTypeFilterIterator::ONLY_DIRECTORIES;
 
@@ -101,7 +99,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @return $this
      */
-    public function files(): static
+    public function files()
     {
         $this->mode = Iterator\FileTypeFilterIterator::ONLY_FILES;
 
@@ -124,10 +122,10 @@ class Finder implements \IteratorAggregate, \Countable
      * @see DepthRangeFilterIterator
      * @see NumberComparator
      */
-    public function depth(string|int|array $levels): static
+    public function depth($levels)
     {
         foreach ((array) $levels as $level) {
-            $this->depths[] = new NumberComparator($level);
+            $this->depths[] = new Comparator\NumberComparator($level);
         }
 
         return $this;
@@ -152,10 +150,10 @@ class Finder implements \IteratorAggregate, \Countable
      * @see DateRangeFilterIterator
      * @see DateComparator
      */
-    public function date(string|array $dates): static
+    public function date($dates)
     {
         foreach ((array) $dates as $date) {
-            $this->dates[] = new DateComparator($date);
+            $this->dates[] = new Comparator\DateComparator($date);
         }
 
         return $this;
@@ -177,7 +175,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see FilenameFilterIterator
      */
-    public function name(string|array $patterns): static
+    public function name($patterns)
     {
         $this->names = array_merge($this->names, (array) $patterns);
 
@@ -193,7 +191,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see FilenameFilterIterator
      */
-    public function notName(string|array $patterns): static
+    public function notName($patterns)
     {
         $this->notNames = array_merge($this->notNames, (array) $patterns);
 
@@ -201,13 +199,11 @@ class Finder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Adds tests that file contents must match. If multiple patterns are given,
-     * files only need to match at least one of them.
+     * Adds tests that file contents must match.
      *
      * Strings or PCRE patterns can be used:
      *
      *     $finder->contains('Lorem ipsum')
-     *     $finder->contains(['Lorem', 'ipsum']) // matches files containing "Lorem", or "ipsum", or both
      *     $finder->contains('/Lorem ipsum/i')
      *     $finder->contains(['dolor', '/ipsum/i'])
      *
@@ -217,7 +213,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see FilecontentFilterIterator
      */
-    public function contains(string|array $patterns): static
+    public function contains($patterns)
     {
         $this->contains = array_merge($this->contains, (array) $patterns);
 
@@ -225,13 +221,11 @@ class Finder implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Adds tests that file contents must not match. If multiple patterns are given,
-     * files are excluded as soon as they match any of them.
+     * Adds tests that file contents must not match.
      *
      * Strings or PCRE patterns can be used:
      *
      *     $finder->notContains('Lorem ipsum')
-     *     $finder->notContains(['Lorem', 'ipsum']) // excludes files containing "Lorem", or "ipsum", or both
      *     $finder->notContains('/Lorem ipsum/i')
      *     $finder->notContains(['lorem', '/dolor/i'])
      *
@@ -241,7 +235,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see FilecontentFilterIterator
      */
-    public function notContains(string|array $patterns): static
+    public function notContains($patterns)
     {
         $this->notContains = array_merge($this->notContains, (array) $patterns);
 
@@ -265,7 +259,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see FilenameFilterIterator
      */
-    public function path(string|array $patterns): static
+    public function path($patterns)
     {
         $this->paths = array_merge($this->paths, (array) $patterns);
 
@@ -289,7 +283,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see FilenameFilterIterator
      */
-    public function notPath(string|array $patterns): static
+    public function notPath($patterns)
     {
         $this->notPaths = array_merge($this->notPaths, (array) $patterns);
 
@@ -311,10 +305,10 @@ class Finder implements \IteratorAggregate, \Countable
      * @see SizeRangeFilterIterator
      * @see NumberComparator
      */
-    public function size(string|int|array $sizes): static
+    public function size($sizes)
     {
         foreach ((array) $sizes as $size) {
-            $this->sizes[] = new NumberComparator($size);
+            $this->sizes[] = new Comparator\NumberComparator($size);
         }
 
         return $this;
@@ -325,12 +319,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * Directories passed as argument must be relative to the ones defined with the `in()` method. For example:
      *
-     *     $finder->in(__DIR__)->exclude('ruby'); // excludes every directory named "ruby" at any depth
-     *
-     * By prefixing a directory with `/`, the exclusion applies only at the root of the search path:
-     *
-     *     $finder->in(__DIR__)->exclude('/ruby');    // excludes only __DIR__/ruby
-     *     $finder->in(__DIR__)->exclude('/foo/bar'); // excludes only __DIR__/foo/bar
+     *     $finder->in(__DIR__)->exclude('ruby');
      *
      * @param string|array $dirs A directory path or an array of directories
      *
@@ -338,7 +327,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see ExcludeDirectoryFilterIterator
      */
-    public function exclude(string|array $dirs): static
+    public function exclude($dirs)
     {
         $this->exclude = array_merge($this->exclude, (array) $dirs);
 
@@ -354,7 +343,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see ExcludeDirectoryFilterIterator
      */
-    public function ignoreDotFiles(bool $ignoreDotFiles): static
+    public function ignoreDotFiles(bool $ignoreDotFiles)
     {
         if ($ignoreDotFiles) {
             $this->ignore |= static::IGNORE_DOT_FILES;
@@ -374,7 +363,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see ExcludeDirectoryFilterIterator
      */
-    public function ignoreVCS(bool $ignoreVCS): static
+    public function ignoreVCS(bool $ignoreVCS)
     {
         if ($ignoreVCS) {
             $this->ignore |= static::IGNORE_VCS_FILES;
@@ -392,7 +381,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @return $this
      */
-    public function ignoreVCSIgnored(bool $ignoreVCSIgnored): static
+    public function ignoreVCSIgnored(bool $ignoreVCSIgnored)
     {
         if ($ignoreVCSIgnored) {
             $this->ignore |= static::IGNORE_VCS_IGNORED_FILES;
@@ -410,7 +399,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @param string|string[] $pattern VCS patterns to ignore
      */
-    public static function addVCSPattern(string|array $pattern): void
+    public static function addVCSPattern($pattern)
     {
         foreach ((array) $pattern as $p) {
             self::$vcsPatterns[] = $p;
@@ -430,25 +419,9 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see SortableIterator
      */
-    public function sort(\Closure $closure): static
+    public function sort(\Closure $closure)
     {
         $this->sort = $closure;
-
-        return $this;
-    }
-
-    /**
-     * Sorts files and directories by extension.
-     *
-     * This can be slow as all the matching files and directories must be retrieved for comparison.
-     *
-     * @return $this
-     *
-     * @see SortableIterator
-     */
-    public function sortByExtension(): static
-    {
-        $this->sort = SortableIterator::SORT_BY_EXTENSION;
 
         return $this;
     }
@@ -462,41 +435,9 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see SortableIterator
      */
-    public function sortByName(bool $useNaturalSort = false): static
+    public function sortByName(bool $useNaturalSort = false)
     {
-        $this->sort = $useNaturalSort ? SortableIterator::SORT_BY_NAME_NATURAL : SortableIterator::SORT_BY_NAME;
-
-        return $this;
-    }
-
-    /**
-     * Sorts files and directories by name case insensitive.
-     *
-     * This can be slow as all the matching files and directories must be retrieved for comparison.
-     *
-     * @return $this
-     *
-     * @see SortableIterator
-     */
-    public function sortByCaseInsensitiveName(bool $useNaturalSort = false): static
-    {
-        $this->sort = $useNaturalSort ? SortableIterator::SORT_BY_NAME_NATURAL_CASE_INSENSITIVE : SortableIterator::SORT_BY_NAME_CASE_INSENSITIVE;
-
-        return $this;
-    }
-
-    /**
-     * Sorts files and directories by size.
-     *
-     * This can be slow as all the matching files and directories must be retrieved for comparison.
-     *
-     * @return $this
-     *
-     * @see SortableIterator
-     */
-    public function sortBySize(): static
-    {
-        $this->sort = SortableIterator::SORT_BY_SIZE;
+        $this->sort = $useNaturalSort ? Iterator\SortableIterator::SORT_BY_NAME_NATURAL : Iterator\SortableIterator::SORT_BY_NAME;
 
         return $this;
     }
@@ -510,9 +451,9 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see SortableIterator
      */
-    public function sortByType(): static
+    public function sortByType()
     {
-        $this->sort = SortableIterator::SORT_BY_TYPE;
+        $this->sort = Iterator\SortableIterator::SORT_BY_TYPE;
 
         return $this;
     }
@@ -528,9 +469,9 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see SortableIterator
      */
-    public function sortByAccessedTime(): static
+    public function sortByAccessedTime()
     {
-        $this->sort = SortableIterator::SORT_BY_ACCESSED_TIME;
+        $this->sort = Iterator\SortableIterator::SORT_BY_ACCESSED_TIME;
 
         return $this;
     }
@@ -540,7 +481,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @return $this
      */
-    public function reverseSorting(): static
+    public function reverseSorting()
     {
         $this->reverseSorting = true;
 
@@ -560,9 +501,9 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see SortableIterator
      */
-    public function sortByChangedTime(): static
+    public function sortByChangedTime()
     {
-        $this->sort = SortableIterator::SORT_BY_CHANGED_TIME;
+        $this->sort = Iterator\SortableIterator::SORT_BY_CHANGED_TIME;
 
         return $this;
     }
@@ -578,9 +519,9 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @see SortableIterator
      */
-    public function sortByModifiedTime(): static
+    public function sortByModifiedTime()
     {
-        $this->sort = SortableIterator::SORT_BY_MODIFIED_TIME;
+        $this->sort = Iterator\SortableIterator::SORT_BY_MODIFIED_TIME;
 
         return $this;
     }
@@ -591,20 +532,13 @@ class Finder implements \IteratorAggregate, \Countable
      * The anonymous function receives a \SplFileInfo and must return false
      * to remove files.
      *
-     * @param \Closure(SplFileInfo): bool $closure
-     * @param bool                        $prune   Whether to skip traversing directories further
-     *
      * @return $this
      *
      * @see CustomFilterIterator
      */
-    public function filter(\Closure $closure, bool $prune = false): static
+    public function filter(\Closure $closure)
     {
         $this->filters[] = $closure;
-
-        if ($prune) {
-            $this->pruneFilters[] = $closure;
-        }
 
         return $this;
     }
@@ -614,23 +548,9 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @return $this
      */
-    public function followLinks(): static
+    public function followLinks()
     {
         $this->followLinks = true;
-
-        return $this;
-    }
-
-    /**
-     * Forces forward slashes as the directory separator in returned paths.
-     *
-     * This is intended for Windows, where the native separator is "\".
-     *
-     * @return $this
-     */
-    public function useUnixPaths(): static
-    {
-        $this->unixPaths = true;
 
         return $this;
     }
@@ -642,7 +562,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @return $this
      */
-    public function ignoreUnreadableDirs(bool $ignore = true): static
+    public function ignoreUnreadableDirs(bool $ignore = true)
     {
         $this->ignoreUnreadableDirs = $ignore;
 
@@ -658,7 +578,7 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * @throws DirectoryNotFoundException if one of the directories does not exist
      */
-    public function in(string|array $dirs): static
+    public function in($dirs)
     {
         $resolvedDirs = [];
 
@@ -667,9 +587,9 @@ class Finder implements \IteratorAggregate, \Countable
                 $resolvedDirs[] = [$this->normalizeDir($dir)];
             } elseif ($glob = glob($dir, (\defined('GLOB_BRACE') ? \GLOB_BRACE : 0) | \GLOB_ONLYDIR | \GLOB_NOSORT)) {
                 sort($glob);
-                $resolvedDirs[] = array_map($this->normalizeDir(...), $glob);
+                $resolvedDirs[] = array_map([$this, 'normalizeDir'], $glob);
             } else {
-                throw new DirectoryNotFoundException(\sprintf('The "%s" directory does not exist.', $dir));
+                throw new DirectoryNotFoundException(sprintf('The "%s" directory does not exist.', $dir));
             }
         }
 
@@ -683,43 +603,40 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * This method implements the IteratorAggregate interface.
      *
-     * @return \Iterator<non-empty-string, SplFileInfo>
+     * @return \Iterator<string, SplFileInfo>
      *
      * @throws \LogicException if the in() method has not been called
      */
-    public function getIterator(): \Iterator
+    #[\ReturnTypeWillChange]
+    public function getIterator()
     {
-        if (!$this->dirs && !$this->iterators) {
+        if (0 === \count($this->dirs) && 0 === \count($this->iterators)) {
             throw new \LogicException('You must call one of in() or append() methods before iterating over a Finder.');
         }
 
-        if (1 === \count($this->dirs) && !$this->iterators) {
+        if (1 === \count($this->dirs) && 0 === \count($this->iterators)) {
             $iterator = $this->searchInDirectory($this->dirs[0]);
-        } else {
-            $iterator = new \AppendIterator();
-            foreach ($this->dirs as $dir) {
-                $iterator->append(new \IteratorIterator(new LazyIterator(fn () => $this->searchInDirectory($dir))));
+
+            if ($this->sort || $this->reverseSorting) {
+                $iterator = (new Iterator\SortableIterator($iterator, $this->sort, $this->reverseSorting))->getIterator();
             }
 
-            foreach ($this->iterators as $it) {
-                $iterator->append(new \IteratorIterator(new LazyIterator(static function () use ($it) {
-                    foreach ($it as $file) {
-                        if (!$file instanceof \SplFileInfo) {
-                            $file = new \SplFileInfo($file);
-                        }
-                        $key = $file->getPathname();
-                        if (!$file instanceof SplFileInfo) {
-                            $file = new SplFileInfo($key, $file->getPath(), $key);
-                        }
+            return $iterator;
+        }
 
-                        yield $key => $file;
-                    }
-                })));
-            }
+        $iterator = new \AppendIterator();
+        foreach ($this->dirs as $dir) {
+            $iterator->append(new \IteratorIterator(new LazyIterator(function () use ($dir) {
+                return $this->searchInDirectory($dir);
+            })));
+        }
+
+        foreach ($this->iterators as $it) {
+            $iterator->append($it);
         }
 
         if ($this->sort || $this->reverseSorting) {
-            $iterator = (new SortableIterator($iterator, $this->sort, $this->reverseSorting))->getIterator();
+            $iterator = (new Iterator\SortableIterator($iterator, $this->sort, $this->reverseSorting))->getIterator();
         }
 
         return $iterator;
@@ -730,21 +647,36 @@ class Finder implements \IteratorAggregate, \Countable
      *
      * The set can be another Finder, an Iterator, an IteratorAggregate, or even a plain array.
      *
-     * @param iterable<SplFileInfo|\SplFileInfo|string> $iterator
-     *
      * @return $this
+     *
+     * @throws \InvalidArgumentException when the given argument is not iterable
      */
-    public function append(iterable $iterator): static
+    public function append(iterable $iterator)
     {
-        $this->iterators[] = $iterator;
+        if ($iterator instanceof \IteratorAggregate) {
+            $this->iterators[] = $iterator->getIterator();
+        } elseif ($iterator instanceof \Iterator) {
+            $this->iterators[] = $iterator;
+        } elseif (is_iterable($iterator)) {
+            $it = new \ArrayIterator();
+            foreach ($iterator as $file) {
+                $file = $file instanceof \SplFileInfo ? $file : new \SplFileInfo($file);
+                $it[$file->getPathname()] = $file;
+            }
+            $this->iterators[] = $it;
+        } else {
+            throw new \InvalidArgumentException('Finder::append() method wrong argument type.');
+        }
 
         return $this;
     }
 
     /**
      * Check if any results were found.
+     *
+     * @return bool
      */
-    public function hasResults(): bool
+    public function hasResults()
     {
         foreach ($this->getIterator() as $_) {
             return true;
@@ -755,8 +687,11 @@ class Finder implements \IteratorAggregate, \Countable
 
     /**
      * Counts all the results collected by the iterators.
+     *
+     * @return int
      */
-    public function count(): int
+    #[\ReturnTypeWillChange]
+    public function count()
     {
         return iterator_count($this->getIterator());
     }
@@ -765,10 +700,6 @@ class Finder implements \IteratorAggregate, \Countable
     {
         $exclude = $this->exclude;
         $notPaths = $this->notPaths;
-
-        if ($this->pruneFilters) {
-            $exclude = array_merge($exclude, $this->pruneFilters);
-        }
 
         if (static::IGNORE_VCS_FILES === (static::IGNORE_VCS_FILES & $this->ignore)) {
             $exclude = array_merge($exclude, self::$vcsPatterns);
@@ -806,20 +737,16 @@ class Finder implements \IteratorAggregate, \Countable
             $flags |= \RecursiveDirectoryIterator::FOLLOW_SYMLINKS;
         }
 
-        if ($this->unixPaths) {
-            $flags |= \RecursiveDirectoryIterator::UNIX_PATHS;
-        }
-
         $iterator = new Iterator\RecursiveDirectoryIterator($dir, $flags, $this->ignoreUnreadableDirs);
 
         if ($exclude) {
-            $iterator = new ExcludeDirectoryFilterIterator($iterator, $exclude);
+            $iterator = new Iterator\ExcludeDirectoryFilterIterator($iterator, $exclude);
         }
 
         $iterator = new \RecursiveIteratorIterator($iterator, \RecursiveIteratorIterator::SELF_FIRST);
 
         if ($minDepth > 0 || $maxDepth < \PHP_INT_MAX) {
-            $iterator = new DepthRangeFilterIterator($iterator, $minDepth, $maxDepth);
+            $iterator = new Iterator\DepthRangeFilterIterator($iterator, $minDepth, $maxDepth);
         }
 
         if ($this->mode) {
@@ -827,23 +754,23 @@ class Finder implements \IteratorAggregate, \Countable
         }
 
         if ($this->names || $this->notNames) {
-            $iterator = new FilenameFilterIterator($iterator, $this->names, $this->notNames);
+            $iterator = new Iterator\FilenameFilterIterator($iterator, $this->names, $this->notNames);
         }
 
         if ($this->contains || $this->notContains) {
-            $iterator = new FilecontentFilterIterator($iterator, $this->contains, $this->notContains);
+            $iterator = new Iterator\FilecontentFilterIterator($iterator, $this->contains, $this->notContains);
         }
 
         if ($this->sizes) {
-            $iterator = new SizeRangeFilterIterator($iterator, $this->sizes);
+            $iterator = new Iterator\SizeRangeFilterIterator($iterator, $this->sizes);
         }
 
         if ($this->dates) {
-            $iterator = new DateRangeFilterIterator($iterator, $this->dates);
+            $iterator = new Iterator\DateRangeFilterIterator($iterator, $this->dates);
         }
 
         if ($this->filters) {
-            $iterator = new CustomFilterIterator($iterator, $this->filters);
+            $iterator = new Iterator\CustomFilterIterator($iterator, $this->filters);
         }
 
         if ($this->paths || $notPaths) {
@@ -860,7 +787,7 @@ class Finder implements \IteratorAggregate, \Countable
     /**
      * Normalizes given directory names by removing trailing slashes.
      *
-     * Excluding: stream wrapper schemes such as ftp:// or s3://
+     * Excluding: (s)ftp:// or ssh2.(s)ftp:// wrapper
      */
     private function normalizeDir(string $dir): string
     {
@@ -870,7 +797,7 @@ class Finder implements \IteratorAggregate, \Countable
 
         $dir = rtrim($dir, '/'.\DIRECTORY_SEPARATOR);
 
-        if (preg_match('#^[a-zA-Z][a-zA-Z0-9.+-]*://#', $dir)) {
+        if (preg_match('#^(ssh2\.)?s?ftp://#', $dir)) {
             $dir .= '/';
         }
 

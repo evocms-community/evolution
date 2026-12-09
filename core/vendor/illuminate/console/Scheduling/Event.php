@@ -5,34 +5,107 @@ namespace Illuminate\Console\Scheduling;
 use Closure;
 use Cron\CronExpression;
 use GuzzleHttp\Client as HttpClient;
-use GuzzleHttp\ClientInterface as HttpClientInterface;
 use GuzzleHttp\Exception\TransferException;
-use Illuminate\Console\Application;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Mail\Mailer;
-use Illuminate\Foundation\CloudBootstrapper;
-use Illuminate\Log\Context\Repository;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Reflector;
 use Illuminate\Support\Stringable;
 use Illuminate\Support\Traits\Macroable;
 use Illuminate\Support\Traits\ReflectsClosures;
-use Illuminate\Support\Traits\Tappable;
 use Psr\Http\Client\ClientExceptionInterface;
 use Symfony\Component\Process\Process;
 use Throwable;
 
 class Event
 {
-    use Macroable, ManagesAttributes, ManagesFrequencies, ReflectsClosures, Tappable;
+    use Macroable, ManagesFrequencies, ReflectsClosures;
 
     /**
      * The command string.
      *
-     * @var string|null
+     * @var string
      */
     public $command;
+
+    /**
+     * The cron expression representing the event's frequency.
+     *
+     * @var string
+     */
+    public $expression = '* * * * *';
+
+    /**
+     * The timezone the date should be evaluated on.
+     *
+     * @var \DateTimeZone|string
+     */
+    public $timezone;
+
+    /**
+     * The user the command should run as.
+     *
+     * @var string
+     */
+    public $user;
+
+    /**
+     * The list of environments the command should run under.
+     *
+     * @var array
+     */
+    public $environments = [];
+
+    /**
+     * Indicates if the command should run in maintenance mode.
+     *
+     * @var bool
+     */
+    public $evenInMaintenanceMode = false;
+
+    /**
+     * Indicates if the command should not overlap itself.
+     *
+     * @var bool
+     */
+    public $withoutOverlapping = false;
+
+    /**
+     * Indicates if the command should only be allowed to run on one server for each cron expression.
+     *
+     * @var bool
+     */
+    public $onOneServer = false;
+
+    /**
+     * The amount of time the mutex should be valid.
+     *
+     * @var int
+     */
+    public $expiresAt = 1440;
+
+    /**
+     * Indicates if the command should run in the background.
+     *
+     * @var bool
+     */
+    public $runInBackground = false;
+
+    /**
+     * The array of filter callbacks.
+     *
+     * @var array
+     */
+    protected $filters = [];
+
+    /**
+     * The array of reject callbacks.
+     *
+     * @var array
+     */
+    protected $rejects = [];
 
     /**
      * The location that output should be sent to.
@@ -63,27 +136,18 @@ class Event
     protected $afterCallbacks = [];
 
     /**
+     * The human readable description of the event.
+     *
+     * @var string
+     */
+    public $description;
+
+    /**
      * The event mutex implementation.
      *
      * @var \Illuminate\Console\Scheduling\EventMutex
      */
     public $mutex;
-
-    /**
-     * The mutex name resolver callback.
-     *
-     * @var \Closure|null
-     */
-    public $mutexNameResolver;
-
-    /**
-     * The last time the event was checked for eligibility to run.
-     *
-     * Utilized by sub-minute repeated events.
-     *
-     * @var \Illuminate\Support\Carbon|null
-     */
-    protected $lastChecked;
 
     /**
      * The exit status code of the command.
@@ -93,17 +157,12 @@ class Event
     public $exitCode;
 
     /**
-     * Indicates whether the execution was skipped due to the mutex already being reserved.
-     *
-     * @var bool
-     */
-    public $skippedBecauseOverlapping = false;
-
-    /**
      * Create a new event instance.
      *
+     * @param  \Illuminate\Console\Scheduling\EventMutex  $mutex
      * @param  string  $command
      * @param  \DateTimeZone|string|null  $timezone
+     * @return void
      */
     public function __construct(EventMutex $mutex, $command, $timezone = null)
     {
@@ -127,74 +186,64 @@ class Event
     /**
      * Run the given event.
      *
+     * @param  \Illuminate\Contracts\Container\Container  $container
      * @return void
-     *
-     * @throws \Throwable
      */
     public function run(Container $container)
     {
-        $this->skippedBecauseOverlapping = false;
-
-        if ($this->shouldSkipDueToOverlapping()) {
-            $this->skippedBecauseOverlapping = true;
-
+        if ($this->withoutOverlapping &&
+            ! $this->mutex->create($this)) {
             return;
         }
 
-        $this->ensureMutexIsReleasedOnSignal();
-
-        $exitCode = $this->start($container);
-
-        if (! $this->runInBackground) {
-            $this->finish($container, $exitCode);
-        }
+        $this->runInBackground
+                    ? $this->runCommandInBackground($container)
+                    : $this->runCommandInForeground($container);
     }
 
     /**
-     * Determine if the event should skip because another process is overlapping.
+     * Get the mutex name for the scheduled command.
      *
-     * @return bool
+     * @return string
      */
-    public function shouldSkipDueToOverlapping()
+    public function mutexName()
     {
-        return $this->withoutOverlapping && ! $this->mutex->create($this);
+        return 'framework'.DIRECTORY_SEPARATOR.'schedule-'.sha1($this->expression.$this->command);
     }
 
     /**
-     * Determine if the event has been configured to repeat multiple times per minute.
-     *
-     * @return bool
-     */
-    public function isRepeatable()
-    {
-        return ! is_null($this->repeatSeconds);
-    }
-
-    /**
-     * Determine if the event is ready to repeat.
-     *
-     * @return bool
-     */
-    public function shouldRepeatNow()
-    {
-        return $this->isRepeatable()
-            && $this->lastChecked?->diffInSeconds() >= $this->repeatSeconds;
-    }
-
-    /**
-     * Run the command process.
+     * Run the command in the foreground.
      *
      * @param  \Illuminate\Contracts\Container\Container  $container
-     * @return int
-     *
-     * @throws \Throwable
+     * @return void
      */
-    protected function start($container)
+    protected function runCommandInForeground(Container $container)
     {
         try {
             $this->callBeforeCallbacks($container);
 
-            return $this->execute($container);
+            $this->exitCode = Process::fromShellCommandline(
+                $this->buildCommand(), base_path(), null, null, null
+            )->run();
+
+            $this->callAfterCallbacks($container);
+        } finally {
+            $this->removeMutex();
+        }
+    }
+
+    /**
+     * Run the command in the background.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return void
+     */
+    protected function runCommandInBackground(Container $container)
+    {
+        try {
+            $this->callBeforeCallbacks($container);
+
+            Process::fromShellCommandline($this->buildCommand(), base_path(), null, null, null)->run();
         } catch (Throwable $exception) {
             $this->removeMutex();
 
@@ -203,49 +252,39 @@ class Event
     }
 
     /**
-     * Run the command process.
+     * Call all of the "before" callbacks for the event.
      *
      * @param  \Illuminate\Contracts\Container\Container  $container
-     * @return int
+     * @return void
      */
-    protected function execute($container)
+    public function callBeforeCallbacks(Container $container)
     {
-        $env = ['__LARAVEL_CONTEXT' => json_encode($container[Repository::class]->dehydrate())];
-
-        if (laravel_cloud() && (int) ($_ENV['SHELL_VERBOSITY'] ?? $_SERVER['SHELL_VERBOSITY'] ?? getenv('SHELL_VERBOSITY')) < 0) {
-            $env['SHELL_VERBOSITY'] = false;
-        }
-
-        if (laravel_cloud() && $this->runInBackground && $this->output === $this->getDefaultOutput()) {
-            $env['__LARAVEL_CLOUD_LOG_OUTPUT'] = '1';
-        }
-
-        $process = Process::fromShellCommandline(
-            $this->buildCommand(), base_path(), $env, null, null
-        );
-
-        if (! laravel_cloud() || $this->runInBackground) {
-            return $process->run(fn () => true);
-        }
-
-        $socket = @stream_socket_client(CloudBootstrapper::socket(), timeout: 2) ?: STDOUT;
-
-        try {
-            return $process->run(fn ($type, $output) => @fwrite($socket, $output));
-        } finally {
-            if ($socket !== STDOUT) {
-                fclose($socket);
-            }
+        foreach ($this->beforeCallbacks as $callback) {
+            $container->call($callback);
         }
     }
 
     /**
-     * Mark the command process as finished and run callbacks/cleanup.
+     * Call all of the "after" callbacks for the event.
      *
+     * @param  \Illuminate\Contracts\Container\Container  $container
+     * @return void
+     */
+    public function callAfterCallbacks(Container $container)
+    {
+        foreach ($this->afterCallbacks as $callback) {
+            $container->call($callback);
+        }
+    }
+
+    /**
+     * Call all of the "after" callbacks for the event.
+     *
+     * @param  \Illuminate\Contracts\Container\Container  $container
      * @param  int  $exitCode
      * @return void
      */
-    public function finish(Container $container, $exitCode)
+    public function callAfterCallbacksWithExitCode(Container $container, $exitCode)
     {
         $this->exitCode = (int) $exitCode;
 
@@ -253,30 +292,6 @@ class Event
             $this->callAfterCallbacks($container);
         } finally {
             $this->removeMutex();
-        }
-    }
-
-    /**
-     * Call all of the "before" callbacks for the event.
-     *
-     * @return void
-     */
-    public function callBeforeCallbacks(Container $container)
-    {
-        foreach ($this->beforeCallbacks as $callback) {
-            $this->callEventCallback($container, $callback);
-        }
-    }
-
-    /**
-     * Call all of the "after" callbacks for the event.
-     *
-     * @return void
-     */
-    public function callAfterCallbacks(Container $container)
-    {
-        foreach ($this->afterCallbacks as $callback) {
-            $this->callEventCallback($container, $callback);
         }
     }
 
@@ -317,16 +332,6 @@ class Event
     }
 
     /**
-     * Determine if the event runs when the scheduler is paused.
-     *
-     * @return bool
-     */
-    public function runsWhenPaused()
-    {
-        return $this->evenWhenPaused;
-    }
-
-    /**
      * Determine if the Cron expression passes.
      *
      * @return bool
@@ -361,10 +366,19 @@ class Event
      */
     public function filtersPass($app)
     {
-        $this->lastChecked = Date::now();
+        foreach ($this->filters as $callback) {
+            if (! $app->call($callback)) {
+                return false;
+            }
+        }
 
-        return array_all($this->filters, fn ($callback) => $this->callEventCallback($app, $callback))
-            && array_all($this->rejects, fn ($callback) => ! $this->callEventCallback($app, $callback));
+        foreach ($this->rejects as $callback) {
+            if ($app->call($callback)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -409,13 +423,13 @@ class Event
     /**
      * E-mail the results of the scheduled operation.
      *
-     * @param  mixed  $addresses
+     * @param  array|mixed  $addresses
      * @param  bool  $onlyIfOutputExists
      * @return $this
      *
      * @throws \LogicException
      */
-    public function emailOutputTo($addresses, $onlyIfOutputExists = true)
+    public function emailOutputTo($addresses, $onlyIfOutputExists = false)
     {
         $this->ensureOutputIsBeingCaptured();
 
@@ -429,7 +443,7 @@ class Event
     /**
      * E-mail the results of the scheduled operation if it produces output.
      *
-     * @param  mixed  $addresses
+     * @param  array|mixed  $addresses
      * @return $this
      *
      * @throws \LogicException
@@ -442,7 +456,7 @@ class Event
     /**
      * E-mail the results of the scheduled operation if it fails.
      *
-     * @param  mixed  $addresses
+     * @param  array|mixed  $addresses
      * @return $this
      */
     public function emailOutputOnFailure($addresses)
@@ -471,11 +485,12 @@ class Event
     /**
      * E-mail the output of the event to the recipients.
      *
+     * @param  \Illuminate\Contracts\Mail\Mailer  $mailer
      * @param  array  $addresses
      * @param  bool  $onlyIfOutputExists
      * @return void
      */
-    protected function emailOutput(Mailer $mailer, $addresses, $onlyIfOutputExists = true)
+    protected function emailOutput(Mailer $mailer, $addresses, $onlyIfOutputExists = false)
     {
         $text = is_file($this->output) ? file_get_contents($this->output) : '';
 
@@ -560,18 +575,6 @@ class Event
     }
 
     /**
-     * Register a callback to ping a given URL if the operation succeeds and if the given condition is true.
-     *
-     * @param  bool  $value
-     * @param  string  $url
-     * @return $this
-     */
-    public function pingOnSuccessIf($value, $url)
-    {
-        return $value ? $this->onSuccess($this->pingCallback($url)) : $this;
-    }
-
-    /**
      * Register a callback to ping a given URL if the operation fails.
      *
      * @param  string  $url
@@ -583,18 +586,6 @@ class Event
     }
 
     /**
-     * Register a callback to ping a given URL if the operation fails and if the given condition is true.
-     *
-     * @param  bool  $value
-     * @param  string  $url
-     * @return $this
-     */
-    public function pingOnFailureIf($value, $url)
-    {
-        return $value ? $this->onFailure($this->pingCallback($url)) : $this;
-    }
-
-    /**
      * Get the callback that pings the given URL.
      *
      * @param  string  $url
@@ -602,9 +593,9 @@ class Event
      */
     protected function pingCallback($url)
     {
-        return function (Container $container) use ($url) {
+        return function (Container $container, HttpClient $http) use ($url) {
             try {
-                $this->getHttpClient($container)->request('GET', $url);
+                $http->request('GET', $url);
             } catch (ClientExceptionInterface|TransferException $e) {
                 $container->make(ExceptionHandler::class)->report($e);
             }
@@ -612,26 +603,118 @@ class Event
     }
 
     /**
-     * Get the Guzzle HTTP client to use to send pings.
+     * State that the command should run in the background.
      *
-     * @return \GuzzleHttp\ClientInterface
+     * @return $this
      */
-    protected function getHttpClient(Container $container)
+    public function runInBackground()
     {
-        return match (true) {
-            $container->bound(HttpClientInterface::class) => $container->make(HttpClientInterface::class),
-            $container->bound(HttpClient::class) => $container->make(HttpClient::class),
-            default => new HttpClient([
-                'connect_timeout' => 10,
-                'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT,
-                'timeout' => 30,
-            ]),
+        $this->runInBackground = true;
+
+        return $this;
+    }
+
+    /**
+     * Set which user the command should run as.
+     *
+     * @param  string  $user
+     * @return $this
+     */
+    public function user($user)
+    {
+        $this->user = $user;
+
+        return $this;
+    }
+
+    /**
+     * Limit the environments the command should run in.
+     *
+     * @param  array|mixed  $environments
+     * @return $this
+     */
+    public function environments($environments)
+    {
+        $this->environments = is_array($environments) ? $environments : func_get_args();
+
+        return $this;
+    }
+
+    /**
+     * State that the command should run even in maintenance mode.
+     *
+     * @return $this
+     */
+    public function evenInMaintenanceMode()
+    {
+        $this->evenInMaintenanceMode = true;
+
+        return $this;
+    }
+
+    /**
+     * Do not allow the event to overlap each other.
+     *
+     * @param  int  $expiresAt
+     * @return $this
+     */
+    public function withoutOverlapping($expiresAt = 1440)
+    {
+        $this->withoutOverlapping = true;
+
+        $this->expiresAt = $expiresAt;
+
+        return $this->skip(function () {
+            return $this->mutex->exists($this);
+        });
+    }
+
+    /**
+     * Allow the event to only run on one server for each cron expression.
+     *
+     * @return $this
+     */
+    public function onOneServer()
+    {
+        $this->onOneServer = true;
+
+        return $this;
+    }
+
+    /**
+     * Register a callback to further filter the schedule.
+     *
+     * @param  \Closure|bool  $callback
+     * @return $this
+     */
+    public function when($callback)
+    {
+        $this->filters[] = Reflector::isCallable($callback) ? $callback : function () use ($callback) {
+            return $callback;
         };
+
+        return $this;
+    }
+
+    /**
+     * Register a callback to further filter the schedule.
+     *
+     * @param  \Closure|bool  $callback
+     * @return $this
+     */
+    public function skip($callback)
+    {
+        $this->rejects[] = Reflector::isCallable($callback) ? $callback : function () use ($callback) {
+            return $callback;
+        };
+
+        return $this;
     }
 
     /**
      * Register a callback to be called before the operation.
      *
+     * @param  \Closure  $callback
      * @return $this
      */
     public function before(Closure $callback)
@@ -644,6 +727,7 @@ class Event
     /**
      * Register a callback to be called after the operation.
      *
+     * @param  \Closure  $callback
      * @return $this
      */
     public function after(Closure $callback)
@@ -654,6 +738,7 @@ class Event
     /**
      * Register a callback to be called after the operation.
      *
+     * @param  \Closure  $callback
      * @return $this
      */
     public function then(Closure $callback)
@@ -672,6 +757,7 @@ class Event
     /**
      * Register a callback that uses the output after the job runs.
      *
+     * @param  \Closure  $callback
      * @param  bool  $onlyIfOutputExists
      * @return $this
      */
@@ -685,6 +771,7 @@ class Event
     /**
      * Register a callback to be called if the operation succeeds.
      *
+     * @param  \Closure  $callback
      * @return $this
      */
     public function onSuccess(Closure $callback)
@@ -696,8 +783,8 @@ class Event
         }
 
         return $this->then(function (Container $container) use ($callback) {
-            if ($this->exitCode === 0) {
-                $this->callEventCallback($container, $callback);
+            if (0 === $this->exitCode) {
+                $container->call($callback);
             }
         });
     }
@@ -705,6 +792,7 @@ class Event
     /**
      * Register a callback that uses the output if the operation succeeds.
      *
+     * @param  \Closure  $callback
      * @param  bool  $onlyIfOutputExists
      * @return $this
      */
@@ -718,6 +806,7 @@ class Event
     /**
      * Register a callback to be called if the operation fails.
      *
+     * @param  \Closure  $callback
      * @return $this
      */
     public function onFailure(Closure $callback)
@@ -729,8 +818,8 @@ class Event
         }
 
         return $this->then(function (Container $container) use ($callback) {
-            if ($this->exitCode !== 0) {
-                $this->callEventCallback($container, $callback);
+            if (0 !== $this->exitCode) {
+                $container->call($callback);
             }
         });
     }
@@ -738,6 +827,7 @@ class Event
     /**
      * Register a callback that uses the output if the operation fails.
      *
+     * @param  \Closure  $callback
      * @param  bool  $onlyIfOutputExists
      * @return $this
      */
@@ -751,6 +841,7 @@ class Event
     /**
      * Get a callback that provides output.
      *
+     * @param  \Closure  $callback
      * @param  bool  $onlyIfOutputExists
      * @return \Closure
      */
@@ -760,44 +851,33 @@ class Event
             $output = $this->output && is_file($this->output) ? file_get_contents($this->output) : '';
 
             return $onlyIfOutputExists && empty($output)
-                ? null
-                : $this->callEventCallback($container, $callback, ['output' => new Stringable($output)]);
+                            ? null
+                            : $container->call($callback, ['output' => new Stringable($output)]);
         };
     }
 
     /**
-     * Call the given event callback.
+     * Set the human-friendly description of the event.
      *
-     * @param  array<string, mixed>  $parameters
-     * @return mixed
+     * @param  string  $description
+     * @return $this
      */
-    protected function callEventCallback(Container $container, callable $callback, array $parameters = [])
+    public function name($description)
     {
-        $eventParameters = $callback instanceof Closure
-            ? $this->eventParametersForCallback($callback)
-            : [];
-
-        return $container->call($callback, array_merge(
-            $eventParameters, $parameters
-        ));
+        return $this->description($description);
     }
 
     /**
-     * Get the event parameters for the given callback.
+     * Set the human-friendly description of the event.
      *
-     * @return array
+     * @param  string  $description
+     * @return $this
      */
-    protected function eventParametersForCallback(Closure $callback)
+    public function description($description)
     {
-        $parameters = $this->closureParameterTypes($callback);
+        $this->description = $description;
 
-        foreach ($parameters as $name => $type) {
-            if ($type !== null && is_a($this, $type)) {
-                return [$name => $this];
-            }
-        }
-
-        return [];
+        return $this;
     }
 
     /**
@@ -841,6 +921,7 @@ class Event
     /**
      * Set the event mutex implementation to be used.
      *
+     * @param  \Illuminate\Console\Scheduling\EventMutex  $mutex
      * @return $this
      */
     public function preventOverlapsUsing(EventMutex $mutex)
@@ -848,59 +929,6 @@ class Event
         $this->mutex = $mutex;
 
         return $this;
-    }
-
-    /**
-     * Get the mutex name for the scheduled command.
-     *
-     * @return string
-     */
-    public function mutexName()
-    {
-        $mutexNameResolver = $this->mutexNameResolver;
-
-        if (! is_null($mutexNameResolver) && is_callable($mutexNameResolver)) {
-            return $mutexNameResolver($this);
-        }
-
-        return 'framework'.DIRECTORY_SEPARATOR.'schedule-'.
-            sha1($this->expression.self::normalizeCommand($this->command ?? ''));
-    }
-
-    /**
-     * Set the mutex name or name resolver callback.
-     *
-     * @return $this
-     */
-    public function createMutexNameUsing(Closure|string $mutexName)
-    {
-        $this->mutexNameResolver = is_string($mutexName) ? fn () => $mutexName : $mutexName;
-
-        return $this;
-    }
-
-    /**
-     * Ensure the mutex is released if the process receives a termination signal.
-     *
-     * @return void
-     */
-    protected function ensureMutexIsReleasedOnSignal()
-    {
-        if (! $this->releaseOnTerminationSignals ||
-            $this->runInBackground ||
-            ! extension_loaded('pcntl')) {
-            return;
-        }
-
-        pcntl_async_signals(true);
-
-        foreach ([SIGTERM, SIGINT, SIGQUIT] as $signal) {
-            pcntl_signal($signal, function () {
-                $this->removeMutex();
-
-                exit(1);
-            });
-        }
     }
 
     /**
@@ -913,22 +941,5 @@ class Event
         if ($this->withoutOverlapping) {
             $this->mutex->forget($this);
         }
-    }
-
-    /**
-     * Format the given command string with a normalized PHP binary path.
-     *
-     * @param  string  $command
-     * @return string
-     */
-    public static function normalizeCommand($command)
-    {
-        return str_replace([
-            Application::phpBinary(),
-            Application::artisanBinary(),
-        ], [
-            'php',
-            preg_replace("#['\"]#", '', Application::artisanBinary()),
-        ], $command);
     }
 }

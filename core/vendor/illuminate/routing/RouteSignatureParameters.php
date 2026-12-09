@@ -12,30 +12,23 @@ class RouteSignatureParameters
     /**
      * Extract the route action's signature parameters.
      *
-     * @param  array  $conditions
+     * @param  array  $action
+     * @param  string|null  $subClass
      * @return array
      */
-    public static function fromAction(array $action, $conditions = [])
+    public static function fromAction(array $action, $subClass = null)
     {
         $callback = RouteAction::containsSerializedClosure($action)
-            ? unserialize($action['uses'], ['allowed_classes' => [
-                \Laravel\SerializableClosure\SerializableClosure::class,
-                \Laravel\SerializableClosure\UnsignedSerializableClosure::class,
-                \Laravel\SerializableClosure\Serializers\Native::class,
-                \Laravel\SerializableClosure\Serializers\Signed::class,
-                \Laravel\SerializableClosure\Support\SelfReference::class,
-            ]])->getClosure()
-            : $action['uses'];
+                        ? unserialize($action['uses'])->getClosure()
+                        : $action['uses'];
 
         $parameters = is_string($callback)
-            ? static::fromClassMethodString($callback)
-            : (new ReflectionFunction($callback))->getParameters();
+                        ? static::fromClassMethodString($callback)
+                        : (new ReflectionFunction($callback))->getParameters();
 
-        return match (true) {
-            ! empty($conditions['subClass']) => array_filter($parameters, fn ($p) => Reflector::isParameterSubclassOf($p, $conditions['subClass'])),
-            ! empty($conditions['backedEnum']) => array_filter($parameters, fn ($p) => Reflector::isParameterBackedEnumWithStringBackingType($p)),
-            default => $parameters,
-        };
+        return is_null($subClass) ? $parameters : array_filter($parameters, function ($p) use ($subClass) {
+            return Reflector::isParameterSubclassOf($p, $subClass);
+        });
     }
 
     /**
@@ -43,8 +36,6 @@ class RouteSignatureParameters
      *
      * @param  string  $uses
      * @return array
-     *
-     * @throws \ReflectionException
      */
     protected static function fromClassMethodString($uses)
     {

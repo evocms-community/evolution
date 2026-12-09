@@ -10,21 +10,23 @@ interface Mailable
      * Send the message using the given mailer.
      *
      * @param  \Illuminate\Contracts\Mail\Factory|\Illuminate\Contracts\Mail\Mailer  $mailer
-     * @return \Illuminate\Mail\SentMessage|null
+     * @return void
      */
     public function send($mailer);
 
     /**
      * Queue the given message.
      *
+     * @param  \Illuminate\Contracts\Queue\Factory  $queue
      * @return mixed
      */
     public function queue(Queue $queue);
 
     /**
-     * Deliver the queued message after (n) seconds.
+     * Deliver the queued message after the given delay.
      *
      * @param  \DateTimeInterface|\DateInterval|int  $delay
+     * @param  \Illuminate\Contracts\Queue\Factory  $queue
      * @return mixed
      */
     public function later($delay, Queue $queue);
@@ -34,7 +36,7 @@ interface Mailable
      *
      * @param  object|array|string  $address
      * @param  string|null  $name
-     * @return $this
+     * @return self
      */
     public function cc($address, $name = null);
 

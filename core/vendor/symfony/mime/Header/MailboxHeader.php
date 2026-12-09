@@ -21,7 +21,7 @@ use Symfony\Component\Mime\Exception\RfcComplianceException;
  */
 final class MailboxHeader extends AbstractHeader
 {
-    private Address $address;
+    private $address;
 
     public function __construct(string $name, Address $address)
     {
@@ -35,7 +35,7 @@ final class MailboxHeader extends AbstractHeader
      *
      * @throws RfcComplianceException
      */
-    public function setBody(mixed $body): void
+    public function setBody($body)
     {
         $this->setAddress($body);
     }
@@ -51,7 +51,7 @@ final class MailboxHeader extends AbstractHeader
     /**
      * @throws RfcComplianceException
      */
-    public function setAddress(Address $address): void
+    public function setAddress(Address $address)
     {
         $this->address = $address;
     }
@@ -64,7 +64,7 @@ final class MailboxHeader extends AbstractHeader
     public function getBodyAsString(): string
     {
         $str = $this->address->getEncodedAddress();
-        if ('' !== $name = $this->address->getName()) {
+        if ($name = $this->address->getName()) {
             $str = $this->createPhrase($this, $name, $this->getCharset(), true).' <'.$str.'>';
         }
 
@@ -76,7 +76,7 @@ final class MailboxHeader extends AbstractHeader
      *
      * All "specials" must be encoded as the full header value will not be quoted
      *
-     * @see RFC 5322 3.2.3
+     * @see RFC 2822 3.2.1
      */
     protected function tokenNeedsEncoding(string $token): bool
     {

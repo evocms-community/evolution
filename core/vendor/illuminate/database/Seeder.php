@@ -3,9 +3,7 @@
 namespace Illuminate\Database;
 
 use Illuminate\Console\Command;
-use Illuminate\Console\View\Components\TwoColumnDetail;
-use Illuminate\Contracts\Container\Container;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Container\Container;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 
@@ -14,29 +12,23 @@ abstract class Seeder
     /**
      * The container instance.
      *
-     * @var \Illuminate\Contracts\Container\Container|null
+     * @var \Illuminate\Container\Container
      */
     protected $container;
 
     /**
      * The console command instance.
      *
-     * @var \Illuminate\Console\Command|null
+     * @var \Illuminate\Console\Command
      */
     protected $command;
-
-    /**
-     * Seeders that have been called at least one time.
-     *
-     * @var array
-     */
-    protected static $called = [];
 
     /**
      * Run the given seeder class.
      *
      * @param  array|string  $class
      * @param  bool  $silent
+     * @param  array  $parameters
      * @return $this
      */
     public function call($class, $silent = false, array $parameters = [])
@@ -46,27 +38,21 @@ abstract class Seeder
         foreach ($classes as $class) {
             $seeder = $this->resolve($class);
 
-            $name = $seeder::class;
+            $name = get_class($seeder);
 
             if ($silent === false && isset($this->command)) {
-                (new TwoColumnDetail($this->command->getOutput()))
-                    ->render($name, '<fg=yellow;options=bold>RUNNING</>');
+                $this->command->getOutput()->writeln("<comment>Seeding:</comment> {$name}");
             }
 
             $startTime = microtime(true);
 
             $seeder->__invoke($parameters);
 
+            $runTime = number_format((microtime(true) - $startTime) * 1000, 2);
+
             if ($silent === false && isset($this->command)) {
-                $runTime = number_format((microtime(true) - $startTime) * 1000);
-
-                (new TwoColumnDetail($this->command->getOutput()))
-                    ->render($name, "<fg=gray>$runTime ms</> <fg=green;options=bold>DONE</>");
-
-                $this->command->getOutput()->writeln('');
+                $this->command->getOutput()->writeln("<info>Seeded:</info>  {$name} ({$runTime}ms)");
             }
-
-            static::$called[] = $class;
         }
 
         return $this;
@@ -76,6 +62,7 @@ abstract class Seeder
      * Run the given seeder class.
      *
      * @param  array|string  $class
+     * @param  array  $parameters
      * @return void
      */
     public function callWith($class, array $parameters = [])
@@ -87,31 +74,12 @@ abstract class Seeder
      * Silently run the given seeder class.
      *
      * @param  array|string  $class
+     * @param  array  $parameters
      * @return void
      */
     public function callSilent($class, array $parameters = [])
     {
         $this->call($class, true, $parameters);
-    }
-
-    /**
-     * Run the given seeder class once.
-     *
-     * @param  array|string  $class
-     * @param  bool  $silent
-     * @return void
-     */
-    public function callOnce($class, $silent = false, array $parameters = [])
-    {
-        $classes = Arr::wrap($class);
-
-        foreach ($classes as $class) {
-            if (in_array($class, static::$called)) {
-                continue;
-            }
-
-            $this->call($class, $silent, $parameters);
-        }
     }
 
     /**
@@ -140,6 +108,7 @@ abstract class Seeder
     /**
      * Set the IoC container instance.
      *
+     * @param  \Illuminate\Container\Container  $container
      * @return $this
      */
     public function setContainer(Container $container)
@@ -152,6 +121,7 @@ abstract class Seeder
     /**
      * Set the console command instance.
      *
+     * @param  \Illuminate\Console\Command  $command
      * @return $this
      */
     public function setCommand(Command $command)
@@ -164,6 +134,7 @@ abstract class Seeder
     /**
      * Run the database seeds.
      *
+     * @param  array  $parameters
      * @return mixed
      *
      * @throws \InvalidArgumentException
@@ -171,17 +142,11 @@ abstract class Seeder
     public function __invoke(array $parameters = [])
     {
         if (! method_exists($this, 'run')) {
-            throw new InvalidArgumentException('Method [run] missing from '.$this::class);
+            throw new InvalidArgumentException('Method [run] missing from '.get_class($this));
         }
 
-        $callback = fn () => isset($this->container)
-            ? $this->container->call([$this, 'run'], $parameters)
-            : $this->run(...$parameters);
-
-        if (isset(class_uses_recursive(static::class)[WithoutModelEvents::class])) {
-            $callback = $this->withoutModelEvents($callback);
-        }
-
-        return $callback();
+        return isset($this->container)
+                    ? $this->container->call([$this, 'run'], $parameters)
+                    : $this->run(...$parameters);
     }
 }

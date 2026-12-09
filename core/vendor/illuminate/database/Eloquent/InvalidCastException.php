@@ -33,10 +33,11 @@ class InvalidCastException extends RuntimeException
      * @param  object  $model
      * @param  string  $column
      * @param  string  $castType
+     * @return static
      */
     public function __construct($model, $column, $castType)
     {
-        $class = $model::class;
+        $class = get_class($model);
 
         parent::__construct("Call to undefined cast [{$castType}] on column [{$column}] in model [{$class}].");
 
