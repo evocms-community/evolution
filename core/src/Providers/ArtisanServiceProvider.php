@@ -1,6 +1,7 @@
 <?php namespace EvolutionCMS\Providers;
 
 use EvolutionCMS\Console;
+use Illuminate\Contracts\Support\DeferrableProvider;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Console\Seeds\SeedCommand;
 use Illuminate\Database\Console\Migrations\MigrateCommand;
@@ -21,15 +22,8 @@ use EvolutionCMS\Console\Lists;
 use EvolutionCMS\Console\Packages;
 
 /** @see: https://github.com/laravel/framework/blob/5.6/src/Illuminate/Foundation/Providers/ArtisanServiceProvider.php */
-class ArtisanServiceProvider extends ServiceProvider
+class ArtisanServiceProvider extends ServiceProvider implements DeferrableProvider
 {
-    /**
-     * Indicates if loading of the provider is deferred.
-     *
-     * @var bool
-     */
-    protected $defer = true;
-
     /**
      * The commands to be registered.
      *
@@ -435,6 +429,6 @@ class ArtisanServiceProvider extends ServiceProvider
      */
     public function provides()
     {
-        return array_merge(array_values($this->commands), array_values($this->devCommands));
+        return array_merge(['Console'], array_values($this->commands), array_values($this->devCommands));
     }
 }
