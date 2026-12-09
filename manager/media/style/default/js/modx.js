@@ -1549,6 +1549,15 @@
         this.row = d.getElementsByClassName('evo-tab-row')[0].firstElementChild;
         this.tab = d.getElementById('evo-tab-' + this.uid);
         if (this.page) {
+          // A reused tab must also honor a requested frame name (e.g. mini search, #580),
+          // otherwise forms targeting it open results in a new browser window.
+          if (this.name && this.page.firstElementChild) {
+            try {
+              this.page.firstElementChild.contentWindow.name = this.name;
+            } catch (e) {
+              // cross-origin frames cannot be renamed
+            }
+          }
           if (this.uid === 'home') {
             if (this.reload) {
               this.page.firstElementChild.src = this.url;
