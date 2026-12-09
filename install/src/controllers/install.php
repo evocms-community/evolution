@@ -186,7 +186,9 @@ try {
         define('IN_INSTALL_MODE', true);
         define('MODX_BASE_PATH', dirname(dirname(dirname(__DIR__))) . '/');
 
-        define('MODX_SITE_URL', $_SERVER['HTTP_HOST'] . '/');
+        $scheme = !empty($_SERVER['HTTPS']) && strcasecmp($_SERVER['HTTPS'], 'off') !== 0 ? 'https' : 'http';
+        $baseUrl = str_replace('\\', '/', dirname(dirname(str_replace('\\', '/', $_SERVER['SCRIPT_NAME']))));
+        define('MODX_SITE_URL', $scheme . '://' . $_SERVER['HTTP_HOST'] . rtrim($baseUrl, '/.') . '/');
         if (file_exists(MODX_BASE_PATH . 'core/storage/bootstrap/services.php')) {
             unlink(MODX_BASE_PATH . 'core/storage/bootstrap/services.php');
         }
