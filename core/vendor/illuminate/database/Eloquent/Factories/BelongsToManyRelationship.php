@@ -8,54 +8,54 @@ use Illuminate\Support\Collection;
 class BelongsToManyRelationship
 {
     /**
-     * The related factory instance.
-     *
-     * @var \Illuminate\Database\Eloquent\Factories\Factory|\Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model
-     */
-    protected $factory;
-
-    /**
-     * The pivot attributes / attribute resolver.
-     *
-     * @var callable|array
-     */
-    protected $pivot;
-
-    /**
-     * The relationship name.
-     *
-     * @var string
-     */
-    protected $relationship;
-
-    /**
      * Create a new attached relationship definition.
      *
-     * @param  \Illuminate\Database\Eloquent\Factories\Factory|\Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model  $factory
-     * @param  callable|array  $pivot
-     * @param  string  $relationship
-     * @return void
+     * @param  \Illuminate\Database\Eloquent\Factories\Factory|\Illuminate\Support\Collection|\Illuminate\Database\Eloquent\Model|array  $factory  The related factory instance.
+     * @param  callable|array  $pivot  The pivot attributes / attribute resolver.
+     * @param  string  $relationship  The relationship name.
      */
-    public function __construct($factory, $pivot, $relationship)
-    {
-        $this->factory = $factory;
-        $this->pivot = $pivot;
-        $this->relationship = $relationship;
+    public function __construct(
+        protected $factory,
+        protected $pivot,
+        protected $relationship,
+    ) {
     }
 
     /**
      * Create the attached relationship for the given model.
      *
-     * @param  \Illuminate\Database\Eloquent\Model  $model
      * @return void
      */
     public function createFor(Model $model)
     {
-        Collection::wrap($this->factory instanceof Factory ? $this->factory->create([], $model) : $this->factory)->each(function ($attachable) use ($model) {
+        $factoryInstance = $this->factory instanceof Factory;
+
+        if ($factoryInstance) {
+            $relationship = $model->{$this->relationship}();
+        }
+
+        Collection::wrap($factoryInstance ? $this->factory->prependState($relationship->getQuery()->pendingAttributes)->create([], $model) : $this->factory)->each(function ($attachable) use ($model) {
             $model->{$this->relationship}()->attach(
                 $attachable,
                 is_callable($this->pivot) ? call_user_func($this->pivot, $model) : $this->pivot
             );
         });
+    }
+
+    /**
+     * Specify the model instances to always use when creating relationships.
+     *
+     * @param  \Illuminate\Support\Collection  $recycle
+     * @return static
+     */
+    public function recycle($recycle)
+    {
+        $relationship = clone $this;
+
+        if ($this->factory instanceof Factory) {
+            $relationship->factory = $this->factory->recycle($recycle);
+        }
+
+        return $relationship;
     }
 }

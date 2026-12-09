@@ -11,10 +11,10 @@
 
 namespace Symfony\Component\Console\Command;
 
-use Symfony\Component\Console\Completion\CompletionInput;
-use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Descriptor\ApplicationDescription;
 use Symfony\Component\Console\Helper\DescriptorHelper;
+use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -27,75 +27,79 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class HelpCommand extends Command
 {
-    private $command;
+    private Command $command;
 
-    /**
-     * {@inheritdoc}
-     */
-    protected function configure()
+    protected function configure(): void
     {
         $this->ignoreValidationErrors();
 
         $this
             ->setName('help')
             ->setDefinition([
-                new InputArgument('command_name', InputArgument::OPTIONAL, 'The command name', 'help'),
-                new InputOption('format', null, InputOption::VALUE_REQUIRED, 'The output format (txt, xml, json, or md)', 'txt'),
+                new InputArgument('command_name', InputArgument::OPTIONAL, 'The command name', 'help', fn () => array_keys((new ApplicationDescription($this->getApplication()))->getCommands())),
+                new InputOption('format', null, InputOption::VALUE_REQUIRED, 'The output format (txt, xml, json, or md)', 'txt', static fn () => (new DescriptorHelper())->getFormats()),
                 new InputOption('raw', null, InputOption::VALUE_NONE, 'To output raw command help'),
+                new InputOption('show-hidden-options', null, InputOption::VALUE_NONE | InputOption::HIDDEN, 'Show hidden options'),
             ])
             ->setDescription('Display help for a command')
             ->setHelp(<<<'EOF'
-The <info>%command.name%</info> command displays help for a given command:
+                The <info>%command.name%</info> command displays help for a given command:
 
-  <info>%command.full_name% list</info>
+                  <info>%command.invocation% list</info>
 
-You can also output the help in other formats by using the <comment>--format</comment> option:
+                You can also output the help in other formats by using the <info>--format</info> option:
 
-  <info>%command.full_name% --format=xml list</info>
+                  <info>%command.invocation% --format=xml list</info>
 
-To display the list of available commands, please use the <info>list</info> command.
-EOF
+                To display the list of available commands, please use the <info>list</info> command.
+                EOF
             )
         ;
+
+        $this->getDefinition()->setIgnoreExtraArguments();
     }
 
-    public function setCommand(Command $command)
+    public function setCommand(Command $command): void
     {
         $this->command = $command;
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    protected function execute(InputInterface $input, OutputInterface $output)
+    protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        if (null === $this->command) {
-            $this->command = $this->getApplication()->find($input->getArgument('command_name'));
+        if (!isset($this->command)) {
+            $application = $this->getApplication();
+            $name = $input->getArgument('command_name');
+            // only the commands below the path are resolved, unlike getNamespaces() which resolves them all
+            $isNamespace = static fn (string $path) => (bool) array_filter($application->all($path), static fn (Command $command) => !$command->isHidden());
+
+            if ($input instanceof ArgvInput || $input instanceof ArrayInput) {
+                // a spaced path names a command in a tree: "help docker compose"
+                foreach ($input->getUnparsedTokens() as $token) {
+                    $childPath = ($application->has($name) ? $application->get($name)->getName() : $name).':'.$token;
+                    if (!$application->has($childPath) && !$isNamespace($childPath)) {
+                        break;
+                    }
+                    $name = $childPath;
+                }
+            }
+
+            if (!$application->has($name) && $isNamespace($name)) {
+                $this->command = new Command($name);
+                $this->command->setApplication($application);
+            } else {
+                $this->command = $application->find($name);
+            }
         }
 
         $helper = new DescriptorHelper();
         $helper->describe($output, $this->command, [
             'format' => $input->getOption('format'),
             'raw_text' => $input->getOption('raw'),
+            'show-hidden-options' => $input->getOption('show-hidden-options'),
         ]);
 
-        $this->command = null;
+        unset($this->command);
 
         return 0;
-    }
-
-    public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
-    {
-        if ($input->mustSuggestArgumentValuesFor('command_name')) {
-            $descriptor = new ApplicationDescription($this->getApplication());
-            $suggestions->suggestValues(array_keys($descriptor->getCommands()));
-
-            return;
-        }
-
-        if ($input->mustSuggestOptionValuesFor('format')) {
-            $helper = new DescriptorHelper();
-            $suggestions->suggestValues($helper->getFormats());
-        }
     }
 }

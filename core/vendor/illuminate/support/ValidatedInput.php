@@ -4,10 +4,14 @@ namespace Illuminate\Support;
 
 use ArrayIterator;
 use Illuminate\Contracts\Support\ValidatedData;
-use stdClass;
+use Illuminate\Support\Traits\Dumpable;
+use Illuminate\Support\Traits\InteractsWithData;
+use Traversable;
 
 class ValidatedInput implements ValidatedData
 {
+    use Dumpable, InteractsWithData;
+
     /**
      * The underlying input.
      *
@@ -17,9 +21,6 @@ class ValidatedInput implements ValidatedData
 
     /**
      * Create a new validated input container.
-     *
-     * @param  array  $input
-     * @return void
      */
     public function __construct(array $input)
     {
@@ -27,76 +28,97 @@ class ValidatedInput implements ValidatedData
     }
 
     /**
-     * Get a subset containing the provided keys with values from the input data.
-     *
-     * @param  array|mixed  $keys
-     * @return array
-     */
-    public function only($keys)
-    {
-        $results = [];
-
-        $input = $this->input;
-
-        $placeholder = new stdClass;
-
-        foreach (is_array($keys) ? $keys : func_get_args() as $key) {
-            $value = data_get($input, $key, $placeholder);
-
-            if ($value !== $placeholder) {
-                Arr::set($results, $key, $value);
-            }
-        }
-
-        return $results;
-    }
-
-    /**
-     * Get all of the input except for a specified array of items.
-     *
-     * @param  array|mixed  $keys
-     * @return array
-     */
-    public function except($keys)
-    {
-        $keys = is_array($keys) ? $keys : func_get_args();
-
-        $results = $this->input;
-
-        Arr::forget($results, $keys);
-
-        return $results;
-    }
-
-    /**
      * Merge the validated input with the given array of additional data.
      *
-     * @param  array  $items
      * @return static
      */
     public function merge(array $items)
     {
-        return new static(array_merge($this->input, $items));
-    }
-
-    /**
-     * Get the input as a collection.
-     *
-     * @return \Illuminate\Support\Collection
-     */
-    public function collect()
-    {
-        return new Collection($this->input);
+        return new static(array_merge($this->all(), $items));
     }
 
     /**
      * Get the raw, underlying input array.
      *
+     * @param  mixed  $keys
      * @return array
      */
-    public function all()
+    public function all($keys = null)
     {
-        return $this->input;
+        if (! $keys) {
+            return $this->input;
+        }
+
+        $input = [];
+
+        foreach (is_array($keys) ? $keys : func_get_args() as $key) {
+            Arr::set($input, $key, Arr::get($this->input, $key));
+        }
+
+        return $input;
+    }
+
+    /**
+     * Retrieve data from the instance.
+     *
+     * @param  string|null  $key
+     * @param  mixed  $default
+     * @return mixed
+     */
+    protected function data($key = null, $default = null)
+    {
+        return $this->input($key, $default);
+    }
+
+    /**
+     * Get the keys for all of the input.
+     *
+     * @return array
+     */
+    public function keys()
+    {
+        return array_keys($this->input());
+    }
+
+    /**
+     * Retrieve an input item from the validated inputs.
+     *
+     * @param  string|null  $key
+     * @param  mixed  $default
+     * @return mixed
+     */
+    public function input($key = null, $default = null)
+    {
+        return data_get(
+            $this->all(), $key, $default
+        );
+    }
+
+    /**
+     * Retrieve a file from the validated inputs.
+     *
+     * @param  string  $key
+     * @param  mixed  $default
+     * @return \Illuminate\Http\UploadedFile|null
+     */
+    public function file($key, $default = null)
+    {
+        $value = $this->input($key, $default);
+
+        return $value instanceof \Illuminate\Http\UploadedFile ? $value : $default;
+    }
+
+    /**
+     * Dump the items.
+     *
+     * @param  mixed  ...$keys
+     * @return $this
+     */
+    public function dump(...$keys)
+    {
+        dump($keys !== [] ? $this->only($keys) : $this->all());
+
+        return $this;
     }
 
     /**
@@ -117,7 +139,7 @@ class ValidatedInput implements ValidatedData
      */
     public function __get($name)
     {
-        return $this->input[$name];
+        return $this->input($name);
     }
 
     /**
@@ -133,17 +155,18 @@ class ValidatedInput implements ValidatedData
     }
 
     /**
-     * Determine if an input key is set.
+     * Determine if an input item is set.
      *
+     * @param  string  $name
      * @return bool
      */
     public function __isset($name)
     {
-        return isset($this->input[$name]);
+        return $this->exists($name);
     }
 
     /**
-     * Remove an input key.
+     * Remove an input item.
      *
      * @param  string  $name
      * @return void
@@ -157,24 +180,20 @@ class ValidatedInput implements ValidatedData
      * Determine if an item exists at an offset.
      *
      * @param  mixed  $key
-     * @return bool
      */
-    #[\ReturnTypeWillChange]
-    public function offsetExists($key)
+    public function offsetExists($key): bool
     {
-        return isset($this->input[$key]);
+        return $this->exists($key);
     }
 
     /**
      * Get an item at a given offset.
      *
      * @param  mixed  $key
-     * @return mixed
      */
-    #[\ReturnTypeWillChange]
-    public function offsetGet($key)
+    public function offsetGet($key): mixed
     {
-        return $this->input[$key];
+        return $this->input($key);
     }
 
     /**
@@ -182,10 +201,8 @@ class ValidatedInput implements ValidatedData
      *
      * @param  mixed  $key
      * @param  mixed  $value
-     * @return void
      */
-    #[\ReturnTypeWillChange]
-    public function offsetSet($key, $value)
+    public function offsetSet($key, $value): void
     {
         if (is_null($key)) {
             $this->input[] = $value;
@@ -198,10 +215,8 @@ class ValidatedInput implements ValidatedData
      * Unset the item at a given offset.
      *
      * @param  string  $key
-     * @return void
      */
-    #[\ReturnTypeWillChange]
-    public function offsetUnset($key)
+    public function offsetUnset($key): void
     {
         unset($this->input[$key]);
     }
@@ -211,8 +226,7 @@ class ValidatedInput implements ValidatedData
      *
      * @return \ArrayIterator
      */
-    #[\ReturnTypeWillChange]
-    public function getIterator()
+    public function getIterator(): Traversable
     {
         return new ArrayIterator($this->input);
     }

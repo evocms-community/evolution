@@ -1,6 +1,52 @@
 CHANGELOG
 =========
 
+8.2
+---
+
+ * Render dump toggles as `<button>` elements with `aria-expanded`, so they can be reached and operated with the keyboard
+ * Add a `Ctrl/Cmd+Shift+ArrowDown`/`ArrowUp` shortcut to expand or collapse all children of the focused toggle
+ * Add `$srcContext` to `TraceStub` and `FrameStub` to set the number of source lines dumped around each frame, `-1` for none
+ * Add casters for Messenger stamps that link class and handler names to their source
+ * Dump previous exceptions without the trace frames they share with the exception that wraps them
+
+8.1
+---
+
+ * Allow `HtmlDumper::setNonce()` to take a distinct style nonce alongside the script nonce
+ * Dump class-strings as class stubs with source location and static properties
+
+7.4
+---
+
+ * Add support for adding more default casters to `AbstractCloner::addDefaultCasters()`
+ * Select HtmlDumper only if `Accept` header contains "html"
+
+7.3
+---
+
+ * Add casters for `Dba\Connection`, `SQLite3Result`, `OpenSSLAsymmetricKey` and `OpenSSLCertificateSigningRequest`
+ * Deprecate `ResourceCaster::castCurl()`, `ResourceCaster::castGd()` and `ResourceCaster::castOpensslX509()`
+ * Mark all casters as `@internal`
+
+7.2
+---
+
+ * Add support for `FORCE_COLOR` environment variable
+ * Add support for virtual properties
+
+7.1
+---
+
+ * Add support for new DOM extension classes in `DOMCaster`
+
+7.0
+---
+
+ * Add argument `$label` to `VarDumper::dump()`
+ * Require explicit argument when calling `VarDumper::setHandler()`
+ * Remove display of backtrace in `Twig_Template`, only `Twig\Template` is supported
+
 6.4
 ---
 

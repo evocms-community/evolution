@@ -4,6 +4,7 @@ namespace Illuminate\Routing;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class RedirectController extends Controller
@@ -11,13 +12,11 @@ class RedirectController extends Controller
     /**
      * Invoke the controller method.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Illuminate\Routing\UrlGenerator  $url
      * @return \Illuminate\Http\RedirectResponse
      */
     public function __invoke(Request $request, UrlGenerator $url)
     {
-        $parameters = collect($request->route()->parameters());
+        $parameters = new Collection($request->route()->parameters());
 
         $status = $parameters->get('status');
 
@@ -31,11 +30,11 @@ class RedirectController extends Controller
 
         $parameters = $parameters->only(
             $route->getCompiled()->getPathVariables()
-        )->toArray();
+        )->all();
 
         $url = $url->toRoute($route, $parameters, false);
 
-        if (! Str::startsWith($destination, '/') && Str::startsWith($url, '/')) {
+        if (! str_starts_with($destination, '/') && str_starts_with($url, '/')) {
             $url = Str::after($url, '/');
         }
 

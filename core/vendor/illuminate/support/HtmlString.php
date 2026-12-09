@@ -3,25 +3,17 @@
 namespace Illuminate\Support;
 
 use Illuminate\Contracts\Support\Htmlable;
+use Stringable;
 
-class HtmlString implements Htmlable
+class HtmlString implements Htmlable, Stringable
 {
-    /**
-     * The HTML string.
-     *
-     * @var string
-     */
-    protected $html;
-
     /**
      * Create a new HTML string instance.
      *
-     * @param  string  $html
-     * @return void
+     * @param  string  $html  The HTML string.
      */
-    public function __construct($html = '')
+    public function __construct(protected $html = '')
     {
-        $this->html = $html;
     }
 
     /**
@@ -41,7 +33,7 @@ class HtmlString implements Htmlable
      */
     public function isEmpty()
     {
-        return $this->html === '';
+        return ($this->html ?? '') === '';
     }
 
     /**
@@ -61,6 +53,6 @@ class HtmlString implements Htmlable
      */
     public function __toString()
     {
-        return $this->toHtml();
+        return $this->toHtml() ?? '';
     }
 }

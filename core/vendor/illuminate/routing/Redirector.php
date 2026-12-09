@@ -26,24 +26,10 @@ class Redirector
 
     /**
      * Create a new Redirector instance.
-     *
-     * @param  \Illuminate\Routing\UrlGenerator  $generator
-     * @return void
      */
     public function __construct(UrlGenerator $generator)
     {
         $this->generator = $generator;
-    }
-
-    /**
-     * Create a new redirect response to the "home" route.
-     *
-     * @param  int  $status
-     * @return \Illuminate\Http\RedirectResponse
-     */
-    public function home($status = 302)
-    {
-        return $this->to($this->generator->route('home'), $status);
     }
 
     /**
@@ -74,7 +60,7 @@ class Redirector
     /**
      * Create a new redirect response, while putting the current URL in the session.
      *
-     * @param  string  $path
+     * @param  \Illuminate\Support\Uri|string  $path
      * @param  int  $status
      * @param  array  $headers
      * @param  bool|null  $secure
@@ -84,9 +70,9 @@ class Redirector
     {
         $request = $this->generator->getRequest();
 
-        $intended = $request->method() === 'GET' && $request->route() && ! $request->expectsJson()
-                        ? $this->generator->full()
-                        : $this->generator->previous();
+        $intended = $request->isMethod('GET') && $request->route() && ! $request->expectsJson()
+            ? $this->generator->full()
+            : $this->generator->previous();
 
         if ($intended) {
             $this->setIntendedUrl($intended);
@@ -98,7 +84,7 @@ class Redirector
     /**
      * Create a new redirect response to the previously intended location.
      *
-     * @param  string  $default
+     * @param  mixed  $default
      * @param  int  $status
      * @param  array  $headers
      * @param  bool|null  $secure
@@ -112,20 +98,9 @@ class Redirector
     }
 
     /**
-     * Set the intended url.
-     *
-     * @param  string  $url
-     * @return void
-     */
-    public function setIntendedUrl($url)
-    {
-        $this->session->put('url.intended', $url);
-    }
-
-    /**
      * Create a new redirect response to the given path.
      *
-     * @param  string  $path
+     * @param  \Illuminate\Support\Uri|string  $path
      * @param  int  $status
      * @param  array  $headers
      * @param  bool|null  $secure
@@ -133,26 +108,26 @@ class Redirector
      */
     public function to($path, $status = 302, $headers = [], $secure = null)
     {
-        return $this->createRedirect($this->generator->to($path, [], $secure), $status, $headers);
+        return $this->createRedirect($this->generator->to((string) $path, [], $secure), $status, $headers);
     }
 
     /**
      * Create a new redirect response to an external URL (no validation).
      *
-     * @param  string  $path
+     * @param  \Illuminate\Support\Uri|string  $path
      * @param  int  $status
      * @param  array  $headers
      * @return \Illuminate\Http\RedirectResponse
      */
     public function away($path, $status = 302, $headers = [])
     {
-        return $this->createRedirect($path, $status, $headers);
+        return $this->createRedirect((string) $path, $status, $headers);
     }
 
     /**
      * Create a new redirect response to the given HTTPS path.
      *
-     * @param  string  $path
+     * @param  \Illuminate\Support\Uri|string  $path
      * @param  int  $status
      * @param  array  $headers
      * @return \Illuminate\Http\RedirectResponse
@@ -165,7 +140,7 @@ class Redirector
     /**
      * Create a new redirect response to a named route.
      *
-     * @param  string  $route
+     * @param  \BackedEnum|string  $route
      * @param  mixed  $parameters
      * @param  int  $status
      * @param  array  $headers
@@ -179,7 +154,7 @@ class Redirector
     /**
      * Create a new redirect response to a signed named route.
      *
-     * @param  string  $route
+     * @param  \BackedEnum|string  $route
      * @param  mixed  $parameters
      * @param  \DateTimeInterface|\DateInterval|int|null  $expiration
      * @param  int  $status
@@ -194,7 +169,7 @@ class Redirector
     /**
      * Create a new redirect response to a signed named route.
      *
-     * @param  string  $route
+     * @param  \BackedEnum|string  $route
      * @param  \DateTimeInterface|\DateInterval|int|null  $expiration
      * @param  mixed  $parameters
      * @param  int  $status
@@ -258,5 +233,28 @@ class Redirector
     public function setSession(SessionStore $session)
     {
         $this->session = $session;
+    }
+
+    /**
+     * Get the "intended" URL from the session.
+     *
+     * @return string|null
+     */
+    public function getIntendedUrl()
+    {
+        return $this->session->get('url.intended');
+    }
+
+    /**
+     * Set the "intended" URL in the session.
+     *
+     * @param  string  $url
+     * @return $this
+     */
+    public function setIntendedUrl($url)
+    {
+        $this->session->put('url.intended', $url);
+
+        return $this;
     }
 }

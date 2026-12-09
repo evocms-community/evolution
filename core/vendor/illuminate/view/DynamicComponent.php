@@ -2,9 +2,15 @@
 
 namespace Illuminate\View;
 
+use BackedEnum;
 use Illuminate\Container\Container;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\Compilers\ComponentTagCompiler;
+use InvalidArgumentException;
+
+use function Illuminate\Support\enum_value;
 
 class DynamicComponent extends Component
 {
@@ -18,7 +24,7 @@ class DynamicComponent extends Component
     /**
      * The component tag compiler instance.
      *
-     * @var \Illuminate\View\Compilers\BladeTagCompiler
+     * @var \Illuminate\View\Compilers\ComponentTagCompiler
      */
     protected static $compiler;
 
@@ -30,14 +36,29 @@ class DynamicComponent extends Component
     protected static $componentClasses = [];
 
     /**
-     * Create a new component instance.
+     * The names of the attributes that were bound on the component tag.
      *
-     * @param  string  $component
-     * @return void
+     * @var array
      */
-    public function __construct(string $component)
+    protected $boundAttributes = [];
+
+    /**
+     * The methods that should be ignored.
+     *
+     * @var array
+     */
+    protected $except = ['withBoundAttributes'];
+
+    /**
+     * Create a new component instance.
+     */
+    public function __construct(BackedEnum|string $component)
     {
-        $this->component = $component;
+        $this->component = (string) enum_value($component);
+
+        if (! preg_match('/^[\w\-:.]+$/', $this->component)) {
+            throw new InvalidArgumentException("Invalid component name [{$this->component}].");
+        }
     }
 
     /**
@@ -48,7 +69,7 @@ class DynamicComponent extends Component
     public function render()
     {
         $template = <<<'EOF'
-<?php extract(collect($attributes->getAttributes())->mapWithKeys(function ($value, $key) { return [Illuminate\Support\Str::camel(str_replace([':', '.'], ' ', $key)) => $value]; })->all(), EXTR_SKIP); ?>
+<?php extract((new \Illuminate\Support\Collection($attributes->getAttributes()))->mapWithKeys(function ($value, $key) { return [Illuminate\Support\Str::camel(str_replace([':', '.'], ' ', $key)) => $value]; })->all(), EXTR_SKIP); ?>
 {{ props }}
 <x-{{ component }} {{ bindings }} {{ attributes }}>
 {{ slots }}
@@ -58,6 +79,12 @@ EOF;
 
         return function ($data) use ($template) {
             $bindings = $this->bindings($class = $this->classForComponent());
+
+            foreach ($bindings as $key) {
+                if (! preg_match('/^[\w\-:.]+$/', $key)) {
+                    throw new InvalidArgumentException("Invalid attribute name [{$key}] for component [{$this->component}].");
+                }
+            }
 
             return str_replace(
                 [
@@ -82,9 +109,40 @@ EOF;
     }
 
     /**
+     * Set the names of the attributes that were bound on the component tag.
+     *
+     * @return $this
+     */
+    public function withBoundAttributes(array $attributes)
+    {
+        $this->boundAttributes = $attributes;
+
+        return $this;
+    }
+
+    /**
+     * Set the extra attributes that the component should make available.
+     *
+     * @return $this
+     */
+    public function withAttributes(array $attributes)
+    {
+        if ($this->boundAttributes && class_exists($class = $this->classForComponent())) {
+            [$data] = $this->compiler()->partitionDataAndAttributes($class, $attributes);
+
+            foreach ($this->boundAttributes as $key) {
+                if (array_key_exists($key, $attributes) && ! $data->has($key)) {
+                    $attributes[$key] = BladeCompiler::sanitizeComponentAttribute($attributes[$key]);
+                }
+            }
+        }
+
+        return parent::withAttributes($attributes);
+    }
+
+    /**
      * Compile the @props directive for the component.
      *
-     * @param  array  $bindings
      * @return string
      */
     protected function compileProps(array $bindings)
@@ -93,7 +151,7 @@ EOF;
             return '';
         }
 
-        return '@props('.'[\''.implode('\',\'', collect($bindings)->map(function ($dataKey) {
+        return '@props('.'[\''.implode('\',\'', (new Collection($bindings))->map(function ($dataKey) {
             return Str::camel($dataKey);
         })->all()).'\']'.')';
     }
@@ -101,27 +159,31 @@ EOF;
     /**
      * Compile the bindings for the component.
      *
-     * @param  array  $bindings
      * @return string
      */
     protected function compileBindings(array $bindings)
     {
-        return collect($bindings)->map(function ($key) {
-            return ':'.$key.'="$'.Str::camel(str_replace([':', '.'], ' ', $key)).'"';
-        })->implode(' ');
+        return (new Collection($bindings))
+            ->map(fn ($key) => ':'.$key.'="$'.Str::camel(str_replace([':', '.'], ' ', $key)).'"')
+            ->implode(' ');
     }
 
     /**
      * Compile the slots for the component.
      *
-     * @param  array  $slots
      * @return string
      */
     protected function compileSlots(array $slots)
     {
-        return collect($slots)->map(function ($slot, $name) {
-            return $name === '__default' ? null : '<x-slot name="'.$name.'" '.((string) $slot->attributes).'>{{ $'.$name.' }}</x-slot>';
-        })->filter()->implode(PHP_EOL);
+        return (new Collection($slots))
+            ->reject(fn ($slot, $name) => $name === '__default')
+            ->each(function ($slot, $name) {
+                if (! preg_match('/^[a-zA-Z_]\w*$/', $name)) {
+                    throw new InvalidArgumentException("Invalid slot name [{$name}] for component [{$this->component}].");
+                }
+            })
+            ->map(fn ($slot, $name) => '<x-slot name="'.$name.'" :attributes="$'.$name.'->attributes">{{ $'.$name.' }}</x-slot>')
+            ->implode(PHP_EOL);
     }
 
     /**
@@ -131,23 +193,18 @@ EOF;
      */
     protected function classForComponent()
     {
-        if (isset(static::$componentClasses[$this->component])) {
-            return static::$componentClasses[$this->component];
-        }
-
-        return static::$componentClasses[$this->component] =
+        return static::$componentClasses[$this->component] ?? static::$componentClasses[$this->component] =
                     $this->compiler()->componentClass($this->component);
     }
 
     /**
      * Get the names of the variables that should be bound to the component.
      *
-     * @param  string  $class
      * @return array
      */
     protected function bindings(string $class)
     {
-        [$data, $attributes] = $this->compiler()->partitionDataAndAttributes($class, $this->attributes->getAttributes());
+        [$data] = $this->compiler()->partitionDataAndAttributes($class, $this->attributes->getAttributes());
 
         return array_keys($data->all());
     }

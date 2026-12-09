@@ -25,11 +25,10 @@ class LazyLoadingViolationException extends RuntimeException
      *
      * @param  object  $model
      * @param  string  $relation
-     * @return static
      */
     public function __construct($model, $relation)
     {
-        $class = get_class($model);
+        $class = $model::class;
 
         parent::__construct("Attempted to lazy load [{$relation}] on model [{$class}] but lazy loading is disabled.");
 

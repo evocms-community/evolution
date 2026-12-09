@@ -10,7 +10,6 @@ trait MassPrunable
     /**
      * Prune all prunable models in the database.
      *
-     * @param  int  $chunkSize
      * @return int
      */
     public function pruneAll(int $chunkSize = 1000)
@@ -23,10 +22,12 @@ trait MassPrunable
 
         $total = 0;
 
+        $softDeletable = static::isSoftDeletable();
+
         do {
-            $total += $count = in_array(SoftDeletes::class, class_uses_recursive(get_class($this)))
-                        ? $query->forceDelete()
-                        : $query->delete();
+            $total += $count = $softDeletable
+                ? $query->forceDelete()
+                : $query->delete();
 
             if ($count > 0) {
                 event(new ModelsPruned(static::class, $total));
@@ -39,7 +40,9 @@ trait MassPrunable
     /**
      * Get the prunable model query.
      *
-     * @return \Illuminate\Database\Eloquent\Builder
+     * @return \Illuminate\Database\Eloquent\Builder<static>
+     *
+     * @throws \LogicException
      */
     public function prunable()
     {

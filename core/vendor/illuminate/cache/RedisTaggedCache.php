@@ -2,81 +2,194 @@
 
 namespace Illuminate\Cache;
 
+use Illuminate\Cache\Events\CacheFlushed;
+use Illuminate\Cache\Events\CacheFlushing;
+use Illuminate\Cache\Events\RetrievingKey;
+use Illuminate\Redis\Connections\PhpRedisClusterConnection;
+use Illuminate\Redis\Connections\PhpRedisConnection;
+use Illuminate\Redis\Connections\PredisClusterConnection;
+use Illuminate\Redis\Connections\PredisConnection;
+use Illuminate\Support\Collection;
+
+use function Illuminate\Support\enum_value;
+
 class RedisTaggedCache extends TaggedCache
 {
     /**
-     * Forever reference key.
+     * Retrieve multiple items from the cache by key.
      *
-     * @var string
+     * Items not found in the cache will have a null value.
+     *
+     * @return array
      */
-    const REFERENCE_KEY_FOREVER = 'forever_ref';
+    public function many(array $keys)
+    {
+        $defaults = (new Collection($keys))
+            ->mapWithKeys(fn ($value, $key) => [is_string($key) ? $key : enum_value($value) => is_string($key) ? $value : null])
+            ->all();
+
+        $taggedKeys = [];
+
+        foreach (array_keys($defaults) as $key) {
+            $this->event(new RetrievingKey($this->getName(), $key));
+
+            $taggedKeys[$key] = $this->itemKey($key);
+        }
+
+        $values = $this->store->manyViaPipeline(array_values($taggedKeys));
+
+        $results = [];
+
+        foreach ($taggedKeys as $key => $taggedKey) {
+            $results[$key] = $this->handleManyResult($defaults, $key, $values[$taggedKey] ?? null);
+        }
+
+        return $results;
+    }
 
     /**
-     * Standard reference key.
+     * Store an item in the cache if the key does not exist.
      *
-     * @var string
+     * @param  \UnitEnum|string  $key
+     * @param  mixed  $value
+     * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
+     * @return bool
      */
-    const REFERENCE_KEY_STANDARD = 'standard_ref';
+    public function add($key, $value, $ttl = null)
+    {
+        $key = enum_value($key);
+
+        $seconds = null;
+
+        if ($ttl !== null) {
+            $seconds = $this->getSeconds($ttl);
+        }
+
+        $result = parent::add($key, $value, $ttl);
+
+        if ($result && $seconds > 0 && method_exists($this->store, 'add')) {
+            $this->tags->addEntry(
+                $this->itemKey($key),
+                $seconds
+            );
+        }
+
+        return $result;
+    }
 
     /**
      * Store an item in the cache.
      *
-     * @param  string  $key
+     * @param  \UnitEnum|string  $key
      * @param  mixed  $value
      * @param  \DateTimeInterface|\DateInterval|int|null  $ttl
      * @return bool
      */
     public function put($key, $value, $ttl = null)
     {
-        if ($ttl === null) {
+        $key = enum_value($key);
+
+        if (is_null($ttl)) {
             return $this->forever($key, $value);
         }
 
-        $this->pushStandardKeys($this->tags->getNamespace(), $key);
+        $seconds = $this->getSeconds($ttl);
 
-        return parent::put($key, $value, $ttl);
+        $result = parent::put($key, $value, $ttl);
+
+        if ($result && $seconds > 0) {
+            $this->tags->addEntry(
+                $this->itemKey($key),
+                $seconds
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Set the expiration of a cached item.
+     *
+     * @param  \UnitEnum|string  $key
+     * @param  \DateTimeInterface|\DateInterval|int  $ttl
+     * @return bool
+     */
+    public function touch($key, $ttl)
+    {
+        $key = enum_value($key);
+
+        $seconds = $this->getSeconds($ttl);
+
+        $result = parent::touch($key, $ttl);
+
+        if ($result && $seconds > 0) {
+            $this->tags->addEntry(
+                $this->itemKey($key),
+                $seconds
+            );
+        }
+
+        return $result;
     }
 
     /**
      * Increment the value of an item in the cache.
      *
-     * @param  string  $key
+     * @param  \UnitEnum|string  $key
      * @param  mixed  $value
      * @return int|bool
      */
     public function increment($key, $value = 1)
     {
-        $this->pushStandardKeys($this->tags->getNamespace(), $key);
+        $key = enum_value($key);
 
-        return parent::increment($key, $value);
+        $result = parent::increment($key, $value);
+
+        if ($result !== false) {
+            $this->tags->addEntry($this->itemKey($key), updateWhen: 'NX');
+        }
+
+        return $result;
     }
 
     /**
      * Decrement the value of an item in the cache.
      *
-     * @param  string  $key
+     * @param  \UnitEnum|string  $key
      * @param  mixed  $value
      * @return int|bool
      */
     public function decrement($key, $value = 1)
     {
-        $this->pushStandardKeys($this->tags->getNamespace(), $key);
+        $key = enum_value($key);
 
-        return parent::decrement($key, $value);
+        $result = parent::decrement($key, $value);
+
+        if ($result !== false) {
+            $this->tags->addEntry($this->itemKey($key), updateWhen: 'NX');
+        }
+
+        return $result;
     }
 
     /**
      * Store an item in the cache indefinitely.
      *
-     * @param  string  $key
+     * @param  \UnitEnum|string  $key
      * @param  mixed  $value
      * @return bool
      */
     public function forever($key, $value)
     {
-        $this->pushForeverKeys($this->tags->getNamespace(), $key);
+        $key = enum_value($key);
 
-        return parent::forever($key, $value);
+        $result = parent::forever($key, $value);
+
+        if ($result) {
+            $this->tags->addEntry($this->itemKey($key));
+        }
+
+        return $result;
     }
 
     /**
@@ -86,129 +199,111 @@ class RedisTaggedCache extends TaggedCache
      */
     public function flush()
     {
-        $this->deleteForeverKeys();
-        $this->deleteStandardKeys();
+        $connection = $this->store->connection();
 
-        $this->tags->flush();
+        if ($connection instanceof PredisClusterConnection ||
+            $connection instanceof PhpRedisClusterConnection) {
+            return $this->flushClusteredConnection();
+        }
+
+        $this->event(new CacheFlushing($this->getName()));
+
+        $redisPrefix = match (true) {
+            $connection instanceof PhpRedisConnection => $connection->client()->getOption(\Redis::OPT_PREFIX),
+            $connection instanceof PredisConnection => $connection->client()->getOptions()->prefix,
+        };
+
+        $cachePrefix = $redisPrefix.$this->store->getPrefix();
+
+        $script = <<<'LUA'
+            local prefix = table.remove(ARGV, 1)
+
+            for i, key in ipairs(KEYS) do
+                redis.call('DEL', key)
+
+                for j, arg in ipairs(ARGV) do
+                    local zkey = string.gsub(key, prefix, "")
+                    redis.call('ZREM', arg, zkey)
+                end
+            end
+        LUA;
+
+        $prefix = $this->store->getPrefix();
+
+        foreach ($this->tags->getNames() as $name) {
+            $entries = (new RedisTagSet($this->store, [$name]))->entries()
+                ->map(fn (string $key) => $prefix.$key)
+                ->chunk(1000);
+
+            foreach ($entries as $keysToBeDeleted) {
+                $connection->eval(
+                    $script,
+                    count($keysToBeDeleted),
+                    ...$keysToBeDeleted,
+                    ...[str_replace('-', '%-', $cachePrefix), $cachePrefix.$this->tags->tagId($name)]
+                );
+            }
+        }
+
+        $this->event(new CacheFlushed($this->getName()));
 
         return true;
     }
 
     /**
-     * Store standard key references into store.
+     * Remove all items from the cache.
      *
-     * @param  string  $namespace
-     * @param  string  $key
-     * @return void
+     * @return bool
      */
-    protected function pushStandardKeys($namespace, $key)
+    protected function flushClusteredConnection()
     {
-        $this->pushKeys($namespace, $key, self::REFERENCE_KEY_STANDARD);
+        $this->event(new CacheFlushing($this->getName()));
+
+        $this->flushValues();
+        $this->tags->flush();
+
+        $this->event(new CacheFlushed($this->getName()));
+
+        return true;
     }
 
     /**
-     * Store forever key references into store.
+     * Flush the individual cache entries for the tags.
      *
-     * @param  string  $namespace
-     * @param  string  $key
      * @return void
      */
-    protected function pushForeverKeys($namespace, $key)
+    protected function flushValues()
     {
-        $this->pushKeys($namespace, $key, self::REFERENCE_KEY_FOREVER);
-    }
+        $prefix = $this->store->getPrefix();
 
-    /**
-     * Store a reference to the cache key against the reference key.
-     *
-     * @param  string  $namespace
-     * @param  string  $key
-     * @param  string  $reference
-     * @return void
-     */
-    protected function pushKeys($namespace, $key, $reference)
-    {
-        $fullKey = $this->store->getPrefix().sha1($namespace).':'.$key;
+        $entries = $this->tags->entries()
+            ->map(fn (string $key) => $prefix.$key)
+            ->chunk(1000);
 
-        foreach (explode('|', $namespace) as $segment) {
-            $this->store->connection()->sadd($this->referenceKey($segment, $reference), $fullKey);
+        $connection = $this->store->connection();
+
+        foreach ($entries as $cacheKeys) {
+            if ($connection instanceof PredisClusterConnection) {
+                $connection->pipeline(function ($connection) use ($cacheKeys) {
+                    foreach ($cacheKeys as $cacheKey) {
+                        $connection->del($cacheKey);
+                    }
+                });
+            } else {
+                $connection->del(...$cacheKeys);
+            }
         }
     }
 
     /**
-     * Delete all of the items that were stored forever.
+     * Remove all stale reference entries from the tag set.
      *
-     * @return void
+     * @return bool
      */
-    protected function deleteForeverKeys()
+    public function flushStale()
     {
-        $this->deleteKeysByReference(self::REFERENCE_KEY_FOREVER);
-    }
+        $this->tags->flushStaleEntries();
 
-    /**
-     * Delete all standard items.
-     *
-     * @return void
-     */
-    protected function deleteStandardKeys()
-    {
-        $this->deleteKeysByReference(self::REFERENCE_KEY_STANDARD);
-    }
-
-    /**
-     * Find and delete all of the items that were stored against a reference.
-     *
-     * @param  string  $reference
-     * @return void
-     */
-    protected function deleteKeysByReference($reference)
-    {
-        foreach (explode('|', $this->tags->getNamespace()) as $segment) {
-            $this->deleteValues($segment = $this->referenceKey($segment, $reference));
-
-            $this->store->connection()->del($segment);
-        }
-    }
-
-    /**
-     * Delete item keys that have been stored against a reference.
-     *
-     * @param  string  $referenceKey
-     * @return void
-     */
-    protected function deleteValues($referenceKey)
-    {
-        $cursor = $defaultCursorValue = '0';
-
-        do {
-            [$cursor, $valuesChunk] = $this->store->connection()->sscan(
-                $referenceKey, $cursor, ['match' => '*', 'count' => 1000]
-            );
-
-            // PhpRedis client returns false if set does not exist or empty. Array destruction
-            // on false stores null in each variable. If valuesChunk is null, it means that
-            // there were not results from the previously executed "sscan" Redis command.
-            if (is_null($valuesChunk)) {
-                break;
-            }
-
-            $valuesChunk = array_unique($valuesChunk);
-
-            if (count($valuesChunk) > 0) {
-                $this->store->connection()->del(...$valuesChunk);
-            }
-        } while (((string) $cursor) !== $defaultCursorValue);
-    }
-
-    /**
-     * Get the reference key for the segment.
-     *
-     * @param  string  $segment
-     * @param  string  $suffix
-     * @return string
-     */
-    protected function referenceKey($segment, $suffix)
-    {
-        return $this->store->getPrefix().$segment.':'.$suffix;
+        return true;
     }
 }

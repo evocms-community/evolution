@@ -3,15 +3,12 @@
 namespace Illuminate\Validation;
 
 use Illuminate\Contracts\Validation\Rule as RuleContract;
+use Illuminate\Contracts\Validation\ValidatorAwareRule;
+use Illuminate\Translation\CreatesPotentiallyTranslatedStrings;
 
-class ClosureValidationRule implements RuleContract
+class ClosureValidationRule implements RuleContract, ValidatorAwareRule
 {
-    /**
-     * The callback that validates the attribute.
-     *
-     * @var \Closure
-     */
-    public $callback;
+    use CreatesPotentiallyTranslatedStrings;
 
     /**
      * Indicates if the validation callback failed.
@@ -21,21 +18,26 @@ class ClosureValidationRule implements RuleContract
     public $failed = false;
 
     /**
-     * The validation error message.
+     * The validation error messages.
      *
-     * @var string|null
+     * @var array
      */
-    public $message;
+    public $messages = [];
+
+    /**
+     * The current validator.
+     *
+     * @var \Illuminate\Validation\Validator
+     */
+    protected $validator;
 
     /**
      * Create a new Closure based validation rule.
      *
-     * @param  \Closure  $callback
-     * @return void
+     * @param  \Closure  $callback  The callback that validates the attribute.
      */
-    public function __construct($callback)
+    public function __construct(public $callback)
     {
-        $this->callback = $callback;
     }
 
     /**
@@ -49,22 +51,35 @@ class ClosureValidationRule implements RuleContract
     {
         $this->failed = false;
 
-        $this->callback->__invoke($attribute, $value, function ($message) {
+        $this->callback->__invoke($attribute, $value, function ($attribute, $message = null) {
             $this->failed = true;
 
-            $this->message = $message;
-        });
+            return $this->pendingPotentiallyTranslatedString($attribute, $message);
+        }, $this->validator);
 
         return ! $this->failed;
     }
 
     /**
-     * Get the validation error message.
+     * Get the validation error messages.
      *
-     * @return string
+     * @return array
      */
     public function message()
     {
-        return $this->message;
+        return $this->messages;
+    }
+
+    /**
+     * Set the current validator.
+     *
+     * @param  \Illuminate\Validation\Validator  $validator
+     * @return $this
+     */
+    public function setValidator($validator)
+    {
+        $this->validator = $validator;
+
+        return $this;
     }
 }

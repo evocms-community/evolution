@@ -19,15 +19,14 @@ use Symfony\Component\VarDumper\Cloner\Stub;
  * @author Dany Maillard <danymaillard93b@gmail.com>
  *
  * @final
+ *
+ * @internal
  */
 class DateCaster
 {
     private const PERIOD_LIMIT = 3;
 
-    /**
-     * @return array
-     */
-    public static function castDateTime(\DateTimeInterface $d, array $a, Stub $stub, bool $isNested, int $filter)
+    public static function castDateTime(\DateTimeInterface $d, array $a, Stub $stub, bool $isNested, int $filter): array
     {
         $prefix = Caster::PREFIX_VIRTUAL;
         $location = $d->getTimezone() ? $d->getTimezone()->getLocation() : null;
@@ -50,12 +49,9 @@ class DateCaster
         return $a;
     }
 
-    /**
-     * @return array
-     */
-    public static function castInterval(\DateInterval $interval, array $a, Stub $stub, bool $isNested, int $filter)
+    public static function castInterval(\DateInterval $interval, array $a, Stub $stub, bool $isNested, int $filter): array
     {
-        $now = new \DateTimeImmutable('@0', new \DateTimeZone('UTC'));
+        $now = \DateTimeImmutable::createFromTimestamp(0);
         $numberOfSeconds = $now->add($interval)->getTimestamp() - $now->getTimestamp();
         $title = number_format($numberOfSeconds, 0, '.', ' ').'s';
 
@@ -69,7 +65,7 @@ class DateCaster
         $format = '%R ';
 
         if (0 === $i->y && 0 === $i->m && ($i->h >= 24 || $i->i >= 60 || $i->s >= 60)) {
-            $d = new \DateTimeImmutable('@0', new \DateTimeZone('UTC'));
+            $d = \DateTimeImmutable::createFromTimestamp(0);
             $i = $d->diff($d->add($i)); // recalculate carry over points
             $format .= 0 < $i->days ? '%ad ' : '';
         } else {
@@ -82,10 +78,7 @@ class DateCaster
         return $i->format(rtrim($format));
     }
 
-    /**
-     * @return array
-     */
-    public static function castTimeZone(\DateTimeZone $timeZone, array $a, Stub $stub, bool $isNested, int $filter)
+    public static function castTimeZone(\DateTimeZone $timeZone, array $a, Stub $stub, bool $isNested, int $filter): array
     {
         $location = $timeZone->getLocation();
         $formatted = (new \DateTimeImmutable('now', $timeZone))->format($location ? 'e (P)' : 'P');
@@ -96,10 +89,7 @@ class DateCaster
         return $filter & Caster::EXCLUDE_VERBOSE ? $z : $z + $a;
     }
 
-    /**
-     * @return array
-     */
-    public static function castPeriod(\DatePeriod $p, array $a, Stub $stub, bool $isNested, int $filter)
+    public static function castPeriod(\DatePeriod $p, array $a, Stub $stub, bool $isNested, int $filter): array
     {
         $dates = [];
         foreach (clone $p as $i => $d) {
@@ -110,10 +100,10 @@ class DateCaster
                 }
 
                 $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-                $numberOfSeconds = (float) $now->add($p->getDateInterval())->format('U.u') - (float) $now->format('U.u');
+                $numberOfSeconds = self::toTimestamp($now->add($p->getDateInterval())) - self::toTimestamp($now);
 
                 if (0 < $numberOfSeconds) {
-                    $dates[] = \sprintf('%s more', ceil(($end->format('U.u') - $d->format('U.u')) / $numberOfSeconds));
+                    $dates[] = \sprintf('%s more', ceil((self::toTimestamp($end) - self::toTimestamp($d)) / $numberOfSeconds));
                 }
 
                 break;
@@ -126,7 +116,7 @@ class DateCaster
             self::formatInterval($p->getDateInterval()),
             $p->include_start_date ? '[' : ']',
             self::formatDateTime($p->getStartDate()),
-            ($end = $p->getEndDate()) ? 'to '.self::formatDateTime($end).(\PHP_VERSION_ID >= 80200 && $p->include_end_date ? ']' : '[') : 'recurring '.$p->recurrences.' time/s'
+            ($end = $p->getEndDate()) ? 'to '.self::formatDateTime($end).($p->include_end_date ? ']' : '[') : 'recurring '.$p->recurrences.' time/s'
         );
 
         $p = [Caster::PREFIX_VIRTUAL.'period' => new ConstStub($period, implode("\n", $dates))];
@@ -142,5 +132,10 @@ class DateCaster
     private static function formatSeconds(string $s, string $us): string
     {
         return \sprintf('%02d.%s', $s, 0 === ($len = \strlen($t = rtrim($us, '0'))) ? '0' : ($len <= 3 ? str_pad($t, 3, '0') : $us));
+    }
+
+    private static function toTimestamp(\DateTimeInterface $date): float
+    {
+        return \PHP_INT_SIZE >= 8 ? $date->getTimestamp() + $date->getMicrosecond() / 1e6 : (float) $date->format('U.u');
     }
 }

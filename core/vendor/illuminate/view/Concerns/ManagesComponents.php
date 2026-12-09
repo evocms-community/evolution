@@ -5,7 +5,6 @@ namespace Illuminate\View\Concerns;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Arr;
-use Illuminate\Support\HtmlString;
 use Illuminate\View\ComponentSlot;
 
 trait ManagesComponents
@@ -49,7 +48,6 @@ trait ManagesComponents
      * Start a component rendering process.
      *
      * @param  \Illuminate\Contracts\View\View|\Illuminate\Contracts\Support\Htmlable|\Closure|string  $view
-     * @param  array  $data
      * @return void
      */
     public function startComponent($view, array $data = [])
@@ -66,8 +64,6 @@ trait ManagesComponents
     /**
      * Get the first view that actually exists from the given list, and start a component.
      *
-     * @param  array  $names
-     * @param  array  $data
      * @return void
      */
     public function startComponentFirst(array $names, array $data = [])
@@ -115,7 +111,7 @@ trait ManagesComponents
      */
     protected function componentData()
     {
-        $defaultSlot = new HtmlString(trim(ob_get_clean()));
+        $defaultSlot = new ComponentSlot(trim(ob_get_clean()));
 
         $slots = array_merge([
             '__default' => $defaultSlot,
@@ -134,7 +130,7 @@ trait ManagesComponents
      *
      * @param  string  $key
      * @param  mixed  $default
-     * @return mixed|null
+     * @return mixed
      */
     public function getConsumableComponentData($key, $default = null)
     {
@@ -218,5 +214,7 @@ trait ManagesComponents
         $this->componentStack = [];
         $this->componentData = [];
         $this->currentComponentData = [];
+        $this->slots = [];
+        $this->slotStack = [];
     }
 }

@@ -11,8 +11,6 @@ class UrlGenerationException extends Exception
     /**
      * Create a new exception for missing route parameters.
      *
-     * @param  \Illuminate\Routing\Route  $route
-     * @param  array  $parameters
      * @return static
      */
     public static function forMissingParameters(Route $route, array $parameters = [])
@@ -26,7 +24,7 @@ class UrlGenerationException extends Exception
             $route->uri()
         );
 
-        if (count($parameters) > 0) {
+        if ($parameters !== []) {
             $message .= sprintf(' [Missing %s: %s]', $parameterLabel, implode(', ', $parameters));
         }
 

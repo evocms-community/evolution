@@ -12,6 +12,10 @@
 namespace Symfony\Component\VarDumper\Caster;
 
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
+use Symfony\Component\Messenger\Stamp\HandledStamp;
+use Symfony\Component\Messenger\Stamp\SentStamp;
+use Symfony\Component\Uid\TimeBasedUidInterface;
 use Symfony\Component\Uid\Ulid;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\VarDumper\Cloner\Stub;
@@ -19,6 +23,8 @@ use Symfony\Component\VarExporter\Internal\LazyObjectState;
 
 /**
  * @final
+ *
+ * @internal
  */
 class SymfonyCaster
 {
@@ -31,10 +37,7 @@ class SymfonyCaster
         'format' => 'getRequestFormat',
     ];
 
-    /**
-     * @return array
-     */
-    public static function castRequest(Request $request, array $a, Stub $stub, bool $isNested)
+    public static function castRequest(Request $request, array $a, Stub $stub, bool $isNested): array
     {
         $clone = null;
 
@@ -49,23 +52,17 @@ class SymfonyCaster
         return $a;
     }
 
-    /**
-     * @return array
-     */
-    public static function castHttpClient($client, array $a, Stub $stub, bool $isNested)
+    public static function castHttpClient($client, array $a, Stub $stub, bool $isNested): array
     {
         $multiKey = \sprintf("\0%s\0multi", $client::class);
-        if (isset($a[$multiKey])) {
+        if (isset($a[$multiKey]) && !$a[$multiKey] instanceof Stub) {
             $a[$multiKey] = new CutStub($a[$multiKey]);
         }
 
         return $a;
     }
 
-    /**
-     * @return array
-     */
-    public static function castHttpClientResponse($response, array $a, Stub $stub, bool $isNested)
+    public static function castHttpClientResponse($response, array $a, Stub $stub, bool $isNested): array
     {
         $stub->cut += \count($a);
         $a = [];
@@ -77,10 +74,7 @@ class SymfonyCaster
         return $a;
     }
 
-    /**
-     * @return array
-     */
-    public static function castLazyObjectState($state, array $a, Stub $stub, bool $isNested)
+    public static function castLazyObjectState($state, array $a, Stub $stub, bool $isNested): array
     {
         if (!$isNested) {
             return $a;
@@ -107,33 +101,72 @@ class SymfonyCaster
         return $a;
     }
 
-    /**
-     * @return array
-     */
-    public static function castUuid(Uuid $uuid, array $a, Stub $stub, bool $isNested)
+    public static function castUuid(Uuid $uuid, array $a, Stub $stub, bool $isNested): array
     {
         $a[Caster::PREFIX_VIRTUAL.'toBase58'] = $uuid->toBase58();
         $a[Caster::PREFIX_VIRTUAL.'toBase32'] = $uuid->toBase32();
 
-        // symfony/uid >= 5.3
-        if (method_exists($uuid, 'getDateTime')) {
+        if ($uuid instanceof TimeBasedUidInterface) {
             $a[Caster::PREFIX_VIRTUAL.'time'] = $uuid->getDateTime()->format('Y-m-d H:i:s.u \U\T\C');
         }
 
         return $a;
     }
 
-    /**
-     * @return array
-     */
-    public static function castUlid(Ulid $ulid, array $a, Stub $stub, bool $isNested)
+    public static function castUlid(Ulid $ulid, array $a, Stub $stub, bool $isNested): array
     {
         $a[Caster::PREFIX_VIRTUAL.'toBase58'] = $ulid->toBase58();
         $a[Caster::PREFIX_VIRTUAL.'toRfc4122'] = $ulid->toRfc4122();
 
-        // symfony/uid >= 5.3
-        if (method_exists($ulid, 'getDateTime')) {
+        if ($ulid instanceof TimeBasedUidInterface) {
             $a[Caster::PREFIX_VIRTUAL.'time'] = $ulid->getDateTime()->format('Y-m-d H:i:s.v \U\T\C');
+        }
+
+        return $a;
+    }
+
+    public static function castHandledStamp(HandledStamp $stamp, array $a, Stub $stub, bool $isNested): array
+    {
+        $key = "\0".HandledStamp::class."\0handlerName";
+        if (!isset($a[$key])) {
+            return $a;
+        }
+
+        $name = $a[$key];
+        $alias = '';
+
+        // Handlers registered with an alias are named "Class::method@alias", strip the alias to link to the method
+        if (false !== ($i = strpos($name, '::')) && false !== $j = strpos($name, '@', $i)) {
+            $alias = substr($name, $j);
+            $name = substr($name, 0, $j);
+        }
+
+        $a[$key] = new ClassStub($name);
+        if ('' !== $alias) {
+            $a[$key]->value .= $alias;
+            if (isset($a[$key]->attr['ellipsis'])) {
+                $a[$key]->attr['ellipsis'] += \strlen($alias);
+            }
+        }
+
+        return $a;
+    }
+
+    public static function castErrorDetailsStamp(ErrorDetailsStamp $stamp, array $a, Stub $stub, bool $isNested): array
+    {
+        $key = "\0".ErrorDetailsStamp::class."\0exceptionClass";
+        if (isset($a[$key])) {
+            $a[$key] = new ClassStub($a[$key]);
+        }
+
+        return $a;
+    }
+
+    public static function castSentStamp(SentStamp $stamp, array $a, Stub $stub, bool $isNested): array
+    {
+        $key = "\0".SentStamp::class."\0senderClass";
+        if (isset($a[$key])) {
+            $a[$key] = new ClassStub($a[$key]);
         }
 
         return $a;

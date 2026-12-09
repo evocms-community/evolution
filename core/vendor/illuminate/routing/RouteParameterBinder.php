@@ -7,21 +7,12 @@ use Illuminate\Support\Arr;
 class RouteParameterBinder
 {
     /**
-     * The route instance.
-     *
-     * @var \Illuminate\Routing\Route
-     */
-    protected $route;
-
-    /**
      * Create a new Route parameter binder instance.
      *
-     * @param  \Illuminate\Routing\Route  $route
-     * @return void
+     * @param  \Illuminate\Routing\Route  $route  The route instance.
      */
-    public function __construct($route)
+    public function __construct(protected $route)
     {
-        $this->route = $route;
     }
 
     /**
@@ -78,7 +69,6 @@ class RouteParameterBinder
     /**
      * Combine a set of parameter matches with the route's keys.
      *
-     * @param  array  $matches
      * @return array
      */
     protected function matchToKeys(array $matches)
@@ -90,14 +80,13 @@ class RouteParameterBinder
         $parameters = array_intersect_key($matches, array_flip($parameterNames));
 
         return array_filter($parameters, function ($value) {
-            return is_string($value) && strlen($value) > 0;
+            return is_string($value) && $value !== '';
         });
     }
 
     /**
      * Replace null parameters with their defaults.
      *
-     * @param  array  $parameters
      * @return array
      */
     protected function replaceDefaults(array $parameters)
@@ -107,9 +96,7 @@ class RouteParameterBinder
         }
 
         foreach ($this->route->defaults as $key => $value) {
-            if (! isset($parameters[$key])) {
-                $parameters[$key] = $value;
-            }
+            $parameters[$key] ??= $value;
         }
 
         return $parameters;

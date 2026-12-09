@@ -22,20 +22,41 @@ class SqlServerConnector extends Connector implements ConnectorInterface
     /**
      * Establish a database connection.
      *
-     * @param  array  $config
      * @return \PDO
      */
     public function connect(array $config)
     {
         $options = $this->getOptions($config);
 
-        return $this->createConnection($this->getDsn($config), $config, $options);
+        $connection = $this->createConnection($this->getDsn($config), $config, $options);
+
+        $this->configureIsolationLevel($connection, $config);
+
+        return $connection;
+    }
+
+    /**
+     * Set the connection transaction isolation level.
+     *
+     * https://learn.microsoft.com/en-us/sql/t-sql/statements/set-transaction-isolation-level-transact-sql
+     *
+     * @param  \PDO  $connection
+     * @return void
+     */
+    protected function configureIsolationLevel($connection, array $config)
+    {
+        if (! isset($config['isolation_level'])) {
+            return;
+        }
+
+        $connection->prepare(
+            "SET TRANSACTION ISOLATION LEVEL {$config['isolation_level']}"
+        )->execute();
     }
 
     /**
      * Create a DSN string from a configuration.
      *
-     * @param  array  $config
      * @return string
      */
     protected function getDsn(array $config)
@@ -57,7 +78,6 @@ class SqlServerConnector extends Connector implements ConnectorInterface
     /**
      * Determine if the database configuration prefers ODBC.
      *
-     * @param  array  $config
      * @return bool
      */
     protected function prefersOdbc(array $config)
@@ -69,7 +89,6 @@ class SqlServerConnector extends Connector implements ConnectorInterface
     /**
      * Get the DSN string for a DbLib connection.
      *
-     * @param  array  $config
      * @return string
      */
     protected function getDblibDsn(array $config)
@@ -83,19 +102,18 @@ class SqlServerConnector extends Connector implements ConnectorInterface
     /**
      * Get the DSN string for an ODBC connection.
      *
-     * @param  array  $config
      * @return string
      */
     protected function getOdbcDsn(array $config)
     {
         return isset($config['odbc_datasource_name'])
-                    ? 'odbc:'.$config['odbc_datasource_name'] : '';
+            ? 'odbc:'.$config['odbc_datasource_name']
+            : '';
     }
 
     /**
      * Get the DSN string for a SqlSrv connection.
      *
-     * @param  array  $config
      * @return string
      */
     protected function getSqlSrvDsn(array $config)
@@ -108,7 +126,7 @@ class SqlServerConnector extends Connector implements ConnectorInterface
             $arguments['Database'] = $config['database'];
         }
 
-        if (isset($config['readonly'])) {
+        if ($config['readonly'] ?? false) {
             $arguments['ApplicationIntent'] = 'ReadOnly';
         }
 
@@ -160,14 +178,17 @@ class SqlServerConnector extends Connector implements ConnectorInterface
             $arguments['LoginTimeout'] = $config['login_timeout'];
         }
 
-        return $this->buildConnectString('sqlsrv', $arguments);
+        if (isset($config['authentication'])) {
+            $arguments['Authentication'] = $config['authentication'];
+        }
+
+        return $this->buildConnectString('sqlsrv', array_map($this->escapeSqlSrvDsnValue(...), $arguments));
     }
 
     /**
      * Build a connection string from the given arguments.
      *
      * @param  string  $driver
-     * @param  array  $arguments
      * @return string
      */
     protected function buildConnectString($driver, array $arguments)
@@ -180,7 +201,6 @@ class SqlServerConnector extends Connector implements ConnectorInterface
     /**
      * Build a host string from the given configuration.
      *
-     * @param  array  $config
      * @param  string  $separator
      * @return string
      */
@@ -191,6 +211,21 @@ class SqlServerConnector extends Connector implements ConnectorInterface
         }
 
         return $config['host'].$separator.$config['port'];
+    }
+
+    /**
+     * Escape a value for the connection string.
+     *
+     * @param  mixed  $value
+     * @return mixed
+     */
+    protected function escapeSqlSrvDsnValue($value)
+    {
+        if (! is_string($value) || (! str_contains($value, ';') && ! str_contains($value, '}') && ! preg_match('/^\s|\s$/', $value))) {
+            return $value;
+        }
+
+        return '{'.str_replace('}', '}}', $value).'}';
     }
 
     /**

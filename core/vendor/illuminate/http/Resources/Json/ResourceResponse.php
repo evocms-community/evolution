@@ -9,21 +9,12 @@ use Illuminate\Support\Collection;
 class ResourceResponse implements Responsable
 {
     /**
-     * The underlying resource.
-     *
-     * @var mixed
-     */
-    public $resource;
-
-    /**
      * Create a new resource response.
      *
-     * @param  mixed  $resource
-     * @return void
+     * @param  mixed  $resource  The underlying resource.
      */
-    public function __construct($resource)
+    public function __construct(public $resource)
     {
-        $this->resource = $resource;
     }
 
     /**
@@ -53,7 +44,7 @@ class ResourceResponse implements Responsable
     /**
      * Wrap the given data if necessary.
      *
-     * @param  array  $data
+     * @param  \Illuminate\Support\Collection|array  $data
      * @param  array  $with
      * @param  array  $additional
      * @return array
@@ -81,6 +72,10 @@ class ResourceResponse implements Responsable
      */
     protected function haveDefaultWrapperAndDataIsUnwrapped($data)
     {
+        if ($this->resource instanceof JsonResource && $this->resource::$forceWrapping) {
+            return $this->wrapper() !== null;
+        }
+
         return $this->wrapper() && ! array_key_exists($this->wrapper(), $data);
     }
 
@@ -106,7 +101,7 @@ class ResourceResponse implements Responsable
      */
     protected function wrapper()
     {
-        return get_class($this->resource)::$wrap;
+        return $this->resource::class::$wrap;
     }
 
     /**

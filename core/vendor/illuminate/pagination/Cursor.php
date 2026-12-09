@@ -3,8 +3,10 @@
 namespace Illuminate\Pagination;
 
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Support\Collection;
 use UnexpectedValueException;
 
+/** @implements Arrayable<array-key, mixed> */
 class Cursor implements Arrayable
 {
     /**
@@ -24,7 +26,6 @@ class Cursor implements Arrayable
     /**
      * Create a new cursor instance.
      *
-     * @param  array  $parameters
      * @param  bool  $pointsToNextItems
      */
     public function __construct(array $parameters, $pointsToNextItems = true)
@@ -36,7 +37,6 @@ class Cursor implements Arrayable
     /**
      * Get the given parameter from the cursor.
      *
-     * @param  string  $parameterName
      * @return string|null
      *
      * @throws \UnexpectedValueException
@@ -53,14 +53,13 @@ class Cursor implements Arrayable
     /**
      * Get the given parameters from the cursor.
      *
-     * @param  array  $parameterNames
      * @return array
      */
     public function parameters(array $parameterNames)
     {
-        return collect($parameterNames)->map(function ($parameterName) {
-            return $this->parameter($parameterName);
-        })->toArray();
+        return (new Collection($parameterNames))
+            ->map(fn ($parameterName) => $this->parameter($parameterName))
+            ->toArray();
     }
 
     /**
@@ -113,13 +112,17 @@ class Cursor implements Arrayable
      */
     public static function fromEncoded($encodedString)
     {
-        if (is_null($encodedString) || ! is_string($encodedString)) {
+        if (! is_string($encodedString)) {
             return null;
         }
 
         $parameters = json_decode(base64_decode(str_replace(['-', '_'], ['+', '/'], $encodedString)), true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
+            return null;
+        }
+
+        if (! is_array($parameters) || ! array_key_exists('_pointsToNextItems', $parameters)) {
             return null;
         }
 

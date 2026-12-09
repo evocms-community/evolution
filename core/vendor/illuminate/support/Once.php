@@ -1,0 +1,124 @@
+<?php
+
+namespace Illuminate\Support;
+
+use WeakMap;
+use WeakReference;
+
+class Once
+{
+    /**
+     * The current globally used instance.
+     *
+     * @var static|null
+     */
+    protected static ?self $instance = null;
+
+    /**
+     * Indicates if the once instance is enabled.
+     */
+    protected static bool $enabled = true;
+
+    /**
+     * Create a new once instance.
+     *
+     * @param  \WeakMap<object, array<string, array{value: mixed, objects: array<int, \WeakReference<object>>}>>  $values
+     */
+    protected function __construct(protected WeakMap $values)
+    {
+        //
+    }
+
+    /**
+     * Create a new once instance.
+     *
+     * @return static
+     */
+    public static function instance()
+    {
+        return static::$instance ??= new static(new WeakMap);
+    }
+
+    /**
+     * Get the value of the given onceable.
+     *
+     * @return mixed
+     */
+    public function value(Onceable $onceable)
+    {
+        if (! static::$enabled) {
+            return call_user_func($onceable->callable);
+        }
+
+        $object = $onceable->object ?: $this;
+
+        $hash = $onceable->hash;
+
+        $this->values[$object] ??= [];
+
+        $objects = $onceable->objects();
+
+        if (isset($this->values[$object][$hash]) && $this->usesSameObjects($this->values[$object][$hash]['objects'], $objects)) {
+            return $this->values[$object][$hash]['value'];
+        }
+
+        $value = call_user_func($onceable->callable);
+
+        $this->values[$object][$hash] = [
+            'value' => $value,
+            'objects' => array_map(WeakReference::create(...), $objects),
+        ];
+
+        return $value;
+    }
+
+    /**
+     * Determine if the cached references still point to the given objects.
+     *
+     * Object hashes are based on object IDs, which PHP reuses once an object is destroyed.
+     *
+     * @param  array<int, \WeakReference<object>>  $references
+     * @param  array<int, object>  $objects
+     * @return bool
+     */
+    protected function usesSameObjects(array $references, array $objects)
+    {
+        foreach ($objects as $key => $object) {
+            if ($references[$key]->get() !== $object) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Re-enable the once instance if it was disabled.
+     *
+     * @return void
+     */
+    public static function enable()
+    {
+        static::$enabled = true;
+    }
+
+    /**
+     * Disable the once instance.
+     *
+     * @return void
+     */
+    public static function disable()
+    {
+        static::$enabled = false;
+    }
+
+    /**
+     * Flush the once instance.
+     *
+     * @return void
+     */
+    public static function flush()
+    {
+        static::$instance = null;
+    }
+}

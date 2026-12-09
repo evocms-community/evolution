@@ -25,7 +25,7 @@ abstract class SchemaState
     /**
      * The name of the application's migration table.
      *
-     * @var string
+     * @var string|null
      */
     protected $migrationTable = 'migrations';
 
@@ -45,13 +45,8 @@ abstract class SchemaState
 
     /**
      * Create a new dumper instance.
-     *
-     * @param  \Illuminate\Database\Connection  $connection
-     * @param  \Illuminate\Filesystem\Filesystem|null  $files
-     * @param  callable|null  $processFactory
-     * @return void
      */
-    public function __construct(Connection $connection, Filesystem $files = null, callable $processFactory = null)
+    public function __construct(Connection $connection, ?Filesystem $files = null, ?callable $processFactory = null)
     {
         $this->connection = $connection;
 
@@ -69,7 +64,6 @@ abstract class SchemaState
     /**
      * Dump the database's schema into a file.
      *
-     * @param  \Illuminate\Database\Connection  $connection
      * @param  string  $path
      * @return void
      */
@@ -86,7 +80,7 @@ abstract class SchemaState
     /**
      * Create a new process instance.
      *
-     * @param  array  $arguments
+     * @param  mixed  ...$arguments
      * @return \Symfony\Component\Process\Process
      */
     public function makeProcess(...$arguments)
@@ -95,12 +89,28 @@ abstract class SchemaState
     }
 
     /**
+     * Determine if the current connection has a migration table.
+     */
+    public function hasMigrationTable(): bool
+    {
+        return $this->migrationTable &&
+               $this->connection->getSchemaBuilder()->hasTable($this->migrationTable);
+    }
+
+    /**
+     * Get the name of the application's migration table.
+     */
+    protected function getMigrationTable(): string
+    {
+        return $this->connection->getTablePrefix().$this->migrationTable;
+    }
+
+    /**
      * Specify the name of the application's migration table.
      *
-     * @param  string  $table
      * @return $this
      */
-    public function withMigrationTable(string $table)
+    public function withMigrationTable(?string $table)
     {
         $this->migrationTable = $table;
 
@@ -110,7 +120,6 @@ abstract class SchemaState
     /**
      * Specify the callback that should be used to handle process output.
      *
-     * @param  callable  $output
      * @return $this
      */
     public function handleOutputUsing(callable $output)

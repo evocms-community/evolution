@@ -32,7 +32,6 @@ class Pipeline extends BasePipeline
      * Handle the given exception.
      *
      * @param  mixed  $passable
-     * @param  \Throwable  $e
      * @return mixed
      *
      * @throws \Throwable
@@ -54,6 +53,6 @@ class Pipeline extends BasePipeline
             $response->withException($e);
         }
 
-        return $response;
+        return $this->handleCarry($response);
     }
 }

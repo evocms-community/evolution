@@ -21,7 +21,7 @@ trait CompilesConditionals
      */
     protected function compileAuth($guard = null)
     {
-        $guard = is_null($guard) ? '()' : $guard;
+        $guard ??= '()';
 
         return "<?php if(auth()->guard{$guard}->check()): ?>";
     }
@@ -34,7 +34,7 @@ trait CompilesConditionals
      */
     protected function compileElseAuth($guard = null)
     {
-        $guard = is_null($guard) ? '()' : $guard;
+        $guard ??= '()';
 
         return "<?php elseif(auth()->guard{$guard}->check()): ?>";
     }
@@ -98,7 +98,7 @@ trait CompilesConditionals
      */
     protected function compileGuest($guard = null)
     {
-        $guard = is_null($guard) ? '()' : $guard;
+        $guard ??= '()';
 
         return "<?php if(auth()->guard{$guard}->guest()): ?>";
     }
@@ -111,7 +111,7 @@ trait CompilesConditionals
      */
     protected function compileElseGuest($guard = null)
     {
-        $guard = is_null($guard) ? '()' : $guard;
+        $guard ??= '()';
 
         return "<?php elseif(auth()->guard{$guard}->guest()): ?>";
     }
@@ -135,6 +135,17 @@ trait CompilesConditionals
     protected function compileHasSection($expression)
     {
         return "<?php if (! empty(trim(\$__env->yieldContent{$expression}))): ?>";
+    }
+
+    /**
+     * Compile the has-stack statements into valid PHP.
+     *
+     * @param  string  $expression
+     * @return string
+     */
+    protected function compileHasStack($expression)
+    {
+        return "<?php if (! \$__env->isStackEmpty{$expression}): ?>";
     }
 
     /**
@@ -303,5 +314,136 @@ trait CompilesConditionals
     public function compileEndOnce()
     {
         return '<?php endif; ?>';
+    }
+
+    /**
+     * Compile a boolean value into a raw true / false value for embedding into HTML attributes or JavaScript.
+     *
+     * @param  bool  $condition
+     * @return string
+     */
+    protected function compileBool($condition)
+    {
+        return "<?php echo ($condition ? 'true' : 'false'); ?>";
+    }
+
+    /**
+     * Compile a checked block into valid PHP.
+     *
+     * @param  string  $condition
+     * @return string
+     */
+    protected function compileChecked($condition)
+    {
+        return "<?php if{$condition}: echo 'checked'; endif; ?>";
+    }
+
+    /**
+     * Compile a disabled block into valid PHP.
+     *
+     * @param  string  $condition
+     * @return string
+     */
+    protected function compileDisabled($condition)
+    {
+        return "<?php if{$condition}: echo 'disabled'; endif; ?>";
+    }
+
+    /**
+     * Compile a required block into valid PHP.
+     *
+     * @param  string  $condition
+     * @return string
+     */
+    protected function compileRequired($condition)
+    {
+        return "<?php if{$condition}: echo 'required'; endif; ?>";
+    }
+
+    /**
+     * Compile a readonly block into valid PHP.
+     *
+     * @param  string  $condition
+     * @return string
+     */
+    protected function compileReadonly($condition)
+    {
+        return "<?php if{$condition}: echo 'readonly'; endif; ?>";
+    }
+
+    /**
+     * Compile a selected block into valid PHP.
+     *
+     * @param  string  $condition
+     * @return string
+     */
+    protected function compileSelected($condition)
+    {
+        return "<?php if{$condition}: echo 'selected'; endif; ?>";
+    }
+
+    /**
+     * Compile the push statements into valid PHP.
+     *
+     * @param  string  $expression
+     * @return string
+     */
+    protected function compilePushIf($expression)
+    {
+        $parts = explode(',', $this->stripParentheses($expression));
+
+        if (count($parts) > 2) {
+            $last = array_pop($parts);
+
+            $parts = [
+                implode(',', $parts),
+                trim($last),
+            ];
+        }
+
+        return "<?php if({$parts[0]}): \$__env->startPush({$parts[1]}); ?>";
+    }
+
+    /**
+     * Compile the else-if push statements into valid PHP.
+     *
+     * @param  string  $expression
+     * @return string
+     */
+    protected function compileElsePushIf($expression)
+    {
+        $parts = explode(',', $this->stripParentheses($expression));
+
+        if (count($parts) > 2) {
+            $last = array_pop($parts);
+
+            $parts = [
+                implode(',', $parts),
+                trim($last),
+            ];
+        }
+
+        return "<?php \$__env->stopPush(); elseif({$parts[0]}): \$__env->startPush({$parts[1]}); ?>";
+    }
+
+    /**
+     * Compile the else push statements into valid PHP.
+     *
+     * @param  string  $expression
+     * @return string
+     */
+    protected function compileElsePush($expression)
+    {
+        return "<?php \$__env->stopPush(); else: \$__env->startPush{$expression}; ?>";
+    }
+
+    /**
+     * Compile the end-push statements into valid PHP.
+     *
+     * @return string
+     */
+    protected function compileEndPushIf()
+    {
+        return '<?php $__env->stopPush(); endif; ?>';
     }
 }

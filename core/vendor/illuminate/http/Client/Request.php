@@ -3,21 +3,14 @@
 namespace Illuminate\Http\Client;
 
 use ArrayAccess;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Traits\Macroable;
+use Illuminate\Support\Uri;
 use LogicException;
 
 class Request implements ArrayAccess
 {
     use Macroable;
-
-    /**
-     * The underlying PSR request.
-     *
-     * @var \Psr\Http\Message\RequestInterface
-     */
-    protected $request;
 
     /**
      * The decoded payload for the request.
@@ -27,14 +20,19 @@ class Request implements ArrayAccess
     protected $data;
 
     /**
+     * The attribute data passed when building the PendingRequest.
+     *
+     * @var array<array-key, mixed>
+     */
+    protected $attributes = [];
+
+    /**
      * Create a new request instance.
      *
-     * @param  \Psr\Http\Message\RequestInterface  $request
-     * @return void
+     * @param  \Psr\Http\Message\RequestInterface  $request  The underlying PSR request.
      */
-    public function __construct($request)
+    public function __construct(protected $request)
     {
-        $this->request = $request;
     }
 
     /**
@@ -58,6 +56,16 @@ class Request implements ArrayAccess
     }
 
     /**
+     * Get the request URI as a URI instance.
+     *
+     * @return \Illuminate\Support\Uri
+     */
+    public function uri()
+    {
+        return Uri::of($this->url());
+    }
+
+    /**
      * Determine if the request has a given header.
      *
      * @param  string  $key
@@ -66,19 +74,17 @@ class Request implements ArrayAccess
      */
     public function hasHeader($key, $value = null)
     {
-        if (is_null($value)) {
-            return ! empty($this->request->getHeaders()[$key]);
+        if (! $this->request->hasHeader($key)) {
+            return false;
         }
 
-        $headers = $this->headers();
-
-        if (! Arr::has($headers, $key)) {
-            return false;
+        if (is_null($value)) {
+            return true;
         }
 
         $value = is_array($value) ? $value : [$value];
 
-        return empty(array_diff($value, $headers[$key]));
+        return empty(array_diff($value, $this->request->getHeader($key)));
     }
 
     /**
@@ -93,13 +99,7 @@ class Request implements ArrayAccess
             $headers = [$headers => null];
         }
 
-        foreach ($headers as $key => $value) {
-            if (! $this->hasHeader($key, $value)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($headers, fn ($value, $key) => $this->hasHeader($key, $value));
     }
 
     /**
@@ -110,7 +110,7 @@ class Request implements ArrayAccess
      */
     public function header($key)
     {
-        return Arr::get($this->headers(), $key, []);
+        return $this->request->getHeader($key);
     }
 
     /**
@@ -147,11 +147,11 @@ class Request implements ArrayAccess
             return false;
         }
 
-        return collect($this->data)->reject(function ($file) use ($name, $value, $filename) {
-            return $file['name'] != $name ||
-                ($value && $file['contents'] != $value) ||
-                ($filename && $file['filename'] != $filename);
-        })->count() > 0;
+        return (new Collection($this->data))->contains(function ($file) use ($name, $value, $filename) {
+            return $file['name'] == $name &&
+                (! $value || $file['contents'] == $value) &&
+                (! $filename || $file['filename'] == $filename);
+        });
     }
 
     /**
@@ -187,14 +187,14 @@ class Request implements ArrayAccess
     }
 
     /**
-     * Get the JSON decoded body of the request.
+     * Get the decoded JSON body of the request.
      *
      * @return array
      */
     protected function json()
     {
         if (! $this->data) {
-            $this->data = json_decode($this->body(), true);
+            $this->data = json_decode($this->body(), true) ?? [];
         }
 
         return $this->data;
@@ -218,7 +218,7 @@ class Request implements ArrayAccess
     public function isJson()
     {
         return $this->hasHeader('Content-Type') &&
-               Str::contains($this->header('Content-Type')[0], 'json');
+               str_contains($this->header('Content-Type')[0], 'json');
     }
 
     /**
@@ -229,18 +229,40 @@ class Request implements ArrayAccess
     public function isMultipart()
     {
         return $this->hasHeader('Content-Type') &&
-               Str::contains($this->header('Content-Type')[0], 'multipart');
+               str_contains($this->header('Content-Type')[0], 'multipart');
     }
 
     /**
      * Set the decoded data on the request.
      *
-     * @param  array  $data
      * @return $this
      */
     public function withData(array $data)
     {
         $this->data = $data;
+
+        return $this;
+    }
+
+    /**
+     * Get the attribute data from the request.
+     *
+     * @return array<array-key, mixed>
+     */
+    public function attributes()
+    {
+        return $this->attributes;
+    }
+
+    /**
+     * Set the request's attribute data.
+     *
+     * @param  array<array-key, mixed>  $attributes
+     * @return $this
+     */
+    public function setRequestAttributes($attributes)
+    {
+        $this->attributes = $attributes;
 
         return $this;
     }
@@ -259,10 +281,8 @@ class Request implements ArrayAccess
      * Determine if the given offset exists.
      *
      * @param  string  $offset
-     * @return bool
      */
-    #[\ReturnTypeWillChange]
-    public function offsetExists($offset)
+    public function offsetExists($offset): bool
     {
         return isset($this->data()[$offset]);
     }
@@ -271,10 +291,8 @@ class Request implements ArrayAccess
      * Get the value for a given offset.
      *
      * @param  string  $offset
-     * @return mixed
      */
-    #[\ReturnTypeWillChange]
-    public function offsetGet($offset)
+    public function offsetGet($offset): mixed
     {
         return $this->data()[$offset];
     }
@@ -284,12 +302,10 @@ class Request implements ArrayAccess
      *
      * @param  string  $offset
      * @param  mixed  $value
-     * @return void
      *
      * @throws \LogicException
      */
-    #[\ReturnTypeWillChange]
-    public function offsetSet($offset, $value)
+    public function offsetSet($offset, $value): void
     {
         throw new LogicException('Request data may not be mutated using array access.');
     }
@@ -298,12 +314,10 @@ class Request implements ArrayAccess
      * Unset the value at the given offset.
      *
      * @param  string  $offset
-     * @return void
      *
      * @throws \LogicException
      */
-    #[\ReturnTypeWillChange]
-    public function offsetUnset($offset)
+    public function offsetUnset($offset): void
     {
         throw new LogicException('Request data may not be mutated using array access.');
     }

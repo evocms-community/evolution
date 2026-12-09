@@ -3,37 +3,11 @@
 namespace Illuminate\Redis\Limiters;
 
 use Illuminate\Contracts\Redis\LimiterTimeoutException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Sleep;
 
 class DurationLimiter
 {
-    /**
-     * The Redis factory implementation.
-     *
-     * @var \Illuminate\Redis\Connections\Connection
-     */
-    private $redis;
-
-    /**
-     * The unique name of the lock.
-     *
-     * @var string
-     */
-    private $name;
-
-    /**
-     * The allowed number of concurrent tasks.
-     *
-     * @var int
-     */
-    private $maxLocks;
-
-    /**
-     * The number of seconds a slot should be maintained.
-     *
-     * @var int
-     */
-    private $decay;
-
     /**
      * The timestamp of the end of the current duration.
      *
@@ -51,18 +25,17 @@ class DurationLimiter
     /**
      * Create a new duration limiter instance.
      *
-     * @param  \Illuminate\Redis\Connections\Connection  $redis
-     * @param  string  $name
-     * @param  int  $maxLocks
-     * @param  int  $decay
-     * @return void
+     * @param  \Illuminate\Redis\Connections\Connection  $redis  The Redis factory implementation.
+     * @param  string  $name  The unique name of the lock.
+     * @param  int  $maxLocks  The allowed number of concurrent tasks.
+     * @param  int  $decay  The number of seconds a slot should be maintained.
      */
-    public function __construct($redis, $name, $maxLocks, $decay)
-    {
-        $this->name = $name;
-        $this->decay = $decay;
-        $this->redis = $redis;
-        $this->maxLocks = $maxLocks;
+    public function __construct(
+        private $redis,
+        private $name,
+        private $maxLocks,
+        private $decay,
+    ) {
     }
 
     /**
@@ -70,20 +43,21 @@ class DurationLimiter
      *
      * @param  int  $timeout
      * @param  callable|null  $callback
+     * @param  int  $sleep
      * @return mixed
      *
      * @throws \Illuminate\Contracts\Redis\LimiterTimeoutException
      */
-    public function block($timeout, $callback = null)
+    public function block($timeout, $callback = null, $sleep = 750)
     {
-        $starting = time();
+        $starting = Carbon::now()->getTimestamp();
 
         while (! $this->acquire()) {
-            if (time() - $timeout >= $starting) {
+            if (Carbon::now()->getTimestamp() - $timeout >= $starting) {
                 throw new LimiterTimeoutException;
             }
 
-            usleep(750 * 1000);
+            Sleep::usleep($sleep * 1000);
         }
 
         if (is_callable($callback)) {
@@ -186,7 +160,7 @@ LUA;
         return <<<'LUA'
 
 if redis.call('EXISTS', KEYS[1]) == 0 then
-    return {0, ARGV[2] + ARGV[3]}
+    return {ARGV[2] + ARGV[3], tonumber(ARGV[4])}
 end
 
 if ARGV[1] >= redis.call('HGET', KEYS[1], 'start') and ARGV[1] <= redis.call('HGET', KEYS[1], 'end') then
@@ -196,7 +170,7 @@ if ARGV[1] >= redis.call('HGET', KEYS[1], 'start') and ARGV[1] <= redis.call('HG
     }
 end
 
-return {0, ARGV[2] + ARGV[3]}
+return {ARGV[2] + ARGV[3], tonumber(ARGV[4])}
 LUA;
     }
 }
