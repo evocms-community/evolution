@@ -122,12 +122,20 @@ table th { font-weight: 500; }
 .panel-title > a::before { font-family: "Font Awesome 5 Free"; font-style: normal; font-weight: 600; content: "\f107"; /* fa-angle-down */ }
 .panel-title > a.collapsed::before { content: "\f105"; /* fa-angle-right */ }
 /* category icons in manage elements */
+a.man_el_name:before { font-family: "Font Awesome 5 Free"; font-style: normal; font-weight: normal; font-size: 0.875rem; color: #5b6f7a; }
+a.man_el_name.site_templates:before { content: '\f1ea'; }
+a.man_el_name.site_tmplvars:before { content: '\f022'; }
+a.man_el_name.site_htmlsnippets:before { content: '\f009'; }
+a.man_el_name.site_snippets:before { content: '\f121'; }
+a.man_el_name.site_plugins:before { content: '\f1e6'; }
+a.man_el_name.site_htmlsnippets:before,
+a.man_el_name.site_snippets:before,
+a.man_el_name.site_plugins:before { font-weight: 900; }
+div#tabCategory.tab-page ul li ul li { padding-top: 7px; padding-bottom: 7px; }
 #site_templates, #site_tmplvars, #site_htmlsnippets, #site_snippets, #site_plugins { padding-left: 0; }
 #site_templates li, #site_tmplvars li, #site_htmlsnippets li, #site_snippets li, #site_modules li, #site_plugins li, #categories_list li { list-style: none; margin-left: -21px; }
 #site_templates li strong:before, #site_tmplvars li strong:before, #site_htmlsnippets li strong:before, #site_snippets li strong:before, #site_modules li strong:before, #site_plugins li strong:before, #categories_list li strong:before { font-family: "Font Awesome 5 Free"; font-style: normal; font-weight: 600; color: #5b6f7a; padding: 0 5px 0 5px; content: '\f105'; }
 .tab-pane ul li ul li strong:before { content: ''; }
-/* elements icons in manage elements */
-div#tabCategory.tab-page ul li ul li { padding-top: 7px; padding-bottom: 7px; }
 /*Fake tables for providing dynamic amount of cells per row*/
 .rTable { display: table; width: 100%; padding: 0; }
 .rTableRow { display: table-row; padding: 0; }
@@ -159,7 +167,7 @@ ul.elements_buttonbar li { display: table-cell; padding: 0 !important; width: 2e
 ul.elements_buttonbar li a { display: block; width: 2em; padding: 4px 2px 2px 2px; margin: 1px; min-width: 22px; }
 ul.elements_buttonbar .fa { font-size: 0.875rem; padding: 1px 1px 0; }
 /* Checkbox "Icons" */
-.noicons.tab-page ul li ul li a:before, .noicons .elements_description a > i.fa:first-child { display: none !important; }
+.noicons.tab-page ul li ul li a:before, .noicons .elements_description a:before { display: none !important; }
 /* View-dependent styles */
 /* List-view */
 .resourceTable.list li { }
