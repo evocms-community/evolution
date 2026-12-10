@@ -125,7 +125,12 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public $messageQuitCount;
     public $time;
     public $sid;
-    private $q;
+    /**
+     * Resolved request path for front controller routing (without base path).
+     *
+     * @var string|null
+     */
+    protected $requestPath = null;
     public $decoded_request_uri;
     /** @var UrlProcessor|null */
     public $urlProcessor;
@@ -230,7 +235,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         $this->getService('ExceptionHandler');
         $this->checkAuth();
         $this->getSettings();
-        $this->q = UrlProcessor::cleanQueryString(is_cli() ? '' : get_by_key($_GET, 'q', ''));
 
         $routes = $this->router->getRoutes();
         $routes->refreshNameLookups();
@@ -530,13 +534,15 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      * Returns the document identifier of the current request
      *
      * @param string $method id and alias are allowed
-     * @return int
+     * @param string|null $path Resolved request path for alias method
+     * @return int|string
      */
-    public function getDocumentIdentifier($method)
+    public function getDocumentIdentifier($method, $path = null)
     {
         // function to test the query and find the retrieval method
         if ($method === 'alias') {
-            return $_REQUEST['q'];
+            $alias = $path ?? $this->getRequestPath();
+            return is_string($alias) ? trim($alias, '/') : '';
         }
 
         $id = filter_input(INPUT_GET, 'id');
@@ -554,6 +560,72 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         }
 
         return $this->getConfig('site_start');
+    }
+
+    /**
+     * Set request path used to resolve alias-based document identifiers.
+     *
+     * @param string $path
+     * @return void
+     */
+    public function setRequestPath(string $path): void
+    {
+        $this->requestPath = $this->normalizeRequestPath($path);
+    }
+
+    /**
+     * Get request path used to resolve alias-based document identifiers.
+     *
+     * @return string
+     */
+    public function getRequestPath(): string
+    {
+        if ($this->requestPath !== null) {
+            return $this->requestPath;
+        }
+
+        $this->requestPath = $this->extractRequestPath();
+        return $this->requestPath;
+    }
+
+    /**
+     * Extract request path from the current HTTP request.
+     *
+     * @return string
+     */
+    protected function extractRequestPath(): string
+    {
+        $uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $uriPath = is_string($uriPath) ? $uriPath : '/';
+
+        $base = (string) MODX_BASE_URL;
+        if ($base !== '' && $base !== '/') {
+            $base = '/' . trim($base, '/');
+            if ($uriPath === $base) {
+                $uriPath = '/';
+            } elseif (str_starts_with($uriPath, $base . '/')) {
+                $uriPath = substr($uriPath, strlen($base));
+            }
+        }
+
+        return $this->normalizeRequestPath($uriPath);
+    }
+
+    /**
+     * Normalize request path for alias resolution.
+     *
+     * @param string $path
+     * @return string
+     */
+    protected function normalizeRequestPath(string $path): string
+    {
+        $path = trim($path, '/');
+
+        if ($path === '' || $path === 'index.php') {
+            return '';
+        }
+
+        return $path;
     }
 
     /**
@@ -2404,7 +2476,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
     public function sendStrictURI()
     {
-        $url = UrlProcessor::strictURI((string) $this->q, (int) $this->documentIdentifier);
+        $url = UrlProcessor::strictURI($this->getRequestPath(), (int) $this->documentIdentifier);
         if ($url !== null) {
             $this->sendRedirect($url, 0, 'REDIRECT_HEADER', 'HTTP/1.0 301 Moved Permanently');
         }
@@ -2691,7 +2763,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      *
      * - connects to the db
      * - gets the settings (including system_settings)
-     * - gets the document/resource identifier as in the query string
+     * - gets the document/resource identifier from the current request
      * - finally calls prepareResponse()
      */
     public function executeParser()
@@ -2701,16 +2773,20 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         }
         error_reporting(0);
 
-        $this->_IIS_furl_fix(); // IIS friendly url fix
-
         // check site settings
         if ($this->checkSiteStatus()) {
             // make sure the cache doesn't need updating
             $this->updatePubStatus();
 
             // find out which document we need to display
-            $this->documentMethod = filter_input(INPUT_GET, 'q') ? 'alias' : 'id';
-            $this->documentIdentifier = $this->getDocumentIdentifier($this->documentMethod);
+            $path = $this->getRequestPath();
+            if ($path !== '') {
+                $this->documentMethod = 'alias';
+                $this->documentIdentifier = $this->getDocumentIdentifier('alias', $path);
+            } else {
+                $this->documentMethod = 'id';
+                $this->documentIdentifier = $this->getDocumentIdentifier('id');
+            }
         } else {
             header('HTTP/1.0 503 Service Unavailable');
             $this->setSystemCacheKey('unavailable');
@@ -2833,38 +2909,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         $exp = explode('/', $path);
 
         return str_replace($suffix, '', end($exp));
-    }
-
-    // phpcs:ignore
-    public function _IIS_furl_fix()
-    {
-        if ($this->getConfig('friendly_urls') != 1) {
-            return;
-        }
-
-        if (!Str::contains($_SERVER['SERVER_SOFTWARE'], 'Microsoft-IIS')) {
-            return;
-        }
-
-        $url = $_SERVER['QUERY_STRING'];
-        $err = substr($url, 0, 3);
-        if ($err !== '404' && $err !== '405') {
-            return;
-        }
-
-        $k = array_keys($_GET);
-        unset($_GET[$k[0]], $_REQUEST[$k[0]]);
-        // remove 404,405 entry
-        $qp = parse_url(str_replace(MODX_SITE_URL, '', substr($url, 4)));
-        $_SERVER['QUERY_STRING'] = $qp['query'];
-        if ($qp['query']) {
-            parse_str($qp['query'], $qv);
-            foreach ($qv as $n => $v) {
-                $_REQUEST[$n] = $_GET[$n] = $v;
-            }
-        }
-        $_SERVER['PHP_SELF'] = MODX_BASE_URL . $qp['path'];
-        $this->q = $qp['path'];
     }
 
     /**
