@@ -53,6 +53,7 @@
 
 # Composer
 /composer.phar
+/core/vendor/
 
 !/vendor/.htaccess
 !/vendor/index.html
