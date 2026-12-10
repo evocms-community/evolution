@@ -19,8 +19,8 @@ final class ManagerImageUpload
     }
 
     /**
-     * Store a manager image and return its filename, or null if the destination is unavailable.
-     * The two legacy callers retain their own permissions, events and naming rules.
+     * Возвращает сохранённое имя или null, если запись в каталог не удалась.
+     * Права, события и правила именования задают существующие обработчики.
      */
     public static function store(
         string $source,
@@ -58,7 +58,7 @@ final class ManagerImageUpload
             ['bytes' => ['integer', 'max:' . $maxBytes], 'image' => ['mimetypes:' . implode(',', $types)]]
         )->validate();
 
-        // Publish a complete file even when two requests choose the same name.
+        // Сначала записываем файл целиком, затем публикуем его под окончательным именем.
         $temporary = @tempnam($directory, '.evo-upload-');
         if ($temporary === false) {
             return null;
