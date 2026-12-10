@@ -17,11 +17,11 @@ require __DIR__ . '/database.php';
 function buildPhar(string $file): void
 {
     if (file_exists($file) || !str_ends_with($file, '.phar')) {
-        fail('Supply a new output path ending in .phar');
+        fail('Укажите новое имя файла с расширением .phar');
     }
     $archive = new \Phar($file);
     $archive->startBuffering();
-    foreach (['update.php', 'database.php', 'files.php', 'installer-env.php'] as $script) {
+    foreach (['update.php', 'database.php', 'files.php'] as $script) {
         $archive->addFile(__DIR__ . '/' . $script, $script);
     }
     $archive->setStub("<?php Phar::mapPhar('evo-update.phar'); require 'phar://evo-update.phar/update.php'; __HALT_COMPILER();");
@@ -29,119 +29,81 @@ function buildPhar(string $file): void
     $archive->stopBuffering();
 }
 
-function persist(string $file, array $data): void
-{
-    $temp = tempnam(dirname($file), 'state-');
-    file_put_contents($temp, json_encode($data, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL);
-    rename($temp, $file);
-}
-
-function worker(string $work, string $action): void
+function worker(array $op, string $work, string $action): void
 {
     $ticket = bin2hex(random_bytes(16));
+    persist("$work/plan.json", $op);
     run([PHP_BINARY, \Phar::running(false) ?: __FILE__, 'worker', $work, $action, $ticket]);
-    $receipt = "$work/$ticket";
-    if (!is_file($receipt) || file_get_contents($receipt) !== $action) {
-        fail("Evo worker did not confirm completion: $action");
+    // Обработчик ошибок Evo иногда возвращает 0 после фатальной ошибки.
+    if (!is_file("$work/$ticket") || file_get_contents("$work/$ticket") !== $action) {
+        fail("Дочерний процесс не подтвердил завершение: $action");
     }
-    unlink($receipt);
+    unlink("$work/$ticket");
 }
 
-function hook(array $op, string $name): void
+function hook(array $op, string $action): void
 {
-    echo "Host hook: $name\n";
-    run([$op['hook'], $name, $op['site'], $op['stage']]);
-}
-
-function switchTo(string $link, string $from, string $to): void
-{
-    clearstatcache(true);
-    if (is_link($link) && realpath($link) === $to) {
-        return;
-    }
-    if (!is_link($link) || realpath($link) !== $from || !is_dir($to)) {
-        fail("Unexpected active release; inspect $link");
-    }
-    $next = dirname($link) . '/.evo-link-' . bin2hex(random_bytes(8));
-    symlink($to, $next);
-    rename($next, $link);
-    clearstatcache(true);
+    echo "Обслуживание: $action\n";
+    run([$op['hook'], $action, $op['site'], $op['site']]);
 }
 
 function readPlan(string $path): array
 {
     if ((fileperms($path) & 0077) !== 0) {
-        fail('The plan contains site credentials; use chmod 600');
+        fail('Файл плана должен иметь права 600');
     }
     $op = jsonFile($path);
-    foreach (['site', 'source', 'target', 'source_sha256', 'target_sha256', 'hook', 'database'] as $key) {
-        if (empty($op[$key])) {
-            fail("Missing plan field: $key");
+    foreach (['site', 'source', 'target', 'hook', 'composer', 'source_sha256', 'target_sha256'] as $key) {
+        if (!is_string($op[$key] ?? null) || $op[$key] === '') {
+            fail("Не задано поле плана: $key");
         }
     }
-    foreach (['site', 'source', 'target', 'hook'] as $key) {
-        if (!is_string($op[$key]) || !str_starts_with($op[$key], '/') || !realpath($op[$key])) {
-            fail("Expected an existing absolute path: $key");
+    foreach (['site', 'source', 'target', 'hook', 'composer'] as $key) {
+        if (!str_starts_with($op[$key], '/') || !realpath($op[$key])) {
+            fail("Нужен существующий абсолютный путь: $key");
         }
-    }
-    $op['site'] = realpath(dirname($op['site'])) . '/' . basename($op['site']);
-    if (!is_link($op['site']) || !is_executable($op['hook']) || !is_file($op['hook'])) {
-        fail('Requires a document-root symlink and an executable maintenance hook');
-    }
-    foreach (['hook', 'source', 'target'] as $key) {
         $op[$key] = realpath($op[$key]);
     }
-    $op['old'] = realpath($op['site']);
-    $paths = [$op['old'], $op['source'], $op['target']];
-    $external = [realpath($path), $op['hook'], dirname($op['site'])];
-    foreach ($paths as $i => $dir) {
-        foreach (array_merge(array_slice($paths, $i + 1), $external) as $other) {
-            if (str_starts_with("$other/", "$dir/") || (in_array($other, $paths, true) && str_starts_with("$dir/", "$other/"))) {
-                fail('Distributions, live files and private deployment inputs must be separate');
+    if (!is_file($op['hook']) || !is_executable($op['hook']) || !is_file($op['composer'])) {
+        fail('Нужны исполняемый скрипт обслуживания и файл Composer CLI/PHAR');
+    }
+    $directories = [$op['site'], $op['source'], $op['target']];
+    foreach ($directories as $i => $dir) {
+        if (!is_dir($dir)) {
+            fail("Не найден каталог: $dir");
+        }
+        foreach (array_merge(array_slice($directories, $i + 1), [$op['hook'], $op['composer'], realpath($path)]) as $other) {
+            if (str_starts_with("$other/", "$dir/") || str_starts_with("$dir/", "$other/")) {
+                fail('Сайт, дистрибутивы и служебные файлы должны находиться отдельно');
             }
         }
     }
-    $private = stateDir($op['site']);
-    foreach (array_merge($paths, [realpath($path), $op['hook']]) as $input) {
-        if (str_starts_with("$input/", "$private/")) {
-            fail('Deployment inputs must be outside the private operation directory');
+    $base = stateDir($op['site']);
+    foreach (array_merge($directories, [$op['hook'], $op['composer'], realpath($path)]) as $input) {
+        if (str_starts_with("$input/", "$base/")) {
+            fail('Входные файлы не должны находиться в каталоге операции');
         }
-    }
-    $database = $op['database'];
-    if (!is_array($database) || array_diff(array_keys($database), ['database', 'username', 'password']) ||
-        !isset($database['password']) || !preg_match('/^[a-zA-Z0-9_]+$/D', $database['database'] ?? '') ||
-        empty($database['username'])) {
-        fail('Supply database, username and password for a separate empty candidate database');
     }
     return $op;
 }
 
-function checkFiles(array $op): void
+function composer(array $op, array $arguments, string $root): void
 {
-    verifyRelease($op['source'], $op['source_sha256'], false);
-    verifyRelease($op['target'], $op['target_sha256'], true);
-    if ($op['source_sha256'] === $op['target_sha256']) {
-        fail('Source and target match');
-    }
-    $old = require $op['source'] . '/core/factory/version.php';
-    $new = require $op['target'] . '/core/factory/version.php';
-    if (version_compare($old['version'], $new['version'], '>')) {
-        fail('Downgrades are unsupported');
-    }
-    $removed = array_diff(migrations($op['source']), migrations($op['target']));
-    if (array_diff($removed, ['2020_09_12_110820_create_site_content_closure'])) {
-        fail('Unknown migration baseline; this transition requires a reviewed route');
-    }
-    siteFiles($op['old'], $op['source'], $op['target'], null);
-    run([PHP_BINARY, 'vendor/bin/composer', '--no-plugins', '--no-scripts', 'check-platform-reqs', '--no-dev'], $op['target'] . '/core');
-    echo "File and CLI checks passed: " . $old['version'] . ' -> ' . $new['version'] . PHP_EOL;
+    run(array_merge([PHP_BINARY, $op['composer'], '--no-interaction'], $arguments), "$root/core");
 }
 
-function setPhase(string $work, array &$state, string $phase): void
+function checkFiles(array $op): void
 {
-    $state['phase'] = $phase;
-    persist("$work/state.json", $state);
-    echo "Phase: $phase\n";
+    verifyRelease($op['source'], $op['source_sha256']);
+    verifyRelease($op['target'], $op['target_sha256']);
+    if ($op['source_sha256'] === $op['target_sha256']) {
+        fail('Исходная и целевая сборки совпадают');
+    }
+    // У r4 версия 3.2.0-r4, а ветка 3.2.0 пока сообщает 3.1.32.
+    // Маршрут задаётся отпечатками сборок и проверяется по журналу миграций.
+    fileChanges($op);
+    verifyVendor($op['site']);
+    composer($op, ['--no-plugins', '--no-scripts', 'check-platform-reqs', '--lock', '--no-dev'], $op['target']);
 }
 
 function stateDir(string $site): string
@@ -149,121 +111,173 @@ function stateDir(string $site): string
     return dirname($site) . '/.evo-update-' . basename($site);
 }
 
+function setPhase(string $base, array &$state, string $phase): void
+{
+    $state['phase'] = $phase;
+    persist("$base/state.json", $state);
+    echo "Этап: $phase\n";
+}
+
+function verifyFiles(array $op): void
+{
+    verifyRelease($op['target'], $op['target_sha256']);
+    foreach (releaseFiles($op['target']) as $path => $hash) {
+        if ($path !== 'core/composer.lock' && (!is_file($op['site'] . "/$path")
+            || hash_file('sha256', $op['site'] . "/$path") !== $hash)) {
+            fail("Не подтверждён файл нового ядра: $path");
+        }
+    }
+    verifyVendor($op['site']);
+}
+
+function restore(array $op, string $base, string $work, array &$state): void
+{
+    if (in_array($state['phase'], ['opening', 'done'], true)) {
+        fail('После начала открытия трафика автоматический откат запрещён');
+    }
+    if ($state['phase'] !== 'reopening-old') {
+        setPhase($base, $state, 'restoring');
+        hook($op, 'close');
+        if ($state['database_dirty']) {
+            worker($op, $work, 'restore');
+        }
+        if (is_file("$work/files.json")) {
+            writeRelease($op, $work, true);
+        }
+        if (is_dir("$work/vendor")) {
+            removeTree($op['site'] . '/core/vendor');
+            rename("$work/vendor", $op['site'] . '/core/vendor');
+        }
+        clearCaches($op['site']);
+        verifyVendor($op['site']);
+        hook($op, 'check-old');
+        // Повтор open не должен повторно заливать БД, уже открытую для записи.
+        setPhase($base, $state, 'reopening-old');
+    }
+    hook($op, 'open');
+    setPhase($base, $state, 'restored');
+}
+
+function apply(array $op, string $base, string $work, array &$state): void
+{
+    setPhase($base, $state, 'closing');
+    hook($op, 'close');
+    worker($op, $work, 'inspect');
+    setPhase($base, $state, 'dumping');
+    worker($op, $work, 'dump');
+    setPhase($base, $state, 'backing-files');
+    backupFiles($op, $work);
+    setPhase($base, $state, 'saving-vendor');
+    rename($op['site'] . '/core/vendor', "$work/vendor");
+    setPhase($base, $state, 'composer');
+    foreach (['composer.json', 'composer.lock'] as $name) {
+        $to = $op['site'] . "/core/$name";
+        copyFile($op['target'] . "/core/$name", $to, 0644, operationTemp($to, $work));
+    }
+    composer($op, ['update', '--no-dev', '--no-scripts', '--prefer-dist'], $op['site']);
+    composer($op, ['--no-plugins', '--no-scripts', 'check-platform-reqs', '--no-dev'], $op['site']);
+    verifyVendor($op['site']);
+    setPhase($base, $state, 'writing-files');
+    verifyRelease($op['target'], $op['target_sha256']);
+    writeRelease($op, $work, false);
+    clearCaches($op['site']);
+    // Флаг записывается до первого SQL целевого ядра.
+    $state['database_dirty'] = true;
+    setPhase($base, $state, 'migrating');
+    worker($op, $work, 'migrate');
+    setPhase($base, $state, 'checking');
+    verifyFiles($op);
+    worker($op, $work, 'verify');
+    hook($op, 'check-new');
+    setPhase($base, $state, 'opening');
+    hook($op, 'open');
+    setPhase($base, $state, 'done');
+}
+
 function update(string $verb, string $arg): void
 {
-    clearstatcache(true);
-    $plan = in_array($verb, ['plan', 'apply'], true);
-    $op = $plan ? readPlan($arg) : [];
-    $site = $plan ? $op['site'] : realpath(dirname($arg)) . '/' . basename($arg);
+    $withPlan = in_array($verb, ['plan', 'apply'], true);
+    $op = $withPlan ? readPlan($arg) : [];
+    $site = $withPlan ? $op['site'] : realpath($arg);
+    if (!$site || !is_dir($site)) {
+        fail('Не найден каталог сайта');
+    }
     $base = stateDir($site);
     if ($verb === 'plan') {
         checkFiles($op);
-        databaseWorker('preflight', $op, '');
+        $probe = sys_get_temp_dir() . '/evo-plan-' . bin2hex(random_bytes(8));
+        mkdir($probe, 0700);
+        $GLOBALS['updateLock'] = tmpfile();
+        try {
+            worker($op, $probe, 'inspect');
+        } finally {
+            removeTree($probe);
+        }
         return;
     }
     if (!is_dir($base)) {
         if ($verb !== 'apply') {
-            fail('No update recorded for this site');
+            fail('Для этого сайта нет сохранённой операции');
         }
         mkdir($base, 0700);
     }
-    if (is_link($base) || (fileperms($base) & 0077)) {
-        fail('Expected a private updater directory');
+    if (is_link($base) || (fileperms($base) & 0077) || stat($base)['dev'] !== stat("$site/core")['dev']) {
+        fail('Нужен закрытый каталог операции на файловой системе сайта');
     }
     $lock = fopen("$base/lock", 'c');
     if (!flock($lock, ($verb === 'status' ? LOCK_SH : LOCK_EX) | LOCK_NB)) {
-        fail('Another operation is running for this site');
+        fail('Для этого сайта уже выполняется операция');
     }
     $GLOBALS['updateLock'] = $lock;
-    $stateFile = "$base/state.json";
-    $state = is_file($stateFile) ? jsonFile($stateFile) : [];
+    $state = is_file("$base/state.json") ? jsonFile("$base/state.json") : [];
     if ($verb === 'status') {
         echo json_encode($state, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;
         return;
     }
     if ($verb === 'apply') {
         if ($state && !in_array($state['phase'], ['done', 'restored'], true)) {
-            fail('Unfinished update; use status, resume or restore');
+            fail('Осталась незавершённая операция. Используйте resume или restore');
+        }
+        if ($state && $state['phase'] === 'done') {
+            $previous = jsonFile("$base/" . $state['operation'] . '/plan.json');
+            if ($previous['source_sha256'] === $op['source_sha256'] && $previous['target_sha256'] === $op['target_sha256']) {
+                echo "Это обновление уже завершено\n";
+                return;
+            }
         }
         checkFiles($op);
-        databaseWorker('preflight', $op, '');
         $id = bin2hex(random_bytes(8));
         $work = "$base/$id";
         mkdir($work, 0700);
-        $op['stage'] = dirname($site) . '/evo-release-' . $id;
         persist("$work/plan.json", $op);
-        $state = ['operation' => $id, 'phase' => 'prepared'];
+        worker($op, $work, 'inspect');
+        $state = ['operation' => $id, 'phase' => 'prepared', 'database_dirty' => false];
         setPhase($base, $state, 'prepared');
-    } else {
-        if (!$state) {
-            fail('No saved operation');
+        try {
+            apply($op, $base, $work, $state);
+        } catch (Throwable $error) {
+            $state['error'] = $error->getMessage();
+            persist("$base/state.json", $state);
+            if (!in_array($state['phase'], ['opening', 'done'], true)) {
+                fwrite(STDERR, $error->getMessage() . "\nНачинается откат\n");
+                restore($op, $base, $work, $state);
+            }
+            throw $error;
         }
-        $work = "$base/" . $state['operation'];
-        $op = jsonFile("$work/plan.json");
-    }
-    $phase = $state['phase'];
-    if ($verb === 'restore' || $phase === 'restoring') {
-        if (in_array($phase, ['done', 'opening', 'restored'], true)) {
-            fail('Traffic may already have written to the new release; automatic restore is disabled');
-        }
-        setPhase($base, $state, 'restoring');
-        hook($op, 'close');
-        switchTo($site, $op['stage'], $op['old']);
-        hook($op, 'check-old');
-        hook($op, 'open');
-        setPhase($base, $state, 'restored');
         return;
     }
-    if (in_array($phase, ['restored', 'done'], true)) {
-        echo "Operation already $phase\n";
-        return;
+    if (!$state) {
+        fail('Нет сохранённой операции');
     }
-    if ($phase === 'prepared') {
-        verifyRelease($op['target'], $op['target_sha256'], true);
-        verifyRelease($op['source'], $op['source_sha256'], false);
-        if (realpath($site) !== $op['old']) {
-            fail('Active release changed');
-        }
-        // Prepare the immutable distribution while the current site is serving requests.
-        // A partially created stage is retained for inspection; never merge into it.
-        if (file_exists($op['stage'])) {
-            fail('Partial candidate directory; restore the old site before starting a fresh operation');
-        }
-        mkdir($op['stage'], 0700);
-        run(['rsync', '-a', $op['target'] . '/', $op['stage'] . '/']);
-        if (fingerprint($op['stage']) !== $op['target_sha256']) {
-            fail('Staged distribution differs from pinned target');
-        }
-        hook($op, 'close');
-        clearstatcache(true);
-        if (!is_link($site) || realpath($site) !== $op['old']) {
-            fail('Active release changed during preparation');
-        }
-        siteFiles($op['old'], $op['source'], $op['target'], $op['stage']);
-        // Installer scripts stay in the private distribution for migrations only.
-        run(['rm', '-r', $op['stage'] . '/install']);
-        chmod($op['stage'], fileperms($op['old']) & 0777);
-        setPhase($base, $state, 'copying-database');
-        worker($work, 'clone');
-        setPhase($base, $state, 'migrating');
-        worker($work, 'migrate');
-        setPhase($base, $state, 'ready');
-    } elseif (in_array($phase, ['copying-database', 'migrating'], true)) {
-        fail('Interrupted database work. The original database is intact. Use restore; retry with a new empty database');
-    }
-    if ($state['phase'] === 'ready') {
-        hook($op, 'close');
-        switchTo($site, $op['old'], $op['stage']);
-        setPhase($base, $state, 'checking');
-    }
-    if ($state['phase'] === 'checking') {
-        worker($work, 'verify');
-        hook($op, 'check-new');
-        setPhase($base, $state, 'opening');
-    }
-    if ($state['phase'] === 'opening') {
+    $work = "$base/" . $state['operation'];
+    $op = jsonFile("$work/plan.json");
+    if (in_array($state['phase'], ['done', 'restored'], true)) {
+        echo 'Операция уже завершена: ' . $state['phase'] . PHP_EOL;
+    } elseif ($verb === 'resume' && $state['phase'] === 'opening') {
         hook($op, 'open');
         setPhase($base, $state, 'done');
+    } else {
+        restore($op, $base, $work, $state);
     }
 }
 
@@ -275,7 +289,7 @@ set_error_handler(static function ($severity, $message, $file, $line) {
 });
 try {
     $verb = $argv[1] ?? '';
-    if ($verb === 'worker' && $argc === 5 && in_array($argv[3], ['clone', 'migrate', 'verify'], true)
+    if ($verb === 'worker' && $argc === 5 && in_array($argv[3], ['inspect', 'dump', 'migrate', 'verify', 'restore'], true)
         && preg_match('/^[a-f0-9]{32}$/D', $argv[4])) {
         $GLOBALS['updateLock'] = fopen('php://fd/3', 'r');
         $op = jsonFile($argv[2] . '/plan.json');
@@ -288,7 +302,7 @@ try {
     } elseif ($argc === 3 && in_array($verb, ['plan', 'apply', 'status', 'resume', 'restore'], true)) {
         update($verb, $argv[2]);
     } else {
-        fwrite(STDERR, "Usage: php update.php build OUTPUT.phar | fingerprint RELEASE | plan|apply PLAN.json | status|resume|restore SITE_LINK\n");
+        fwrite(STDERR, "Usage: php update.php build OUTPUT.phar | fingerprint RELEASE | plan|apply PLAN.json | status|resume|restore SITE\n");
         exit(64);
     }
 } catch (Throwable $error) {
