@@ -30,7 +30,13 @@ if (! defined('EVO_CORE_PATH')) {
 require_once 'src/lang.php';
 require_once 'src/functions.php';
 
-
+$installedFile = EVO_CORE_PATH . 'vendor/composer/installed.php';
+$installed = is_file($installedFile) ? require $installedFile : [];
+$illuminate = $installed['versions']['illuminate/support']['version'] ?? $installed['versions']['laravel/framework']['version'] ?? '';
+if (!is_file(EVO_CORE_PATH . 'vendor/autoload.php') || (int) $illuminate !== 13) {
+    http_response_code(503);
+    exit($_lang['install_illuminate_dependencies']);
+}
 
 if (empty($_GET['s'])) {
     require_once   '../' . MGR_DIR . '/includes/version.inc.php';
