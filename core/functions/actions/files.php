@@ -390,7 +390,7 @@ if(!function_exists('fileupload')) {
     /**
      * @return string
      */
-    function fileupload()
+    function fileupload(array $protectedDirectories = [])
     {
         $modx = evolutionCMS();
         $startpath = is_dir($_REQUEST['path']) ? $_REQUEST['path'] : removeLastPath($_REQUEST['path']);
@@ -435,9 +435,24 @@ if(!function_exists('fileupload')) {
                 if (!checkExtension($userfile['name'])) {
                     $msg .= '<p><span class="warning">' . $_lang['files_filetype_notok'] . '</span></p>';
                 } else {
-                    if (@move_uploaded_file($userfile['tmp_name'], $_POST['path'] . '/' . $userfile['name'])) {
+                    $isImage = \EvolutionCMS\Services\ManagerImageUpload::isImageName($name);
+                    if ($isImage) {
+                        try {
+                            $uploaded = \EvolutionCMS\Services\ManagerImageUpload::store(
+                                $userfilename, $filemanager_path, $_POST['path'], $name,
+                                $new_file_permissions, (int) $modx->getConfig('upload_maxsize'), true, $protectedDirectories
+                            ) !== null;
+                        } catch (\Illuminate\Validation\ValidationException $e) {
+                            $key = isset($e->errors()['bytes']) ? 'files_upload_error1' : 'files_filetype_notok';
+                            $msg .= '<p><span class="warning">' . $_lang[$key] . '</span></p>';
+                            continue;
+                        }
+                    } else {
+                        $uploaded = @move_uploaded_file($userfilename, $_POST['path'] . '/' . $name);
+                    }
+                    if ($uploaded) {
                         // Ryan: Repair broken permissions issue with file manager
-                        if (strtoupper(substr(PHP_OS, 0, 3)) != 'WIN') {
+                        if (!$isImage && strtoupper(substr(PHP_OS, 0, 3)) != 'WIN') {
                             @chmod($_POST['path'] . "/" . $userfile['name'], $new_file_permissions);
                         }
                         // Ryan: End

@@ -245,7 +245,7 @@ if (substr($webstart_path, 0, 1) == '/') {
         <div class="container breadcrumbs">
             <?php
             if (!empty($_FILES['userfile'])) {
-                $information = fileupload();
+                $information = fileupload($protected_path);
             } elseif (get_by_key($_POST, 'mode') == 'save') {
                 echo textsave();
             } elseif (get_by_key($_REQUEST, 'mode') == 'delete') {

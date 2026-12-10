@@ -208,6 +208,16 @@ class uploader
         )
             ? $this->get['type'] : $firstType;
 
+        $permission = match ($this->type) {
+            'images', 'image' => 'assets_images',
+            'files', 'file' => 'assets_files',
+            default => null,
+        };
+        if ($permission !== null && !$modx->hasPermission('file_manager') && !$modx->hasPermission($permission)) {
+            http_response_code(403);
+            exit(sprintf(ManagerTheme::getLexicon('files_management_no_permission'), $permission));
+        }
+
         // LOAD TYPE DIRECTORY SPECIFIC CONFIGURATION IF EXISTS
         if (is_array($this->types[$this->type])) {
             foreach ($this->types[$this->type] as $key => $val)

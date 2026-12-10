@@ -891,24 +891,44 @@ class browser extends uploader
             return $response;
         }
         $filename = $this->normalizeFilename($file['name']);
-        $target = "$dir/" . file::getInexistantFilename($filename, $dir);
-
-        if (!@move_uploaded_file($file['tmp_name'], $target) &&
-            !@rename($file['tmp_name'], $target) &&
-            !@copy($file['tmp_name'], $target)
-        ) {
+        $isImage = in_array($this->type, ['images', 'image'], true)
+            || \EvolutionCMS\Services\ManagerImageUpload::isImageName($filename);
+        if ($isImage) {
+            if (!$this->validateExtension(file::getExtension($filename), $this->type)) {
+                $response['message'] = $this->label("Denied file extension.");
+                return $response;
+            }
+            try {
+                $storedName = \EvolutionCMS\Services\ManagerImageUpload::store(
+                    $file['tmp_name'], $this->typeDir, $dir, $filename, $this->config['filePerms'],
+                    $this->config['maxfilesize'] ?? PHP_INT_MAX, false
+                );
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $response['message'] = isset($e->errors()['bytes'])
+                    ? $this->label("The uploaded file exceeds {size} bytes.", ['size' => $this->config['maxfilesize']])
+                    : $this->label("Unknown image format/encoding.");
+                return $response;
+            }
+            $uploaded = $storedName !== null;
+            $target = "$dir/$storedName";
+        } else {
+            $target = "$dir/" . file::getInexistantFilename($filename, $dir);
+            $uploaded = @move_uploaded_file($file['tmp_name'], $target)
+                || @rename($file['tmp_name'], $target) || @copy($file['tmp_name'], $target);
+        }
+        if (!$uploaded) {
             @unlink($file['tmp_name']);
 
             $response['message'] = $this->label("Cannot move uploaded file to target folder.");
 
             return $response;
-        } elseif (function_exists('chmod')) {
+        } elseif (!$isImage && function_exists('chmod')) {
             chmod($target, $this->config['filePerms']);
         }
 
         $this->modx->invokeEvent('OnFileBrowserUpload', array(
             'filepath' => realpath($dir),
-            'filename' => str_replace("/", "", str_replace($dir, "", realpath($target)))
+            'filename' => $isImage ? $storedName : str_replace("/", "", str_replace($dir, "", realpath($target)))
         ));
 
         $this->makeThumb($target);
