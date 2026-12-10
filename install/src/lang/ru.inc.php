@@ -213,4 +213,20 @@ $_lang["welcome_message_welcome"] = 'Добро пожаловать в прог
 $_lang["writing_config_file"] = 'Запись конфигурационного файла: ';
 $_lang["yes"] = 'Да';
 $_lang["you_running_php"] = ' - вы используете PHP ';
+
+$_lang['welcome_page_pagetitle'] = 'Установка прошла успешно!';
+$_lang['welcome_page_longtitle'] = 'Добро пожаловать в Evolution CMS';
+$_lang['welcome_page_menutitle'] = 'Добро пожаловать';
+$_lang['welcome_page_heading'] = 'Установка прошла успешно!';
+$_lang['welcome_page_intro'] = 'Добро пожаловать в Evolution CMS';
+$_lang['welcome_page_join_heading'] = 'Присоединяйтесь к нам, начните новый сайт с Evolution CMS!';
+$_lang['welcome_page_join_text'] = 'Сообщество Evolution CMS является отличной отправной точкой для изучения всего, что касается Evolution CMS, или вы также можете просмотреть отличные учебные ресурсы (уроки, блоги и видеоролики).';
+$_lang['welcome_page_docs_title'] = 'Документация';
+$_lang['welcome_page_docs_text'] = 'Принципы работы, описание сниппетов, примеры';
+$_lang['welcome_page_community_title'] = 'Сайт сообщества';
+$_lang['welcome_page_community_text'] = 'Готовые дополнения, быстрые решения, вопрос-ответ';
+$_lang['welcome_page_video_title'] = 'Видеоуроки';
+$_lang['welcome_page_video_text'] = 'Канал на Youtube с видеоуроками';
+$_lang['welcome_page_chat_title'] = 'Чат сообщества';
+$_lang['welcome_page_chat_text'] = 'Канал сообщества в Telegram';
 ?>

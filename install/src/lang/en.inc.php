@@ -212,4 +212,20 @@ $_lang["welcome_message_welcome"] = 'Welcome to the Evolution CMS installation p
 $_lang["writing_config_file"] = 'Writing configuration file: ';
 $_lang["yes"] = 'Yes';
 $_lang["you_running_php"] = ' - You are running on PHP ';
+
+$_lang['welcome_page_pagetitle'] = 'Installation Complete!';
+$_lang['welcome_page_longtitle'] = 'Welcome to Evolution CMS';
+$_lang['welcome_page_menutitle'] = 'Welcome';
+$_lang['welcome_page_heading'] = 'Installation Complete!';
+$_lang['welcome_page_intro'] = 'Welcome to Evolution CMS';
+$_lang['welcome_page_join_heading'] = 'Join us and start a new site with Evolution CMS!';
+$_lang['welcome_page_join_text'] = 'The Evolution CMS community is a great starting point for learning everything about Evolution CMS, or you can explore excellent learning resources (tutorials, blogs and videos).';
+$_lang['welcome_page_docs_title'] = 'Documentation';
+$_lang['welcome_page_docs_text'] = 'How it works, snippet reference, examples';
+$_lang['welcome_page_community_title'] = 'Community Site';
+$_lang['welcome_page_community_text'] = 'Ready-made add-ons, quick solutions, Q&A';
+$_lang['welcome_page_video_title'] = 'Video Tutorials';
+$_lang['welcome_page_video_text'] = 'YouTube channel with video tutorials';
+$_lang['welcome_page_chat_title'] = 'Community Chat';
+$_lang['welcome_page_chat_text'] = 'Community channel on Telegram';
 ?>
