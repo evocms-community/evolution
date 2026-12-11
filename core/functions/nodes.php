@@ -635,7 +635,7 @@ if (!function_exists('_htmlentities')) {
         $modx = evolutionCMS();
 
         $array = json_encode($array, JSON_UNESCAPED_UNICODE);
-        $array = htmlentities($array, ENT_COMPAT, $modx->getConfig('modx_charset'));
+        $array = htmlentities($array, ENT_COMPAT, 'UTF-8');
 
         return $array;
     }

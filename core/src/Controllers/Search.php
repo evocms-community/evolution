@@ -220,8 +220,7 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
                      ->toArray() as $row) {
             $templates[] = [
                 'value' => $row['id'],
-                'title' => htmlspecialchars($row['templatename'], ENT_QUOTES, $this->managerTheme->getCore()
-                        ->getConfig('modx_charset')) . ' (' . $row['id'] . ')',
+                'title' => htmlspecialchars($row['templatename'], ENT_QUOTES, 'UTF-8') . ' (' . $row['id'] . ')',
                 'selected' => $row['id'] == $templateid ? ' selected' : ''
             ];
         }
@@ -489,10 +488,8 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
             ), array(
                 '\(',
                 '\)'
-            ), entities(trim($search), $this->managerTheme->getCore()
-                ->getConfig('modx_charset'))) . ')!isu';
+            ), entities(trim($search))) . ')!isu';
 
-        return preg_replace($regexp, '<span class="text-danger">$1</span>', entities($text, $this->managerTheme->getCore()
-            ->getConfig('modx_charset')));
+        return preg_replace($regexp, '<span class="text-danger">$1</span>', entities($text));
     }
 }

@@ -65,16 +65,6 @@ abstract class AbstractResources extends AbstractController
 
     private function makeTranslations(array $keys)
     {
-        $out = Arr::only($this->managerTheme->getLexicon(), $keys);
-
-        foreach ($out as &$value) {
-            $value = iconv(
-                $this->managerTheme->getCore()->getConfig('modx_charset', 'utf-8')
-                , 'utf-8'
-                , $value
-            );
-        }
-
-        return $out;
+        return Arr::only($this->managerTheme->getLexicon(), $keys);
     }
 }

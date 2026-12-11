@@ -253,10 +253,10 @@
                             <li id="account" class="dropdown account">
                                 <a href="javascript:;" class="dropdown-toggle" onclick="return false;">
                                     <span
-                                        class="username"><?= entities($user['username'], $modx->getConfig('modx_charset')) ?></span>
+                                        class="username"><?= entities($user['username']) ?></span>
                                     @if ($user['photo'])
                                         <span class="icon photo"
-                                            style="background-image: url(<?= MODX_SITE_URL . entities($user['photo'], $modx->getConfig('modx_charset')) ?>);"></span>
+                                            style="background-image: url(<?= MODX_SITE_URL . entities($user['photo']) ?>);"></span>
                                     @else
                                         <span class="icon"><i class="{{ $_style['icon_user'] }}"></i></span>
                                     @endif
@@ -329,7 +329,7 @@
                                         <?php
                                         $style = $modx->getConfig('settings_version') !== $modx->getVersionData('version') ? 'style="color:#ffff8a;"' : '';
                                         $version = 'Evolution CE';
-                                        echo '<li><span class="dropdown-item" title="' . entities($modx->getConfig('site_name'), $modx->getConfig('modx_charset', 'UTF-8')) . ' &ndash; ' . $modx->getVersionData('full_appname') . '" ' . $style . '>' . $version . ' ' . $modx->getConfig('settings_version') . '</span></li>';
+                                        echo '<li><span class="dropdown-item" title="' . entities($modx->getConfig('site_name')) . ' &ndash; ' . $modx->getVersionData('full_appname') . '" ' . $style . '>' . $version . ' ' . $modx->getConfig('settings_version') . '</span></li>';
                                         ?>
                                     </ul>
                                 </li>

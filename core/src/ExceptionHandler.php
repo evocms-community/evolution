@@ -179,12 +179,12 @@ class ExceptionHandler
 
         if (isset($_SERVER['HTTP_HOST'])) {
             $request_uri = "http://" . $_SERVER['HTTP_HOST'] . ($_SERVER["SERVER_PORT"] == 80 ? "" : (":" . $_SERVER["SERVER_PORT"])) . $_SERVER['REQUEST_URI'];
-            $request_uri = htmlspecialchars($request_uri, ENT_QUOTES | ENT_SUBSTITUTE, $this->container->getConfig('modx_charset'));
+            $request_uri = htmlspecialchars($request_uri, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         } else {
             $request_uri = '';
         }
-        $ua = htmlspecialchars($_SERVER['HTTP_USER_AGENT'], ENT_QUOTES | ENT_SUBSTITUTE, $this->container->getConfig('modx_charset'));
-        $referer = htmlspecialchars($_SERVER['HTTP_REFERER'], ENT_QUOTES | ENT_SUBSTITUTE, $this->container->getConfig('modx_charset'));
+        $ua = htmlspecialchars($_SERVER['HTTP_USER_AGENT'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $referer = htmlspecialchars($_SERVER['HTTP_REFERER'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         if ($is_error) {
             $str = '<h2 style="color:red">&laquo; Evolution CMS Parse Error &raquo;</h2>';
             if ($msg != 'PHP Parse Error') {

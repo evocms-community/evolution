@@ -143,7 +143,7 @@ if ($mode == 'restore1') {
         case 'pgsql':
 //            $lf = "\n";
 //            $version = $modx->getVersionData();
-//            $output = "# " . addslashes(entities($modx->getConfig('site_name'), $modx->getConfig('modx_charset', 'UTF-8'))) . " Database Dump{$lf}";
+//            $output = "# " . addslashes(entities($modx->getConfig('site_name'))) . " Database Dump{$lf}";
 //            $output .= "# Evolution CMS Version:{$version['version']}{$lf}";
 //            $output .= "# {$lf}";
 //            $output .= "# Host: {$modx->getDatabase()->getConfig('host')}{$lf}";

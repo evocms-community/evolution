@@ -785,7 +785,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         // send out content-type and content-disposition headers
         if (IN_PARSER_MODE == "true") {
             $type = !empty($this->documentObject['contentType']) ? $this->documentObject['contentType'] : "text/html";
-            header('Content-Type: ' . $type . '; charset=' . $this->getConfig('modx_charset'));
+            header('Content-Type: ' . $type . '; charset=UTF-8');
             // if (($this->documentIdentifier == $this->config['error_page']) || $redirect_error)
             //   header('HTTP/1.0 404 Not Found');
             if (!$this->checkPreview() && $this->documentObject['content_dispo'] == 1) {
@@ -2844,7 +2844,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function webAlertAndQuit($msg, $url = '')
     {
-        $manager_charset = Arr::get($GLOBALS, 'modx_manager_charset', $this->getConfig('modx_charset'));
+        $manager_charset = Arr::get($GLOBALS, 'modx_manager_charset', 'UTF-8');
         $lang_attribute = Arr::get($GLOBALS, 'modx_lang_attribute', $this->getConfig('lang_code'));
 
         if (Arr::get($GLOBALS, 'modx_textdir', $this->getConfig('manager_direction')) === 'rtl') {
@@ -5800,6 +5800,10 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
         // now merge user settings into evo-configuration
         $this->getUserSettings();
+
+        // Evolution CMS works with UTF-8 only, the setting is kept for backward compatibility
+        $this->setConfig('modx_charset', 'UTF-8');
+
         $this->setLocale($this->getConfig('lang_code'));
         $this->invokeEvent('OnLoadSettings', ['config' => &$this->config]);
         $this->setConfig('locale', $this->getLocale());
@@ -6011,7 +6015,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         }
 
         // default behavior: decode HTML entities, strip invalid characters and replace spaces with dashes.
-        $charset = $this->getConfig('modx_charset', 'UTF-8');
+        $charset = 'UTF-8';
         // whitespace entities should become a regular space instead of leaking into the alias
         $alias = preg_replace('/&(?:nbsp|ensp|emsp|thinsp|#0*160|#x0*a0);/i', ' ', $alias);
         $alias = html_entity_decode($alias, ENT_QUOTES | ENT_HTML5, $charset); // decode &amp;, &lt;, etc.

@@ -205,7 +205,7 @@
     $ph['OnlineInfo'] = $html;
 
     $ph['theme'] = $modx->getConfig('manager_theme');
-    $ph['site_name'] = entities($modx->getConfig('site_name'), $modx->getConfig('modx_charset', 'UTF-8'));
+    $ph['site_name'] = entities($modx->getConfig('site_name'));
     $ph['home'] = $_lang['home'];
     $ph['logo_slogan'] = $_lang['logo_slogan'];
     $ph['welcome_title'] = $_lang['welcome_title'];

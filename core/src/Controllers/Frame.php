@@ -98,13 +98,6 @@ class Frame extends AbstractController implements ManagerTheme\PageControllerInt
             'type8' => $this->managerTheme->getLexicon('lock_element_type_8'),
         ];
 
-        foreach ($unlockTranslations as $key => $value) {
-            $unlockTranslations[$key] = iconv(
-                $this->managerTheme->getCore()->getConfig('modx_charset'),
-                'utf-8',
-                $value
-            );
-        }
         $this->parameters['unlockTranslations'] = $unlockTranslations;
 
         $user = $this->managerTheme->getCore()->getUserInfo($this->managerTheme->getCore()->getLoginUserID('mgr'));
