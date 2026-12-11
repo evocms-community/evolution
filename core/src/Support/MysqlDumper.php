@@ -99,7 +99,7 @@ class MysqlDumper implements MysqlDumperInterface
 
         // Set header
         $output = "#{$lf}";
-        $output .= "# " . addslashes($modx->getPhpCompat()->entities($modx->getConfig('site_name'))) . " Database Dump{$lf}";
+        $output .= "# " . addslashes(entities($modx->getConfig('site_name'), $modx->getConfig('modx_charset', 'UTF-8'))) . " Database Dump{$lf}";
         $output .= "# Evolution CMS Version:{$version['version']}{$lf}";
         $output .= "# {$lf}";
         $output .= "# Host: {$this->database_server}{$lf}";

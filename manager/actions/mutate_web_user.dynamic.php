@@ -373,14 +373,14 @@ foreach ($roles->get()->toArray() as $row) {
                     <?php if (!empty($userdata['id'])) {?>
                         <tr id="showname" style="display: <?php echo ($modx->getManagerApi()->action == '88' && (!isset($usernamedata['oldusername']) || $usernamedata['oldusername'] == $usernamedata['username'])) ? $displayStyle : 'none'; ?> ">
                             <td><?php echo $_lang['username']; ?>:</td>
-                            <td><i class="<?php echo $_style["icon_web_user"] ?>"></i>&nbsp;<b><?php echo $modx->getPhpCompat()->htmlspecialchars(!empty($usernamedata['oldusername']) ? $usernamedata['oldusername'] : $usernamedata['username']); ?></b> - <span class="comment"><a href="javascript:;" onClick="changeName();return false;"><?php echo $_lang["change_name"]; ?></a></span>
-                                <input type="hidden" name="oldusername" value="<?php echo $modx->getPhpCompat()->htmlspecialchars(!empty($usernamedata['oldusername']) ? $usernamedata['oldusername'] : $usernamedata['username']); ?>" />
+                            <td><i class="<?php echo $_style["icon_web_user"] ?>"></i>&nbsp;<b><?php echo e(!empty($usernamedata['oldusername']) ? $usernamedata['oldusername'] : $usernamedata['username']); ?></b> - <span class="comment"><a href="javascript:;" onClick="changeName();return false;"><?php echo $_lang["change_name"]; ?></a></span>
+                                <input type="hidden" name="oldusername" value="<?php echo e(!empty($usernamedata['oldusername']) ? $usernamedata['oldusername'] : $usernamedata['username']); ?>" />
                             </td>
                         </tr>
                     <?php }?>
                     <tr id="editname" style="display:<?php echo $modx->getManagerApi()->action == '87' || (isset($usernamedata['oldusername']) && $usernamedata['oldusername'] != $usernamedata['username']) ? $displayStyle : 'none'; ?>">
                         <td><?php echo $_lang['username']; ?>:</td>
-                        <td><input type="text" name="newusername" class="inputBox" value="<?php echo $modx->getPhpCompat()->htmlspecialchars(isset($_POST['newusername']) ? $_POST['newusername'] : $usernamedata['username']); ?>" onChange='documentDirty=true;' maxlength="100" /></td>
+                        <td><input type="text" name="newusername" class="inputBox" value="<?php echo e(isset($_POST['newusername']) ? $_POST['newusername'] : $usernamedata['username']); ?>" onChange='documentDirty=true;' maxlength="100" /></td>
                     </tr>
                     <tr>
                         <td><?php echo $modx->getManagerApi()->action == '87' ? $_lang['password'] . ":" : $_lang['change_password_new'] . ":"; ?></td>
@@ -418,25 +418,25 @@ foreach ($roles->get()->toArray() as $row) {
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_full_name']; ?>:</td>
-                        <td><input type="text" name="fullname" class="inputBox" value="<?php echo $modx->getPhpCompat()->htmlspecialchars(isset($_POST['fullname']) ? $_POST['fullname'] : $userdata['fullname']); ?>" onChange="documentDirty=true;" /></td>
+                        <td><input type="text" name="fullname" class="inputBox" value="<?php echo e(isset($_POST['fullname']) ? $_POST['fullname'] : $userdata['fullname']); ?>" onChange="documentDirty=true;" /></td>
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_first_name']; ?>:</td>
-                        <td><input type="text" name="first_name" class="inputBox" value="<?php echo $modx->getPhpCompat()->htmlspecialchars($userdata['first_name']); ?>" onChange="documentDirty=true;" /></td>
+                        <td><input type="text" name="first_name" class="inputBox" value="<?php echo e($userdata['first_name']); ?>" onChange="documentDirty=true;" /></td>
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_middle_name']; ?>:</td>
-                        <td><input type="text" name="middle_name" class="inputBox" value="<?php echo $modx->getPhpCompat()->htmlspecialchars($userdata['middle_name']); ?>" onChange="documentDirty=true;" /></td>
+                        <td><input type="text" name="middle_name" class="inputBox" value="<?php echo e($userdata['middle_name']); ?>" onChange="documentDirty=true;" /></td>
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_last_name']; ?>:</td>
-                        <td><input type="text" name="last_name" class="inputBox" value="<?php echo $modx->getPhpCompat()->htmlspecialchars($userdata['last_name']); ?>" onChange="documentDirty=true;" /></td>
+                        <td><input type="text" name="last_name" class="inputBox" value="<?php echo e($userdata['last_name']); ?>" onChange="documentDirty=true;" /></td>
                     </tr>
 
                     <tr>
                         <td><?php echo $_lang['user_email']; ?>:</td>
                         <td><input type="text" name="email" class="inputBox" value="<?php echo isset($_POST['email']) ? $_POST['email'] : $userdata['email']; ?>" onChange="documentDirty=true;" />
-                            <input type="hidden" name="oldemail" value="<?php echo $modx->getPhpCompat()->htmlspecialchars(!empty($userdata['oldemail']) ? $userdata['oldemail'] : $userdata['email']); ?>" /></td>
+                            <input type="hidden" name="oldemail" value="<?php echo e(!empty($userdata['oldemail']) ? $userdata['oldemail'] : $userdata['email']); ?>" /></td>
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_phone']; ?>:</td>
@@ -452,11 +452,11 @@ foreach ($roles->get()->toArray() as $row) {
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_street']; ?>:</td>
-                        <td><input type="text" name="street" class="inputBox" value="<?php echo $modx->getPhpCompat()->htmlspecialchars($userdata['street']); ?>" onChange="documentDirty=true;" /></td>
+                        <td><input type="text" name="street" class="inputBox" value="<?php echo e($userdata['street']); ?>" onChange="documentDirty=true;" /></td>
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_city']; ?>:</td>
-                        <td><input type="text" name="city" class="inputBox" value="<?php echo $modx->getPhpCompat()->htmlspecialchars($userdata['city']); ?>" onChange="documentDirty=true;" /></td>
+                        <td><input type="text" name="city" class="inputBox" value="<?php echo e($userdata['city']); ?>" onChange="documentDirty=true;" /></td>
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_state']; ?>:</td>
@@ -496,7 +496,7 @@ foreach ($_country_lang as $key => $country) {
                     </tr>
                     <tr>
                         <td><?php echo $_lang['comment']; ?>:</td>
-                        <td><textarea type="text" name="comment" class="inputBox" rows="5" onChange="documentDirty=true;"><?php echo $modx->getPhpCompat()->htmlspecialchars(isset($_POST['comment']) ? $_POST['comment'] : $userdata['comment']); ?></textarea></td>
+                        <td><textarea type="text" name="comment" class="inputBox" rows="5" onChange="documentDirty=true;"><?php echo e(isset($_POST['comment']) ? $_POST['comment'] : $userdata['comment']); ?></textarea></td>
                     </tr>
                     <tr>
                         <td><?php echo $_lang['user_verification']; ?>:</td>
@@ -958,7 +958,7 @@ foreach (glob("media/browser/*", GLOB_ONLYDIR) as $dir) {
                     </tr>
                     <tr>
                         <td><?php echo $_lang["filemanager_path_title"] ?></td>
-                        <td><input onChange="documentDirty=true;" type='text' maxlength='255' style="width: 300px;" name="filemanager_path" value="<?php echo $modx->getPhpCompat()->htmlspecialchars(isset($usersettings['filemanager_path']) ? $usersettings['filemanager_path'] : ""); ?>"></td>
+                        <td><input onChange="documentDirty=true;" type='text' maxlength='255' style="width: 300px;" name="filemanager_path" value="<?php echo e(isset($usersettings['filemanager_path']) ? $usersettings['filemanager_path'] : ""); ?>"></td>
                     </tr>
                     <tr>
                         <td>&nbsp;</td>
@@ -1088,9 +1088,9 @@ if (isset($_POST['photo']) && is_scalar($_POST['photo'])) {
 }
 ?>
                 <div class='comment'><?php echo $_lang["user_photo_message"] ?></div>
-                <input type="text" id="photo" name="photo" value="<?php echo $modx->getPhpCompat()->htmlspecialchars(isset($_POST['photo']) ? $_POST['photo'] : $userdata['photo']); ?>"  onchange="documentDirty=true;" /><input type="button" value="<?php echo ManagerTheme::getLexicon('insert') ?>" onclick="BrowseServer('photo')" />
+                <input type="text" id="photo" name="photo" value="<?php echo e(isset($_POST['photo']) ? $_POST['photo'] : $userdata['photo']); ?>"  onchange="documentDirty=true;" /><input type="button" value="<?php echo ManagerTheme::getLexicon('insert') ?>" onclick="BrowseServer('photo')" />
                 <div class="col-12" style="padding-left: 0px;">
-                    <div id="image_for_photo" class="image_for_field" data-image="<?php echo $modx->getPhpCompat()->htmlspecialchars($out); ?>" onclick="BrowseServer('photo')" style="background-image: url('<?php echo $modx->getPhpCompat()->htmlspecialchars($out) ?>');"></div>
+                    <div id="image_for_photo" class="image_for_field" data-image="<?php echo e($out); ?>" onclick="BrowseServer('photo')" style="background-image: url('<?php echo e($out) ?>');"></div>
                     <script>document.getElementById('photo').addEventListener('change', evoRenderTvImageCheck, false);</script>
                 </div>
             </div>

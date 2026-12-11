@@ -198,7 +198,7 @@ if (!function_exists('makeHTML')) {
             $title .= '[+lf+]' . $_lang['resource_opt_richtext'] . ': ' . ($row['richtext'] == 0 ? $_lang['no'] : $_lang['yes']);
             $title .= '[+lf+]' . $_lang['page_data_searchable'] . ': ' . ($row['searchable'] == 0 ? $_lang['no'] : $_lang['yes']);
             $title .= '[+lf+]' . $_lang['page_data_cacheable'] . ': ' . ($row['cacheable'] == 0 ? $_lang['no'] : $_lang['yes']);
-            $title = $modx->getPhpCompat()->htmlspecialchars($title);
+            $title = e($title);
             $title = str_replace('[+lf+]', ' &#13;', $title);   // replace line-breaks with empty space as fall-back
 
             $data = array(
@@ -583,11 +583,11 @@ if (!function_exists('getNodeTitle')) {
             default:
                 $nodetitle = $row['pagetitle'];
         }
-        $nodetitle = $modx->getPhpCompat()->htmlspecialchars(str_replace(array(
+        $nodetitle = e(str_replace(array(
             "\r\n",
             "\n",
             "\r"
-        ), ' ', $nodetitle), ENT_COMPAT);
+        ), ' ', $nodetitle));
 
         return $nodetitle;
     }

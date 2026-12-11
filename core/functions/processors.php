@@ -431,7 +431,7 @@ if (!function_exists('sendMailMessageForUser')) {
         // replace placeholders
         $message = str_replace(
             array('[+uid+]', '[+pwd+]', '[+ufn+]', '[+sname+]', '[+saddr+]', '[+semail+]', '[+surl+]', '[+u_first_name+]', '[+u_last_name+]', '[+u_middle_name+]')
-            , array($uid, $pwd, $ufn, $modx->getPhpCompat()->entities($modx->getConfig('site_name')), $emailsender, $emailsender, $url, $first_name, $last_name, $middle_name)
+            , array($uid, $pwd, $ufn, entities($modx->getConfig('site_name'), $modx->getConfig('modx_charset', 'UTF-8')), $emailsender, $emailsender, $url, $first_name, $last_name, $middle_name)
             , $message
         );
 

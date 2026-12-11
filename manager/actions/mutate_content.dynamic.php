@@ -868,7 +868,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                                                     $htmlContent = get_by_key($content, 'content', '', 'is_scalar');
                                                     ?>
                                                     <div class="section-editor clearfix">
-                                                        <textarea id="ta" name="ta" onchange="documentDirty=true;"><?= $modx->getPhpCompat()->htmlspecialchars($htmlContent) ?></textarea>
+                                                        <textarea id="ta" name="ta" onchange="documentDirty=true;"><?= e($htmlContent) ?></textarea>
                                                     </div>
                                                     <?php
                                                     // Richtext-[*content*]
@@ -881,7 +881,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                                                         ]
                                                     ];
                                                 } else {
-                                                    echo "\t" . '<div><textarea class="phptextarea" id="ta" name="ta" rows="20" wrap="soft" onchange="documentDirty=true;">', $modx->getPhpCompat()->htmlspecialchars(get_by_key($content, 'content', '')), '</textarea></div>' . "\n";
+                                                    echo "\t" . '<div><textarea class="phptextarea" id="ta" name="ta" rows="20" wrap="soft" onchange="documentDirty=true;">', e(get_by_key($content, 'content', '')), '</textarea></div>' . "\n";
                                                 }
                                                 ?>
                                             </div>
