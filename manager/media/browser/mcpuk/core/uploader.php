@@ -122,6 +122,8 @@ class uploader
 
     protected $modx = null;
 
+    protected $fileApi;
+
     /** Magic method which allows read-only access to protected or private class properties
      * @param string $property
      * @return mixed
@@ -208,6 +210,11 @@ class uploader
         )
             ? $this->get['type'] : $firstType;
 
+        if (isset($this->get['type']) && !isset($this->types[$this->get['type']])) {
+            throw new \EvolutionCMS\Services\ManagerFiles\FileException('FORBIDDEN', 'Неизвестный тип файлов.', 403);
+        }
+        $this->type = ['image' => 'images', 'file' => 'files'][$this->type] ?? $this->type;
+
         // LOAD TYPE DIRECTORY SPECIFIC CONFIGURATION IF EXISTS
         if (is_array($this->types[$this->type])) {
             foreach ($this->types[$this->type] as $key => $val)
@@ -263,8 +270,7 @@ class uploader
             $this->typeDir = "{$this->config['uploadDir']}/{$this->type}";
             $this->typeURL = "{$this->config['uploadURL']}/{$this->type}";
         }
-        if (!is_dir($this->config['uploadDir']))
-            @mkdir($this->config['uploadDir'], $this->config['dirPerms']);
+        $this->fileApi = \EvolutionCMS\Services\ManagerFiles::browser($this->config, $this->type, $this->modx);
 
         // HOST APPLICATIONS INIT
         if (isset($this->get['CKEditorFuncNum']))
