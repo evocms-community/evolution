@@ -1310,9 +1310,6 @@ $_lang["enable_filter_title"] = 'Увімкнути фільтри';
 $_lang["enable_filter_message"] = 'Фільтри дозволяють управляти вихідними даними, перетворюючи їх прямо в тезі усередині шаблону. Аналог PHx. <a href="https://github.com/modxcms/evolution/issues/623" target="ext_help">Більше інформації</a>'; // todo: change link to documentation
 $_lang["enable_filter_phx_warning"] = 'Коли плагін PHx включений, вбудовані фільтри відключені за замовчуванням';
 
-$_lang["enable_at_syntax_title"] = 'Увімкнути &lt;@SYNTAX&gt;';
-$_lang["enable_at_syntax_message"] = '&lt;@SYNTAX&gt;(не рекомендуються до використання). Додає підтримку умовних операторів прямо в HTML коді';
-
 $_lang["bkmgr_alert_mkdir"] = 'Файл не може бути створений. Перевірте права на теку assets/backup';
 $_lang["bkmgr_restore_msg"] = '<p>Сайт може бути відновлений за допомогою файлу SQL. </p>';
 $_lang["bkmgr_restore_title"] = 'Відновити';

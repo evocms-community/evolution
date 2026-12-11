@@ -13,6 +13,10 @@ class SystemSettingsTableSeeder extends Seeder
      */
     public function run()
     {
+        \DB::table('system_settings')
+            ->where('setting_name', '=', 'enable_at_syntax')
+            ->delete();
+
         $res = \DB::table('system_settings')
             ->where('setting_name', '=', 'aliaslistingfolder')
             ->orWhere('setting_name', '=', 'full_aliaslisting')

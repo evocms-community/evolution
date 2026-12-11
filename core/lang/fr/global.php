@@ -1291,9 +1291,6 @@ $_lang["enable_filter_title"] = 'Activer les filtres';
 $_lang["enable_filter_message"] = 'Les filtres vous permettent de manipuler la manière dont les données sont présentées ou analysées dans une balise. Ils vous permettent de modifier les valeurs depuis l\'intérieur de vos modèles. Ceci est analogue à PHx. <a href="https://github.com/modxcms/evolution/issues/623" target="ext_help">Plus d\'informations</a>'; // todo: change link to documentation
 $_lang["enable_filter_phx_warning"] = 'Lorsque pHx plug-in activé, les filtres intégrés sont désactivés par défaut';
 
-$_lang["enable_at_syntax_title"] = 'Activer &lt;@SYNTAX&gt;';
-$_lang["enable_at_syntax_message"] = '&lt;@SYNTAX&gt;(atmark syntax) est une syntaxe de modèle simple et légère. Ceci est conçu pour prendre en compte la coexistence avec les balises HTML et les chaînes de contenu.';
-
 $_lang["bkmgr_alert_mkdir"] = 'Un fichier n\'a pu être créé dans un répertoire. Veuillez vérifier les droits de [+snapshot_path+]';
 $_lang["bkmgr_restore_msg"] = '<p>Un site peut être restauré via un fichier SQL. </p>';
 $_lang["bkmgr_restore_title"] = 'Restaurer';

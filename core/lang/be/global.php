@@ -1314,9 +1314,6 @@ $_lang["enable_filter_title"] = 'Уключыць фільтры';
 $_lang["enable_filter_message"] = 'Фільтры дазваляюць маніпуляваць спосабам прадстаўлення або разбору даных у тэгу. Яны дазваляюць змяняць значэнні ўнутры вашых шаблонаў. Гэта аналаг PHx. <a href="https://github.com/modxcms/evolution/issues/623" target="ext_help">Дадатковая інфармацыя</a>'; // todo: change link to documentation
 $_lang["enable_filter_phx_warning"] = 'Калі ўбудова PHx уключана, убудованыя фільтры адключаюцца па змаўчанні.';
 
-$_lang["enable_at_syntax_title"] = 'Уключыць <@SYNTAX>';
-$_lang["enable_at_syntax_message"] = '<@SYNTAX> (сінтаксіс atmark) - просты і лёгкі сінтаксіс для шаблонаў, прызначаны для зручнага выкарыстання разам з HTML-тэгамі і тэкставым змесцівам.';
-
 $_lang["bkmgr_alert_mkdir"] = 'Немагчыма стварыць файл у каталогу. Калі ласка, праверце дазволы на запіс у [+snapshot_path+]';
 $_lang["bkmgr_restore_msg"] = '<p>Табліцы базы дадзеных могуць быць адноўлены з дапамогай файла SQL:</p>';
 $_lang["bkmgr_restore_title"] = 'Аднавіць';

@@ -596,7 +596,6 @@ class ManagerTheme implements ManagerThemeInterface
         $this->getCore()->toPlaceholders(array_merge($this->getTemplatePlaceholders(), $placeholders));
         $content = $this->getCore()->mergePlaceholderContent($content);
         $content = $this->getCore()->mergeSettingsContent($content);
-        $content = $this->getCore()->mergeConditionalTagsContent($content);
         $content = $this->getCore()->parseDocumentSource($content);
         $content = $this->getCore()->cleanUpMODXTags($content);
         $content = $this->getCore()->parseText($content, $this->getLexicon(), '[%', '%]');

@@ -1314,9 +1314,6 @@ $_lang["enable_filter_title"] = 'Filter/Modifier aktivieren';
 $_lang["enable_filter_message"] = 'Filter ermöglichen es, Inhalte von EVO-Tags / TVs innerhalb Ihrer Templates dynamisch zu manipulieren, analog zu PHx. <a href="https://github.com/modxcms/evolution/issues/623" target="ext_help">Mehr Informationen</a>'; // todo: change link to documentation
 $_lang["enable_filter_phx_warning"] = 'Bei aktiviertem PHx-Plugin sind die nativen EVO-Filter standardmäßig deaktiviert.';
 
-$_lang["enable_at_syntax_title"] = '&lt;@SYNTAX&gt; aktivieren';
-$_lang["enable_at_syntax_message"] = '&lt;@SYNTAX&gt;(atmark syntax) ist eine simple Template-Syntax.';
-
 $_lang["bkmgr_alert_mkdir"] = 'Es konnte keine Wiederherstellungs-Datei erstellt werden. Bitte überprüfen Sie die Verzeichnis-Rechte von [+snapshot_path+]';
 $_lang["bkmgr_restore_msg"] = '<p>Einzelne Tabellen dieser Installation können mit SQL Befehlen wiederhergestellt werden.</p>';
 $_lang["bkmgr_restore_title"] = 'Wiederherstellen';

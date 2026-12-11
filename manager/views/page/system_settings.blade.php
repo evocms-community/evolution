@@ -106,7 +106,7 @@
         <script>
             function setChangesChunkProcessor(item) {
                 item = item || document.querySelector('[name="chunk_processor"]:checked');
-                document.querySelectorAll('[name="enable_at_syntax"], [name="enable_filter"]').forEach(function(el) {
+                document.querySelectorAll('[name="enable_filter"]').forEach(function(el) {
                     if (item.checked && item.value === 'DLTemplate') {
                         el.checked = !!el.value;
                         el.disabled = true;

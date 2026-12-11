@@ -1314,9 +1314,6 @@ $_lang["enable_filter_title"] = 'Filters aanzetten';
 $_lang["enable_filter_message"] = 'Filters kunt u manipuleren van de manier waarop gegevens worden gepresenteerd of geparsed in een tag. Ze laten u waarden wijzigen vanuit uw Template. Dit is gelijk aan PHx. <a href="https://github.com/modxcms/evolution/issues/623" target="ext_help">Meer info</a>'; // todo: change link to documentation
 $_lang["enable_filter_phx_warning"] = 'Wanneer de PHx plugin is ingeschakeld staan de ingebouwde filters standaard uitgeschakeld';
 
-$_lang["enable_at_syntax_title"] = '&lt;@SYNTAX&gt; aanzetten';
-$_lang["enable_at_syntax_message"] = '&lt;@SYNTAX&gt; is een eenvoudig en lichtgewicht. Dit is ontworpen om mede-existentie met HTML-tags en inhoudstrings te overwegen.';
-
 $_lang["bkmgr_alert_mkdir"] = 'Een bestand kan niet worden gemaakt in een directory. Kijk wat de toestemming (permission) is van [+snapshot_path+]';
 $_lang["bkmgr_restore_msg"] = '<p>Een website kan worden hersteld door het gebruik van een SQL bestand.</p>';
 $_lang["bkmgr_restore_title"] = 'Herstellen';

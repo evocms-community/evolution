@@ -1188,11 +1188,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function mergeDocumentContent($content, $ph = false)
     {
-        if ($this->getConfig('enable_at_syntax')) {
-            if (stripos($content, '<@LITERAL>') !== false) {
-                $content = $this->escapeLiteralTagsContent($content);
-            }
-        }
         if (!Str::contains($content, '[*')) {
             return $content;
         }
@@ -1380,11 +1375,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function mergeSettingsContent($content, $ph = false)
     {
-        if ($this->getConfig('enable_at_syntax')) {
-            if (stripos($content, '<@LITERAL>') !== false) {
-                $content = $this->escapeLiteralTagsContent($content);
-            }
-        }
         if (!Str::contains($content, '[(')) {
             return $content;
         }
@@ -1440,14 +1430,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function mergeChunkContent($content, $ph = false)
     {
-        if ($this->getConfig('enable_at_syntax')) {
-            if (Str::contains($content, '{{ ')) {
-                $content = str_replace(array('{{ ', ' }}'), array('\{\{ ', ' \}\}'), $content);
-            }
-            if (stripos($content, '<@LITERAL>') !== false) {
-                $content = $this->escapeLiteralTagsContent($content);
-            }
-        }
         if (!Str::contains($content, '{{')) {
             return $content;
         }
@@ -1477,11 +1459,8 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
                 continue;
             }
 
-            $value = $this->parseText($value, $params); // parse local scope placeholers for ConditionalTags
+            $value = $this->parseText($value, $params); // parse local scope placeholers
             $value = $this->mergePlaceholderContent($value, $params); // parse page global placeholers
-            if ($this->getConfig('enable_at_syntax')) {
-                $value = $this->mergeConditionalTagsContent($value);
-            }
             $value = $this->mergeDocumentContent($value);
             $value = $this->mergeSettingsContent($value);
             $value = $this->mergeChunkContent($value);
@@ -1511,21 +1490,12 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public function mergePlaceholderContent($content, $ph = false)
     {
 
-        if ($this->getConfig('enable_at_syntax')) {
-            if (stripos($content, '<@LITERAL>') !== false) {
-                $content = $this->escapeLiteralTagsContent($content);
-            }
-        }
         if (!Str::contains($content, '[+')) {
             return $content;
         }
 
         if (empty($ph)) {
             $ph = $this->placeholders;
-        }
-
-        if ($this->getConfig('enable_at_syntax')) {
-            $content = $this->mergeConditionalTagsContent($content);
         }
 
         $content = $this->mergeDocumentContent($content);
@@ -1554,246 +1524,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
                 $content = str_replace($s, $value, $content);
             } elseif ($this->debug) {
                 $this->addLog('mergePlaceholderContent parse error', $_SERVER['REQUEST_URI'] . $s, 2);
-            }
-        }
-
-        return $content;
-    }
-
-    /**
-     * @param $content
-     * @param string $iftag
-     * @param string $elseiftag
-     * @param string $elsetag
-     * @param string $endiftag
-     * @return mixed|string
-     */
-    public function mergeConditionalTagsContent(
-        $content,
-        $iftag = '<@IF:',
-        $elseiftag = '<@ELSEIF:',
-        $elsetag = '<@ELSE>',
-        $endiftag = '<@ENDIF>'
-    ) {
-        if (Str::contains($content, '@IF')) {
-            $content = $this->_prepareCTag($content, $iftag, $elseiftag, $elsetag, $endiftag);
-        }
-
-        if (!Str::contains($content, $iftag)) {
-            return $content;
-        }
-
-        $sp = '#' . md5('ConditionalTags' . $_SERVER['REQUEST_TIME']) . '#';
-        $content = str_replace(array('<?php', '<?=', '<?', '?>'), array("{$sp}b", "{$sp}p", "{$sp}s", "{$sp}e"), $content);
-
-        $pieces = explode('<@IF:', $content);
-        foreach ($pieces as $i => $split) {
-            if ($i === 0) {
-                $content = $split;
-                continue;
-            }
-            [$cmd, $text] = explode('>', $split, 2);
-            $cmd = str_replace("'", "\'", $cmd);
-            $content .= "<?php if(\$this->_parseCTagCMD('" . $cmd . "')): ?>";
-            $content .= $text;
-        }
-        $pieces = explode('<@ELSEIF:', $content);
-        foreach ($pieces as $i => $split) {
-            if ($i === 0) {
-                $content = $split;
-                continue;
-            }
-            [$cmd, $text] = explode('>', $split, 2);
-            $cmd = str_replace("'", "\'", $cmd);
-            $content .= "<?php elseif(\$this->_parseCTagCMD('" . $cmd . "')): ?>";
-            $content .= $text;
-        }
-
-        $content = str_replace(array('<@ELSE>', '<@ENDIF>'), array('<?php else:?>', '<?php endif;?>'), $content);
-        ob_start();
-        eval('?>' . $content);
-        $content = ob_get_clean();
-        $content = str_replace(array("{$sp}b", "{$sp}p", "{$sp}s", "{$sp}e"), array('<?php', '<?=', '<?', '?>'), $content);
-
-        return $content;
-    }
-
-    /**
-     * @param $content
-     * @param string $iftag
-     * @param string $elseiftag
-     * @param string $elsetag
-     * @param string $endiftag
-     * @return mixed
-     */
-    public function _prepareCTag(
-        $content,
-        $iftag = '<@IF:',
-        $elseiftag = '<@ELSEIF:',
-        $elsetag = '<@ELSE>',
-        $endiftag = '<@ENDIF>'
-    ) {
-        if (Str::contains($content, '<!--@IF ')) {
-            $content = str_replace('<!--@IF ', $iftag, $content);
-        } // for jp
-        if (Str::contains($content, '<!--@IF:')) {
-            $content = str_replace('<!--@IF:', $iftag, $content);
-        }
-        if (!Str::contains($content, $iftag)) {
-            return $content;
-        }
-        if (Str::contains($content, '<!--@ELSEIF:')) {
-            $content = str_replace('<!--@ELSEIF:', $elseiftag, $content);
-        } // for jp
-        if (Str::contains($content, '<!--@ELSE-->')) {
-            $content = str_replace('<!--@ELSE-->', $elsetag, $content);
-        } // for jp
-        if (Str::contains($content, '<!--@ENDIF-->')) {
-            $content = str_replace('<!--@ENDIF-->', $endiftag, $content);
-        } // for jp
-        if (Str::contains($content, '<@ENDIF-->')) {
-            $content = str_replace('<@ENDIF-->', $endiftag, $content);
-        }
-        $tags = array($iftag, $elseiftag, $elsetag, $endiftag);
-        $content = str_ireplace($tags, $tags, $content); // Change to capital letters
-
-        return $content;
-    }
-
-    /**
-     * @return string
-     */
-    public function getSystemCacheKey(): string
-    {
-        return $this->systemCacheKey;
-    }
-
-    /**
-     * @param  string  $systemCacheKey
-     */
-    public function setSystemCacheKey(string $systemCacheKey): void
-    {
-        $this->systemCacheKey = $systemCacheKey;
-    }
-
-    /**
-     * @param $cmd
-     * @return mixed|string
-     */
-    private function _parseCTagCMD($cmd)
-    {
-        $cmd = trim($cmd);
-        $reverse = strpos($cmd, '!') === 0 ? true : false;
-        if ($reverse) {
-            $cmd = ltrim($cmd, '!');
-        }
-        if (Str::contains($cmd, '[!')) {
-            $cmd = str_replace(array('[!', '!]'), array('[[', ']]'), $cmd);
-        }
-        $safe = 0;
-        while ($safe < 20) {
-            $bt = md5($cmd);
-            if (Str::contains($cmd, '[*')) {
-                $cmd = $this->mergeDocumentContent($cmd);
-            }
-            if (Str::contains($cmd, '[(')) {
-                $cmd = $this->mergeSettingsContent($cmd);
-            }
-            if (Str::contains($cmd, '{{')) {
-                $cmd = $this->mergeChunkContent($cmd);
-            }
-            if (Str::contains($cmd, '[[')) {
-                $cmd = $this->evalSnippets($cmd);
-            }
-            if (Str::contains($cmd, '[+') && !Str::contains($cmd, '[[')) {
-                $cmd = $this->mergePlaceholderContent($cmd);
-            }
-            if ($bt === md5($cmd)) {
-                break;
-            }
-            $safe++;
-        }
-        $cmd = ltrim($cmd);
-        $cmd = rtrim($cmd, '-');
-        $cmd = str_ireplace(array(' and ', ' or '), array('&&', '||'), $cmd);
-
-        if (!preg_match('@^\d*$@', $cmd) && preg_match('@^[0-9<= \-\+\*/\(\)%!&|]*$@', $cmd)) {
-            $cmd = eval("return {$cmd};");
-        } else {
-            $_ = explode(',', '[*,[(,{{,[[,[!,[+');
-            foreach ($_ as $left) {
-                if (Str::contains($cmd, $left)) {
-                    $cmd = 0;
-                    break;
-                }
-            }
-        }
-        $cmd = trim($cmd);
-        if (!preg_match('@^\d+$@', $cmd)) {
-            $cmd = empty($cmd) ? 0 : 1;
-        } elseif ($cmd <= 0) {
-            $cmd = 0;
-        }
-
-        if ($reverse) {
-            $cmd = !$cmd;
-        }
-
-        return $cmd;
-    }
-
-    /**
-     * Remove Comment-Tags from output like <!--@- Comment -@-->
-     * @param $content
-     * @param string $left
-     * @param string $right
-     * @return mixed
-     */
-    public function ignoreCommentedTagsContent($content, $left = '<!--@-', $right = '-@-->')
-    {
-        if (!Str::contains($content, $left)) {
-            return $content;
-        }
-
-        $matches = $this->getTagsFromContent($content, $left, $right);
-        if (!empty($matches)) {
-            foreach ($matches[0] as $i => $v) {
-                $addBreakMatches[$i] = $v . "\n";
-            }
-            $content = str_replace($addBreakMatches, '', $content);
-            if (Str::contains($content, $left)) {
-                $content = str_replace($matches[0], '', $content);
-            }
-        }
-
-        return $content;
-    }
-
-    /**
-     * @param $content
-     * @param string $left
-     * @param string $right
-     * @return mixed
-     */
-    public function escapeLiteralTagsContent($content, $left = '<@LITERAL>', $right = '<@ENDLITERAL>')
-    {
-        if (stripos($content, $left) === false) {
-            return $content;
-        }
-
-        $matches = $this->getTagsFromContent($content, $left, $right);
-        if (empty($matches)) {
-            return $content;
-        }
-
-        [$sTags, $rTags] = $this->getTagsForEscape();
-        foreach ($matches[1] as $i => $v) {
-            $v = str_ireplace($sTags, $rTags, $v);
-            $s = &$matches[0][$i];
-            if (Str::contains($content, $s)) {
-                $content = str_replace($s, $v, $content);
-            } elseif ($this->debug) {
-                $this->addLog('ignoreCommentedTagsContent parse error', $_SERVER['REQUEST_URI'] . $s, 2);
             }
         }
 
@@ -2617,11 +2347,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $this->documentOutput = $source; // store source code so plugins can
             $this->invokeEvent('OnParseDocument'); // work on it via $modx->documentOutput
             $source = $this->documentOutput;
-
-            if ($this->getConfig('enable_at_syntax')) {
-                $source = $this->ignoreCommentedTagsContent($source);
-                $source = $this->mergeConditionalTagsContent($source);
-            }
 
             $source = $this->mergeSettingsContent($source);
             $source = $this->mergeDocumentContent($source);
@@ -4429,12 +4154,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     {
         if (empty($ph) || empty($tpl)) {
             return $tpl;
-        }
-
-        if ($this->getConfig('enable_at_syntax')) {
-            if (stripos($tpl, '<@LITERAL>') !== false) {
-                $tpl = $this->escapeLiteralTagsContent($tpl);
-            }
         }
 
         $matches = $this->getTagsFromContent($tpl, $left, $right);

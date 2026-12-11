@@ -1357,9 +1357,6 @@ $_lang["enable_filter_title"] = 'Habilitar los filtros';
 $_lang["enable_filter_message"] = 'Los filtros le permiten manipular la forma en que se presentan o analizan los datos en una etiqueta. Le permiten modificar valores dentro de sus plantillas. Esto es análogo a PHx. <a href="https://github.com/modxcms/evolution/issues/623" target="ext_help">Más información</a>'; // todo: change link to documentation
 $_lang["enable_filter_phx_warning"] = 'Cuando está habilitada PHx plugin, incorporado en los filtros están desactivados por defecto. Cuando la extensión (plugin) PHx está habilitado los filtros integrados serán deshabilitados por el defecto';
 
-$_lang["enable_at_syntax_title"] = 'Habilitar @SYNTAX';
-$_lang["enable_at_syntax_message"] = '@SYNTAX (sintaxis con @) es una sintaxis de plantilla simple y ligera. Esto está diseñado para considerar la coexistencia con etiquetas HTML y cadenas de contenido.';
-
 $_lang["bkmgr_alert_mkdir"] = 'No se puede crear un archivo en un directorio. Verifique el permiso de [+snapshot_path+]';
 $_lang["bkmgr_restore_msg"] = '<p>Las tablas de la base de datos podrían ser restauradas por SQL</p>';
 $_lang["bkmgr_restore_title"] = 'Restaurar';
