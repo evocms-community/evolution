@@ -1352,9 +1352,6 @@ $_lang["resource_opt_alvisibled_help"] = 'L\'alias de ce document sera utilisé 
 $_lang['resource_opt_is_published'] = 'Publié';
 
 $_lang["enable_cache_title"] = 'Mise en cache des documents';
-$_lang["disable_chunk_cache_title"] = 'Désactiver la mise en cache des chunks';
-$_lang["disable_snippet_cache_title"] = 'Désactiver la mise en cache des snippets';
-$_lang["disable_plugins_cache_title"] = 'Désactiver la mise en cache des plugins';
 $_lang["disabled_at_login"] = 'Désactivé à la connexion';
 
 $_lang["cache_type_title"] = 'Type de cache des documents';

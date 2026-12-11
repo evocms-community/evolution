@@ -1383,9 +1383,6 @@ $_lang["resource_opt_alvisibled_help"] = 'L\'alias di questa risora è inserito 
 $_lang['resource_opt_is_published'] = 'Published';
 
 $_lang["enable_cache_title"] = 'Cache delle risorse';
-$_lang["disable_chunk_cache_title"] = 'Disabilita il caching dei Chunk';
-$_lang["disable_snippet_cache_title"] = 'Disabilita il caching degli Snippet';
-$_lang["disable_plugins_cache_title"] = 'Disabilita il caching dei Plugins';
 $_lang["disabled_at_login"] = 'Disabilitato all\'accesso';
 
 $_lang["cache_type_title"] = 'Tipologia della cache dei documenti:';

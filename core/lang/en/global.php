@@ -1374,9 +1374,6 @@ $_lang["resource_opt_alvisibled_help"] = 'The alias of this Resource is inserted
 $_lang['resource_opt_is_published'] = 'Published';
 
 $_lang["enable_cache_title"] = 'Document caching';
-$_lang["disable_chunk_cache_title"] = 'Disable chunk caching';
-$_lang["disable_snippet_cache_title"] = 'Disable snippet caching';
-$_lang["disable_plugins_cache_title"] = 'Disable plugins caching';
 $_lang["disabled_at_login"] = 'Disabled at login';
 
 $_lang["cache_type_title"] = 'Document caching type';

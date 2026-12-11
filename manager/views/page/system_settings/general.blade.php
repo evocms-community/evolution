@@ -375,51 +375,6 @@
         <div class="split my-1"></div>
 
         @include('manager::form.radio', [
-            'name' => 'disable_chunk_cache',
-            'label' => __('global.disable_chunk_cache_title'),
-            'small' => '[(disable_chunk_cache)]',
-            'value' => $settings['disable_chunk_cache'] ?? 0,
-            'options' => [
-                1 => __('global.yes'),
-                0 => __('global.no'),
-            ],
-            'comment' => (isset($disabledSettings['disable_chunk_cache']) ? __('global.setting_from_file') . '<br>' : ''),
-            'disabled' => $disabledSettings['disable_chunk_cache'] ?? null
-        ])
-
-        <div class="split my-1"></div>
-
-        @include('manager::form.radio', [
-            'name' => 'disable_snippet_cache',
-            'label' => __('global.disable_snippet_cache_title'),
-            'small' => '[(disable_snippet_cache)]',
-            'value' => $settings['disable_snippet_cache'] ?? 0,
-            'options' => [
-                1 => __('global.yes'),
-                0 => __('global.no'),
-            ],
-            'comment' => (isset($disabledSettings['disable_snippet_cache']) ? __('global.setting_from_file') . '<br>' : ''),
-            'disabled' => $disabledSettings['disable_snippet_cache'] ?? null
-        ])
-
-        <div class="split my-1"></div>
-
-        @include('manager::form.radio', [
-            'name' => 'disable_plugins_cache',
-            'label' => __('global.disable_plugins_cache_title'),
-            'small' => '[(disable_plugins_cache)]',
-            'value' => $settings['disable_plugins_cache'] ?? 0,
-            'options' => [
-                1 => __('global.yes'),
-                0 => __('global.no'),
-            ],
-            'comment' => (isset($disabledSettings['disable_plugins_cache']) ? __('global.setting_from_file') . '<br>' : ''),
-            'disabled' => $disabledSettings['disable_plugins_cache'] ?? null
-        ])
-
-        <div class="split my-1"></div>
-
-        @include('manager::form.radio', [
             'name' => 'cache_type',
             'label' => __('global.cache_type_title'),
             'small' => '[(cache_type)]',

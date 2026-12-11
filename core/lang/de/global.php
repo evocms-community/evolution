@@ -1375,9 +1375,6 @@ $_lang["resource_opt_alvisibled_help"] = 'Den Alias dieser Ressource im generier
 $_lang['resource_opt_is_published'] = 'Veröffentlicht';
 
 $_lang["enable_cache_title"] = 'Ressourcen-Cache';
-$_lang["disable_chunk_cache_title"] = 'Chunk-Caching deaktivieren';
-$_lang["disable_snippet_cache_title"] = 'Snippet-Caching deaktivieren';
-$_lang["disable_plugins_cache_title"] = 'Plugin-Caching deaktivieren';
 $_lang["disabled_at_login"] = 'Deaktiviert wenn eingeloggt';
 
 $_lang["cache_type_title"] = 'Ressourcen-Cache';

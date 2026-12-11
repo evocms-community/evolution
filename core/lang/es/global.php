@@ -1419,9 +1419,6 @@ $_lang["resource_opt_alvisibled_help"] = 'El alias de este recurso se insertará
 $_lang['resource_opt_is_published'] = 'Oublicado';
 
 $_lang["enable_cache_title"] = 'Caché de recursos';
-$_lang["disable_chunk_cache_title"] = 'Deshabilitar el caché de trozos (chunks)';
-$_lang["disable_snippet_cache_title"] = 'Deshabilitar el caché de fragmentos (snippets)';
-$_lang["disable_plugins_cache_title"] = 'Dehabilitar el caché de extensiónes (plugins)';
 $_lang["disabled_at_login"] = 'Deshabilitado al iniciar sesión';
 
 $_lang["cache_type_title"] = 'Tipo de caché de recursos';
