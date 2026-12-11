@@ -157,12 +157,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
     public $modxRTEbridge = [];
 
     /**
-     * @var Legacy\DeprecatedCore
-     * @deprecated use ->getDeprecatedCore()
-     */
-    public $old;
-
-    /**
      * @deprecated use UrlProcessor::getFacadeRoot()->documentListing
      */
     public $documentListing = [];
@@ -282,18 +276,6 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function __call($method_name, $arguments)
     {
-        $old = $this->getDeprecatedCore();
-        if (method_exists($old, $method_name)) {
-            if ($this->getConfig('error_reporting') > 99) {
-                trigger_error(
-                    'The EvolutionCMS\Core::' . $method_name . '() method is deprecated and should no longer be used. ',
-                    E_USER_DEPRECATED
-                );
-            }
-
-            return call_user_func_array([$old, $method_name], $arguments);
-        }
-
         trigger_error(
             'The EvolutionCMS\Core::' . $method_name . '() method is undefined',
             E_USER_ERROR

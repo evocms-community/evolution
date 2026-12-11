@@ -671,14 +671,6 @@ abstract class AbstractLaravel extends Container implements ApplicationContract
     /**
      * @return mixed
      */
-    public function getDeprecatedCore()
-    {
-        return $this->getService('DEPRECATED');
-    }
-
-    /**
-     * @return mixed
-     */
     public function getManagerApi()
     {
         return $this->getService('ManagerAPI');
