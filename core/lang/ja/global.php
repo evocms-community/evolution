@@ -1381,9 +1381,6 @@ $_lang["resource_opt_alvisibled_help"] = 'このリソースのエイリアス�
 $_lang['resource_opt_is_published'] = '発行完了';
 
 $_lang["enable_cache_title"] = 'リソースのキャッシュ';
-$_lang["disable_chunk_cache_title"] = 'チャンクのキャッシュを無効';
-$_lang["disable_snippet_cache_title"] = 'スニペットのキャッシュを無効';
-$_lang["disable_plugins_cache_title"] = 'プラグインのキャッシュを無効';
 $_lang["disabled_at_login"] = 'ログイン中は無効';
 
 $_lang["cache_type_title"] = 'キャッシュのタイプ';

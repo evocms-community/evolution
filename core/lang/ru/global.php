@@ -1367,9 +1367,6 @@ $_lang["resource_opt_alvisibled_help"] = 'Для участия данного �
 $_lang['resource_opt_is_published'] = 'Опубликован';
 
 $_lang["enable_cache_title"] = 'Способ кэширования';
-$_lang["disable_chunk_cache_title"] = 'Отключить кэширование чанков';
-$_lang["disable_snippet_cache_title"] = 'Отключить кэширование сниппетов';
-$_lang["disable_plugins_cache_title"] = 'Отключить кэширование плагины';
 $_lang["disabled_at_login"] = 'Отключить для администраторов';
 
 $_lang["cache_type_title"] = 'Способ кэширования страниц ';

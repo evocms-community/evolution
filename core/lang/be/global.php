@@ -1372,9 +1372,6 @@ $_lang["resource_opt_alvisibled_help"] = 'Псеўданім гэтага рэс
 $_lang['resource_opt_is_published'] = 'Апублікавана';
 
 $_lang["enable_cache_title"] = 'Кэшаванне дакументаў';
-$_lang["disable_chunk_cache_title"] = 'Адключыць кэшаванне чанкаў';
-$_lang["disable_snippet_cache_title"] = 'Адключыць кэшаванне сніпетаў';
-$_lang["disable_plugins_cache_title"] = 'Адключыць кэшаванне плагінаў';
 $_lang["disabled_at_login"] = 'Адключана пры ўваходзе';
 
 $_lang["cache_type_title"] = 'Тып кэшавання дакументаў';

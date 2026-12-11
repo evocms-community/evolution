@@ -1372,9 +1372,6 @@ $_lang["resource_opt_alvisibled_help"] = 'Alias tego zasobu zostanie dołączony
 $_lang['resource_opt_is_published'] = 'Published';
 
 $_lang["enable_cache_title"] = 'Cache dokumentu';
-$_lang["disable_chunk_cache_title"] = 'Disable chunk caching';
-$_lang["disable_snippet_cache_title"] = 'Disable snippet caching';
-$_lang["disable_plugins_cache_title"] = 'Disable plugins caching';
 $_lang["disabled_at_login"] = 'Wyłącz po zalogowaniu';
 
 $_lang["cache_type_title"] = 'Metoda działania cache';

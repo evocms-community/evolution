@@ -1368,9 +1368,6 @@ $_lang["resource_opt_alvisibled_help"] = 'Для участі даного до�
 $_lang['resource_opt_is_published'] = 'Опублікований';
 
 $_lang["enable_cache_title"] = 'Спосіб кешування';
-$_lang["disable_chunk_cache_title"] = 'Заборонити кешування чанків';
-$_lang["disable_snippet_cache_title"] = 'Заборонити кешування сніпетів';
-$_lang["disable_plugins_cache_title"] = 'Заборонити кешування плагінів';
 $_lang["disabled_at_login"] = 'Відключити для адміністраторів';
 
 $_lang["cache_type_title"] = 'Спосіб кешування сторінок ';
