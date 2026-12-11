@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Facade;
 /**
  * @method static getBladeDocumentContent()
  * @method static mixed getTemplateCodeFromDB($templateID)
- * @method static string setPsrClassNames(string $templateAlias)
  *
  * @see \EvolutionCMS\TemplateProcessor
  */
