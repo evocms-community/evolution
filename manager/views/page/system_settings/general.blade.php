@@ -231,27 +231,6 @@
         <div class="split my-1"></div>
 
         @include('manager::form.radio', [
-            'name' => 'enable_at_syntax',
-            'label' => __('global.enable_at_syntax_title'),
-            'small' => '[(enable_at_syntax)]',
-            'value' => $settings['enable_at_syntax'],
-            'options' => [
-                1 => __('global.yes'),
-                0 => __('global.no')
-            ],
-            'comment' => (isset($disabledSettings['enable_at_syntax']) ? __('global.setting_from_file') . '<br>' : '') .
-                __('global.enable_at_syntax_message') .
-                '<ul>
-                    <li><a href="https://github.com/modxcms/evolution/wiki/@@IF-@@ELSEIF-@@ELSE-@@ENDIF" target="_blank">@@IF @@ELSEIF @@ELSE @@ENDIF</a></li>
-                    <li>&lt;@LITERAL&gt; @{{string}} [*string*] [[string]] &lt;@ENDLITERAL&gt;</li>
-                    <li><!--@- Do not output -@--></li>
-                </ul>',
-            'disabled' => $disabledSettings['enable_at_syntax'] ?? null
-        ])
-
-        <div class="split my-1"></div>
-
-        @include('manager::form.radio', [
             'name' => 'publish_default',
             'label' => __('global.defaultpublish_title'),
             'small' => '[(publish_default)]',

@@ -1323,9 +1323,6 @@ $_lang["enable_filter_title"] = 'フィルタを有効にする';
 $_lang["enable_filter_message"] = 'フィルタを使用するとタグ内で出力される、あるいは出力したデータを操作できます。テンプレートの中から値を変更できます。 PHxに似ています。 <a href="https://github.com/modxcms/evolution/issues/623" target="ext_help">詳細</a>'; // todo: change link to documentation
 $_lang["enable_filter_phx_warning"] = 'PHxのプラグインが有効になっている場合、内蔵のフィルタはデフォルトで無効になっています';
 
-$_lang["enable_at_syntax_title"] = '&lt;@SYNTAX&gt;を有効にする';
-$_lang["enable_at_syntax_message"] = '&lt;@SYNTAX&gt;(atmark syntax) は単純で軽いテンプレートシンタックスです。これはHTMLタグとコンテンツの文字列の共存を考慮して設計されました。';
-
 $_lang["bkmgr_alert_mkdir"] = 'ディレクトリにファイルを作成できません。[+snapshot_path+]のパーミッションを確認してください。';
 $_lang["bkmgr_restore_msg"] = '<p>「バックアップ」で取得したSQLファイルを用いて、サイトをリストアできます。<br />※SQL文を実行するだけなので、他の用途にも使えます(拡張機能のインストールなど)。</p>';
 $_lang["bkmgr_restore_title"] = 'リストア';

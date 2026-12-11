@@ -30,7 +30,6 @@ trait Settings
         'alias_listing' => 'int',
         'friendly_alias_urls' => 'bool',
         'enable_cache' => 'float',
-        'enable_at_syntax' => 'bool',
         'enable_filter' => 'bool',
         'use_udperms' => 'bool',
         'manager_menu_height' => 'float',

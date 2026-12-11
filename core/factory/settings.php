@@ -9,7 +9,6 @@ return [
     'custom_contenttype' => 'application/rss+xml,application/pdf,application/vnd.ms-word,application/vnd.ms-excel,text/html,text/css,text/xml,text/javascript,text/plain,application/json',
     'valid_hostnames' => '',
     'enable_filter' => 0,
-    'enable_at_syntax' => 0,
     'friendly_urls' => 0,
     'friendly_url_prefix' => '',
     'friendly_url_suffix' => '.html',
