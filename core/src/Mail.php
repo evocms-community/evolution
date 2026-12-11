@@ -98,10 +98,8 @@ class Mail extends PHPMailer
                 $this->Encoding = 'base64';
                 $this->mb_language = 'UNI';
         }
-        if (extension_loaded('mbstring')) {
-            mb_language($this->mb_language);
-            mb_internal_encoding('UTF-8');
-        }
+        mb_language($this->mb_language);
+        mb_internal_encoding('UTF-8');
         $exconf = MODX_MANAGER_PATH . 'includes/controls/phpmailer/config.inc.php';
         if (is_file($exconf)) {
             include($exconf);
