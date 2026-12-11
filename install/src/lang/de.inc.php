@@ -212,4 +212,20 @@ $_lang["welcome_message_welcome"] = 'Willkommen beim MODX-Installationsprogramm.
 $_lang["writing_config_file"] = 'Schreibe Konfigurationsdatei: ';
 $_lang["yes"] = 'Ja';
 $_lang["you_running_php"] = ' – Benutzte PHP-Version ';
+
+$_lang['welcome_page_pagetitle'] = 'Installation erfolgreich abgeschlossen!';
+$_lang['welcome_page_longtitle'] = 'Willkommen bei Evolution CMS';
+$_lang['welcome_page_menutitle'] = 'Willkommen';
+$_lang['welcome_page_heading'] = 'Installation erfolgreich abgeschlossen!';
+$_lang['welcome_page_intro'] = 'Willkommen bei Evolution CMS';
+$_lang['welcome_page_join_heading'] = 'Schließen Sie sich uns an und starten Sie eine neue Website mit Evolution CMS!';
+$_lang['welcome_page_join_text'] = 'Die Evolution CMS-Community ist ein hervorragender Ausgangspunkt, um alles über Evolution CMS zu lernen, oder Sie können auch hervorragende Lernressourcen (Tutorials, Blogs und Videos) nutzen.';
+$_lang['welcome_page_docs_title'] = 'Dokumentation';
+$_lang['welcome_page_docs_text'] = 'Funktionsweise, Snippet-Referenz, Beispiele';
+$_lang['welcome_page_community_title'] = 'Community-Website';
+$_lang['welcome_page_community_text'] = 'Fertige Erweiterungen, schnelle Lösungen, Fragen und Antworten';
+$_lang['welcome_page_video_title'] = 'Video-Tutorials';
+$_lang['welcome_page_video_text'] = 'YouTube-Kanal mit Video-Tutorials';
+$_lang['welcome_page_chat_title'] = 'Community-Chat';
+$_lang['welcome_page_chat_text'] = 'Community-Kanal auf Telegram';
 ?>
