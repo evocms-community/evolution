@@ -279,6 +279,8 @@ class RemoteFilesystem
             $maxFileSize = $options['max_file_size'];
             unset($options['max_file_size']);
         }
+        // only the curl downloader retries, but the option must not reach the stream context
+        unset($options['idempotent']);
 
         $hostKey = TlsChainDenylist::getHostKey($fileUrl);
         if (null !== $hostKey && isset($this->distrustedHosts[$hostKey])) {
@@ -720,7 +722,7 @@ class RemoteFilesystem
             $additionalOptions = AuthHelper::stripCredentialHeadersOnRedirect($additionalOptions, $this->fileUrl, $targetUrl);
             $additionalOptions['redirects'] = $this->redirects;
 
-            return $this->get(parse_url($targetUrl, PHP_URL_HOST), $targetUrl, $additionalOptions, $this->fileName, $this->progress);
+            return $this->get(Url::getOrigin($this->config, $targetUrl), $targetUrl, $additionalOptions, $this->fileName, $this->progress);
         }
 
         if (!$this->retry) {
