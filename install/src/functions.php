@@ -780,3 +780,35 @@ if (!function_exists('seed')) {
         }
     }
 }
+
+/** Build one PDO connection string for the wizard and its AJAX checks. */
+function installerDatabaseDsn(string $driver, string $host, string $database = '', $port = null): string
+{
+    if (!in_array($driver, ['mysql', 'pgsql'], true)) {
+        throw new InvalidArgumentException('Unsupported database driver.');
+    }
+    if (preg_match('/^([^:]+):(\d+)$/', $host, $parts)) {
+        $host = $parts[1];
+        $port = $parts[2];
+    }
+    return $driver . ':host=' . $host
+        . ($port !== null && $port !== '' ? ';port=' . (int) $port : '')
+        . ($database !== '' ? ';dbname=' . $database : '');
+}
+
+/** Check prefix ownership before writing configuration or running migrations. */
+function installerSiteTableExists(PDO $connection, string $prefix): bool
+{
+    if (!preg_match('/^[a-zA-Z0-9_]*$/D', $prefix)) {
+        throw new InvalidArgumentException('Invalid table prefix.');
+    }
+    try {
+        $connection->query("SELECT 1 FROM {$prefix}site_content LIMIT 1");
+        return true;
+    } catch (PDOException $e) {
+        if (!in_array($e->getCode(), ['42S02', '42P01'], true)) {
+            throw $e;
+        }
+        return false;
+    }
+}

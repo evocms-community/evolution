@@ -8,7 +8,7 @@ error_reporting(E_ALL);
 
 if (file_exists(dirname(__DIR__, 3) . '/assets/cache/siteManager.php')) {
     include_once dirname(__DIR__, 3) . '/assets/cache/siteManager.php';
-} else {
+} elseif (!defined('MGR_DIR')) {
     define('MGR_DIR', 'manager');
 }
 
@@ -31,8 +31,18 @@ global $errors;
 // set timout limit
 @set_time_limit(120); // used @ to prevent warning when using safe mode?
 
-$installMode = (int) $_POST['installmode'];
+$installMode = (int) ($_POST['installmode'] ?? -1);
 $installData = (int) !empty($_POST['installdata']);
+
+if (!in_array($_POST['installmode'] ?? null, ['0', '1', '2'], true)
+    || !preg_match('/^[a-zA-Z0-9_]*$/D', $_POST['tableprefix'] ?? '')
+    || ($installMode === 0 && (trim($_POST['cmsadmin'] ?? '') === ''
+        || ($_POST['cmspassword'] ?? '') === ''
+        || ($_POST['cmspassword'] ?? '') !== ($_POST['cmspasswordconfirm'] ?? '')))) {
+    http_response_code(400);
+    echo htmlspecialchars($_lang['setup_cannot_continue'], ENT_QUOTES, 'UTF-8');
+    return;
+}
 
 // get db info from post
 $database_server = $_POST['databasehost'];
@@ -44,10 +54,10 @@ $database_charset = substr($database_collation, 0, strpos($database_collation, '
 $database_connection_charset = $_POST['database_connection_charset'];
 $database_connection_method = $_POST['database_connection_method'];
 $dbase = '`' . $_POST['database_name'] . '`';
-$adminname = $_POST['cmsadmin'];
-$adminemail = $_POST['cmsadminemail'];
-$adminpass = $_POST['cmspassword'];
-$managerlanguage = $_POST['managerlanguage'];
+$adminname = $_POST['cmsadmin'] ?? '';
+$adminemail = $_POST['cmsadminemail'] ?? '';
+$adminpass = $_POST['cmspassword'] ?? '';
+$managerlanguage = $_POST['managerlanguage'] ?? $install_language;
 $custom_placeholders = array();
 
 // set session name variable
@@ -72,13 +82,14 @@ $base_url = $url . (substr($url, -1) !== '/' ? '/' : '');
 $base_path = $pth . (substr($pth, -1) !== '/' ? '/' : '');
 
 // connect to the database
-$host = explode(':', $database_server, 2);
-if (isset($host[1])) {
-    $host[0] .= ';port=' . $host[1];
-}
 global $conn;
 try {
-    $dbh = new PDO($_POST['database_type'] . ':host=' . $host[0] . ';dbname=' . $_POST['database_name'], $database_user, $database_password);
+    $dbh = new PDO(installerDatabaseDsn($database_type, $database_server, $_POST['database_name']), $database_user, $database_password);
+    if (installerSiteTableExists($dbh, $_POST['tableprefix']) !== ($installMode !== 0)) {
+        http_response_code(409);
+        echo $_lang[$installMode === 0 ? 'table_prefix_already_inuse' : 'table_prefix_not_exist'];
+        return;
+    }
 
     include dirname(__DIR__) . '/processor/result.php';
 
@@ -194,6 +205,15 @@ try {
         }
 
         include MODX_BASE_PATH . '/index.php';
+        // Custom config/.env may override values entered in advanced mode.
+        // Never migrate a different database from the one checked by the wizard.
+        $connection = \Illuminate\Support\Facades\DB::connection();
+        if ($connection->getDatabaseName() !== $_POST['database_name']
+            || $connection->getTablePrefix() !== $_POST['tableprefix']) {
+            http_response_code(409);
+            echo $_lang['database_connection_failed'];
+            return;
+        }
         if ($installMode != 0 && $database_type == 'pgsql') {
 
             $result = \DB::table('migrations_install')->select('id')->orderBy('id', 'DESC')->first();
@@ -205,7 +225,11 @@ try {
             }
         }
 
-        Console::call('migrate', ['--path' => '../install/stubs/migrations', '--force' => true]);
+        if (Console::call('migrate', ['--path' => '../install/stubs/migrations', '--force' => true]) !== 0) {
+            http_response_code(500);
+            echo $_lang['setup_cannot_continue'];
+            return;
+        }
 
         if ($installMode == 0) {
             seed('install');
@@ -848,10 +872,9 @@ try {
     }
 
 } catch (PDOException $e) {
-    if (!stristr($e->getMessage(), 'database "' . $_POST['database_name'] . '" does not exist') && !stristr($e->getMessage(), 'Unknown database \'' . $_POST['database_name'] . '\'')) {
-        echo $output . '<span id="database_fail" style="color:#FF0000;">' . $_lang['status_failed'] . ' ' . $e->getMessage() . '</span>';
-        exit();
-    }
+    http_response_code(400);
+    echo '<span id="database_fail">' . htmlspecialchars($_lang['database_connection_failed'], ENT_QUOTES, 'UTF-8') . '</span>';
+    return;
 }
 include_once dirname(__DIR__) . '/template/actions/install.php';
 

@@ -3,10 +3,11 @@
 $host = $_POST['host'];
 $uid = $_POST['uid'];
 $pwd = $_POST['pwd'];
+$output = '';
 
 
 try {
-    $dbh = new PDO($_POST['method'] . ':host=' . $_POST['host'] , $_POST['uid'], $_POST['pwd']);
+    $dbh = new PDO(installerDatabaseDsn($_POST['method'], $_POST['host']), $_POST['uid'], $_POST['pwd']);
     $output = '<select id="database_collation" name="database_collation">';
 
     switch ($_POST['method']) {
@@ -28,14 +29,13 @@ try {
             $database_collation = isset($_POST['database_collation']) ? htmlentities($_POST['database_collation']) : '';
             $recommend_collation = $_lang['recommend_collation'];
 
-            if (isset($_[$recommend_collation])) {
+            if ($database_collation !== '' && isset($_[$database_collation])) {
+                $_[$database_collation] = ' selected';
+            } elseif (isset($_[$recommend_collation])) {
                 $_[$recommend_collation] = ' selected';
             } elseif (isset($_['utf8mb4_general_ci'])) {
                 $_['utf8mb4_general_ci'] = ' selected';
-            } elseif (isset($_['utf8mb4_general_ci'])) {
-                $_['utf8mb4_general_ci'] = ' selected';
-            } elseif (!empty($database_collation) && isset($_[$database_collation])) {
-                $_[$database_collation] = ' selected';
+
             }
 
             $_ = sortItem($_, $_lang['recommend_collations_order']);
