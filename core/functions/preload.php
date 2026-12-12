@@ -4,7 +4,7 @@ if (!function_exists('evolutionCMS')) {
     /**
      * @return DocumentParser
      */
-    function evolutionCMS()
+    function evo()
     {
         if (!defined('MODX_CLASS')) {
             if (!class_exists('\DocumentParser')) {
@@ -66,13 +66,13 @@ if (!function_exists('evolutionCMS')) {
     }
 }
 
-if (!function_exists('evo')) {
+if (!function_exists('evolutionCMS')) {
     /**
      * @return DocumentParser
      */
-    function evo()
+    function evolutionCMS()
     {
-        return evolutionCMS();
+        return evo();
     }
 }
 
