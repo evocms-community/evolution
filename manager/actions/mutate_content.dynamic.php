@@ -532,15 +532,15 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
         <input type="hidden" name="MAX_FILE_SIZE" value="<?= $modx->getConfig('upload_maxsize') ?>" />
         <input type="hidden" name="refresh_preview" value="0" />
         <input type="hidden" name="newtemplate" value="" />
-        <input type="hidden" name="dir" value="<?= entities($dir, $modx->getConfig('modx_charset')) ?>" />
-        <input type="hidden" name="sort" value="<?= entities($sort, $modx->getConfig('modx_charset')) ?>" />
+        <input type="hidden" name="dir" value="<?= entities($dir) ?>" />
+        <input type="hidden" name="sort" value="<?= entities($sort) ?>" />
         <input type="hidden" name="page" value="<?= $page ?>" />
 
         <fieldset id="create_edit">
 
             <h1>
                 <i class="<?= $_style['icon_edit'] ?>"></i><?php if(isset($_REQUEST['id'])) {
-                    echo entities(iconv_substr($content['pagetitle'], 0, 50, $modx->getConfig('modx_charset')), $modx->getConfig('modx_charset')) . (iconv_strlen($content['pagetitle'], $modx->getConfig('modx_charset')) > 50 ? '...' : '') . '<small>(' . (int)$_REQUEST['id'] . ')</small>';
+                    echo entities(iconv_substr($content['pagetitle'], 0, 50, 'UTF-8')) . (iconv_strlen($content['pagetitle'], 'UTF-8') > 50 ? '...' : '') . '<small>(' . (int)$_REQUEST['id'] . ')</small>';
                 } else {
                     if ($modx->getManagerApi()->action == '4') {
                         echo $_lang['add_resource'];
@@ -577,7 +577,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                         $parentsResult = SiteContent::withTrashed()->select('id','pagetitle')->whereIn('id', $temp)->get();
                         foreach ($parentsResult->toArray() as $row) {
                             $out .= '<li class="breadcrumbs__li">
-                                <a href="index.php?a=27&id=' . $row['id'] . '" class="breadcrumbs__a">' . htmlspecialchars($row['pagetitle'], ENT_QUOTES, $modx->getConfig('modx_charset')) . '</a>
+                                <a href="index.php?a=27&id=' . $row['id'] . '" class="breadcrumbs__a">' . htmlspecialchars($row['pagetitle'], ENT_QUOTES, 'UTF-8') . '</a>
                                 <span class="breadcrumbs__sep">&gt;</span>
                             </li>';
                         }
@@ -671,7 +671,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                                         </td>
                                         <td>
                                             <i id="llock" class="<?= $_style["icon_chain"] ?>" onclick="enableLinkSelection(!allowLinkSelection);"></i>
-                                            <input name="ta" id="ta" type="text" maxlength="255" value="<?= (!empty($content['content']) ? entities($content['content'], $modx->getConfig('modx_charset')) : 'http://') ?>" class="inputBox" onchange="documentDirty=true;" /><input type="button" value="<?=ManagerTheme::getLexicon('insert');?>" onclick="BrowseFileServer('ta')" />
+                                            <input name="ta" id="ta" type="text" maxlength="255" value="<?= (!empty($content['content']) ? entities($content['content']) : 'http://') ?>" class="inputBox" onchange="documentDirty=true;" /><input type="button" value="<?=ManagerTheme::getLexicon('insert');?>" onclick="BrowseFileServer('ta')" />
                                         </td>
                                     </tr>
 
@@ -868,7 +868,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                                                     $htmlContent = get_by_key($content, 'content', '', 'is_scalar');
                                                     ?>
                                                     <div class="section-editor clearfix">
-                                                        <textarea id="ta" name="ta" onchange="documentDirty=true;"><?= $modx->getPhpCompat()->htmlspecialchars($htmlContent) ?></textarea>
+                                                        <textarea id="ta" name="ta" onchange="documentDirty=true;"><?= e($htmlContent) ?></textarea>
                                                     </div>
                                                     <?php
                                                     // Richtext-[*content*]
@@ -881,7 +881,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                                                         ]
                                                     ];
                                                 } else {
-                                                    echo "\t" . '<div><textarea class="phptextarea" id="ta" name="ta" rows="20" wrap="soft" onchange="documentDirty=true;">', $modx->getPhpCompat()->htmlspecialchars(get_by_key($content, 'content', '')), '</textarea></div>' . "\n";
+                                                    echo "\t" . '<div><textarea class="phptextarea" id="ta" name="ta" rows="20" wrap="soft" onchange="documentDirty=true;">', e(get_by_key($content, 'content', '')), '</textarea></div>' . "\n";
                                                 }
                                                 ?>
                                             </div>

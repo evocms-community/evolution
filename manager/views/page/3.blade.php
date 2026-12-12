@@ -227,11 +227,9 @@
                 //$class .= ($children['hidemenu'] ? ' text-muted' : ' text-primary');
                 //$class .= ($children['isfolder'] ? ' font-weight-bold' : '');
                 if ($modx->hasPermission('edit_document')) {
-                    $title = '<span class="doc-item' . $private . '">' . $icon . '<a href="index.php?a=27&id=' . $children['id'] . $add_path . '">' . '<span class="' . $class . '">' . entities($children['pagetitle'],
-                            $modx->getConfig('modx_charset')) . '</span></a></span>';
+                    $title = '<span class="doc-item' . $private . '">' . $icon . '<a href="index.php?a=27&id=' . $children['id'] . $add_path . '">' . '<span class="' . $class . '">' . entities($children['pagetitle']) . '</span></a></span>';
                 } else {
-                    $title = '<span class="doc-item' . $private . '">' . $icon . '<span class="' . $class . '">' . entities($children['pagetitle'],
-                            $modx->getConfig('modx_charset')) . '</span></span>';
+                    $title = '<span class="doc-item' . $private . '">' . $icon . '<span class="' . $class . '">' . entities($children['pagetitle']) . '</span></span>';
                 }
 
                 $icon_pub_unpub = (!$children['published'])
@@ -308,8 +306,8 @@
 
     <h1>
         <i class="{{ $_style['icon_info'] }}"></i>
-        {{ entities(iconv_substr($content['pagetitle'], 0, 50, $modx->getConfig('modx_charset')), $modx->getConfig('modx_charset')) }}
-        @if(iconv_strlen($content['pagetitle'], $modx->getConfig('modx_charset')) > 50)
+        {{ entities(iconv_substr($content['pagetitle'], 0, 50, 'UTF-8')) }}
+        @if(iconv_strlen($content['pagetitle'], 'UTF-8') > 50)
             ...
         @endif
         <small>({{ (int)$_REQUEST['id'] }})</small>
@@ -339,19 +337,16 @@
                     <tr>
                         <td width="200" valign="top">{{ ManagerTheme::getLexicon('long_title') }}:</td>
                         <td>
-                            <small><?= $content['longtitle'] != '' ? entities($content['longtitle'],
-                                    $modx->getConfig('modx_charset')) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></small>
+                            <small><?= $content['longtitle'] != '' ? entities($content['longtitle']) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></small>
                         </td>
                     </tr>
                     <tr>
                         <td valign="top">{{ ManagerTheme::getLexicon('resource_description') }}:</td>
-                        <td><?= $content['description'] != '' ? entities($content['description'],
-                                $modx->getConfig('modx_charset')) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></td>
+                        <td><?= $content['description'] != '' ? entities($content['description']) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></td>
                     </tr>
                     <tr>
                         <td valign="top">{{ ManagerTheme::getLexicon('resource_summary') }}:</td>
-                        <td><?= $content['introtext'] != '' ? entities($content['introtext'],
-                                $modx->getConfig('modx_charset')) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></td>
+                        <td><?= $content['introtext'] != '' ? entities($content['introtext']) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></td>
                     </tr>
                     <tr>
                         <td valign="top">{{ ManagerTheme::getLexicon('type') }}:</td>
@@ -359,8 +354,7 @@
                     </tr>
                     <tr>
                         <td valign="top">{{ ManagerTheme::getLexicon('resource_alias') }}:</td>
-                        <td><?= $content['alias'] != '' ? entities($content['alias'],
-                                $modx->getConfig('modx_charset')) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></td>
+                        <td><?= $content['alias'] != '' ? entities($content['alias']) : "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" ?></td>
                     </tr>
                     <tr>
                         <td colspan="2">&nbsp;</td>
@@ -371,14 +365,14 @@
                     <tr>
                         <td>{{ ManagerTheme::getLexicon('page_data_created') }}:</td>
                         <td><?= $modx->toDateFormat(strtotime($content['createdon'])) ?>
-                            (<b><?= entities($createdbyname, $modx->getConfig('modx_charset')) ?></b>)
+                            (<b><?= entities($createdbyname) ?></b>)
                         </td>
                     </tr>
                     <?php if($editedbyname != '') { ?>
                     <tr>
                         <td>{{ ManagerTheme::getLexicon('page_data_edited') }}:</td>
                         <td><?= $modx->toDateFormat(strtotime($content['editedon'])) ?>
-                            (<b><?= entities($editedbyname, $modx->getConfig('modx_charset')) ?></b>)
+                            (<b><?= entities($editedbyname) ?></b>)
                         </td>
                     </tr>
                     <?php } ?>
@@ -410,7 +404,7 @@
                     </tr>
                     <tr>
                         <td>{{ ManagerTheme::getLexicon('resource_opt_menu_index') }}:</td>
-                        <td><?= entities($content['menuindex'], $modx->getConfig('modx_charset')) ?></td>
+                        <td><?= entities($content['menuindex']) ?></td>
                     </tr>
                     <tr>
                         <td>{{ ManagerTheme::getLexicon('resource_opt_show_menu') }}:</td>
@@ -432,8 +426,7 @@
                     </tr>
                     <tr>
                         <td>{{ ManagerTheme::getLexicon('page_data_template') }}:</td>
-                        <td><?= $content['template'] == 0 ? "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" : entities($templatename,
-                                $modx->getConfig('modx_charset')) ?></td>
+                        <td><?= $content['template'] == 0 ? "(<i>" . ManagerTheme::getLexicon('not_set') . "</i>)" : entities($templatename) ?></td>
                     </tr>
                     <tr>
                         <td>{{ ManagerTheme::getLexicon('page_data_editor') }}:</td>
@@ -456,7 +449,7 @@
                     <div class="form-group clearfix">
                         @if($numRecords > 0)
                             <div class="float-xs-left">
-                                <span class="publishedDoc">{{ $numRecords }} {{ ManagerTheme::getLexicon('resources_in_container') }} (<strong>{{ entities($content['pagetitle'], $modx->getConfig('modx_charset')) }}</strong>)</span>
+                                <span class="publishedDoc">{{ $numRecords }} {{ ManagerTheme::getLexicon('resources_in_container') }} (<strong>{{ entities($content['pagetitle']) }}</strong>)</span>
                             </div>
                         @endif
                         <div class="float-right">
