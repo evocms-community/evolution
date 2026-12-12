@@ -62,10 +62,7 @@ class Modifiers implements ModifiersInterface
      */
     public function __construct()
     {
-        $modx = evolutionCMS();
-        if (function_exists('mb_internal_encoding')) {
-            mb_internal_encoding($modx->getConfig('modx_charset'));
-        }
+        mb_internal_encoding('UTF-8');
         $this->condModifiers = '=,is,eq,equals,ne,neq,notequals,isnot,isnt,not,%,isempty,isnotempty,isntempty,>=,gte,eg,gte,greaterthan,>,gt,isgreaterthan,isgt,lowerthan,<,lt,<=,lte,islte,islowerthan,islt,el,find,in,inarray,in_array,fnmatch,wcard,wcard_match,wildcard,wildcard_match,is_file,is_dir,file_exists,is_readable,is_writable,is_image,regex,preg,preg_match,memberof,mo,isinrole,ir';
     }
 
@@ -520,15 +517,15 @@ class Modifiers implements ModifiersInterface
             #####  Encode / Decode / Hash / Escape
             case 'htmlent':
             case 'htmlentities':
-                return htmlentities($value, ENT_QUOTES, $modx->getConfig('modx_charset'));
+                return htmlentities($value, ENT_QUOTES, 'UTF-8');
             case 'html_entity_decode':
             case 'decode_html':
             case 'html_decode':
-                return html_entity_decode($value, ENT_QUOTES, $modx->getConfig('modx_charset'));
+                return html_entity_decode($value, ENT_QUOTES, 'UTF-8');
             case 'esc':
             case 'escape':
                 $value = preg_replace('/&amp;(#[0-9]+|[a-z]+);/i', '&$1;',
-                    htmlspecialchars($value, ENT_QUOTES, $modx->getConfig('modx_charset')));
+                    htmlspecialchars($value, ENT_QUOTES, 'UTF-8'));
 
                 return str_replace(array('[', ']', '`'), array('&#91;', '&#93;', '&#96;'), $value);
             case 'sql_escape':
@@ -539,7 +536,7 @@ class Modifiers implements ModifiersInterface
             case 'encode_html':
             case 'html_encode':
                 return preg_replace('/&amp;(#[0-9]+|[a-z]+);/i', '&$1;',
-                    htmlspecialchars($value, ENT_QUOTES, $modx->getConfig('modx_charset')));
+                    htmlspecialchars($value, ENT_QUOTES, 'UTF-8'));
             case 'spam_protect':
                 return str_replace(array('@', '.'), array('&#64;', '&#46;'), $value);
             case 'strip':
@@ -616,13 +613,13 @@ class Modifiers implements ModifiersInterface
                     $opt = 'VKas';
                 }
 
-                return mb_convert_kana($value, $opt, $modx->getConfig('modx_charset'));
+                return mb_convert_kana($value, $opt, 'UTF-8');
             case 'hanzen':
                 if (empty($opt)) {
                     $opt = 'VKAS';
                 }
 
-                return mb_convert_kana($value, $opt, $modx->getConfig('modx_charset'));
+                return mb_convert_kana($value, $opt, 'UTF-8');
             case 'str_shuffle':
             case 'shuffle':
                 return $this->str_shuffle($value);
@@ -1490,84 +1487,49 @@ class Modifiers implements ModifiersInterface
     //mbstring
     public function substr($str, $s, $l = null)
     {
-        $modx = evolutionCMS();
         if (is_null($l)) {
             $l = $this->strlen($str);
         }
-        if (function_exists('mb_substr')) {
-            if (strpos($str, "\r") !== false) {
-                $str = str_replace(array("\r\n", "\r"), "\n", $str);
-            }
-
-            return mb_substr($str, $s, $l, $modx->getConfig('modx_charset'));
+        if (strpos($str, "\r") !== false) {
+            $str = str_replace(array("\r\n", "\r"), "\n", $str);
         }
 
-        return substr($str, $s, $l);
+        return mb_substr($str, $s, $l, 'UTF-8');
     }
 
     public function strpos($haystack, $needle, $offset = 0)
     {
-        $modx = evolutionCMS();
-        if (function_exists('mb_strpos')) {
-            return mb_strpos($haystack, $needle, $offset, $modx->getConfig('modx_charset'));
-        }
-
-        return strpos($haystack, $needle, $offset);
+        return mb_strpos($haystack, $needle, $offset, 'UTF-8');
     }
 
     public function strlen($str)
     {
-        $modx = evolutionCMS();
-        if (function_exists('mb_strlen')) {
-            return mb_strlen(str_replace("\r\n", "\n", $str), $modx->getConfig('modx_charset'));
-        }
-
-        return strlen($str);
+        return mb_strlen(str_replace("\r\n", "\n", $str), 'UTF-8');
     }
 
     public function strtolower($str)
     {
-        if (function_exists('mb_strtolower')) {
-            return mb_strtolower($str);
-        }
-
-        return strtolower($str);
+        return mb_strtolower($str);
     }
 
     public function strtoupper($str)
     {
-        if (function_exists('mb_strtoupper')) {
-            return mb_strtoupper($str);
-        }
-
-        return strtoupper($str);
+        return mb_strtoupper($str);
     }
 
     public function ucfirst($str)
     {
-        if (function_exists('mb_strtoupper')) {
-            return mb_strtoupper($this->substr($str, 0, 1)) . $this->substr($str, 1, $this->strlen($str));
-        }
-
-        return ucfirst($str);
+        return mb_strtoupper($this->substr($str, 0, 1)) . $this->substr($str, 1, $this->strlen($str));
     }
 
     public function lcfirst($str)
     {
-        if (function_exists('mb_strtolower')) {
-            return mb_strtolower($this->substr($str, 0, 1)) . $this->substr($str, 1, $this->strlen($str));
-        }
-
-        return lcfirst($str);
+        return mb_strtolower($this->substr($str, 0, 1)) . $this->substr($str, 1, $this->strlen($str));
     }
 
     public function ucwords($str)
     {
-        if (function_exists('mb_convert_case')) {
-            return mb_convert_case($str, MB_CASE_TITLE);
-        }
-
-        return ucwords($str);
+        return mb_convert_case($str, MB_CASE_TITLE);
     }
 
     public function strrev($str)

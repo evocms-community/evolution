@@ -62,7 +62,7 @@ class Mail extends PHPMailer
         if (isset($modx->config['email_sender_method']) && !$modx->config['email_sender_method']) {
             $this->Sender = $modx->getConfig('emailsender');
         }
-        $this->FromName = $modx->getPhpCompat()->entities($modx->getConfig('site_name'));
+        $this->FromName = entities($modx->getConfig('site_name'));
         $this->isHTML(true);
 
         if (isset($modx->config['mail_charset']) && !empty($modx->config['mail_charset'])) {
@@ -71,7 +71,7 @@ class Mail extends PHPMailer
             if (substr($modx->getConfig('manager_language'), 0, 8) === 'japanese') {
                 $mail_charset = 'jis';
             } else {
-                $mail_charset = $modx->getConfig('modx_charset');
+                $mail_charset = 'UTF-8';
             }
         }
 
@@ -98,10 +98,8 @@ class Mail extends PHPMailer
                 $this->Encoding = 'base64';
                 $this->mb_language = 'UNI';
         }
-        if (extension_loaded('mbstring')) {
-            mb_language($this->mb_language);
-            mb_internal_encoding($modx->getConfig('modx_charset'));
-        }
+        mb_language($this->mb_language);
+        mb_internal_encoding('UTF-8');
         $exconf = MODX_MANAGER_PATH . 'includes/controls/phpmailer/config.inc.php';
         if (is_file($exconf)) {
             include($exconf);
@@ -165,7 +163,7 @@ class Mail extends PHPMailer
 
         switch ($this->CharSet) {
             case 'ISO-2022-JP':
-                $body = mb_convert_encoding($body, 'JIS', $this->modx->getConfig('modx_charset'));
+                $body = mb_convert_encoding($body, 'JIS', 'UTF-8');
                 if (ini_get('safe_mode')) {
                     $mode = 'normal';
                 } else {
@@ -251,7 +249,7 @@ class Mail extends PHPMailer
             $msg = $this->Lang('instantiate') . "<br />\n";
             $msg .= "{$this->Subject}<br />\n";
             $msg .= "{$this->FromName}&lt;{$this->From}&gt;<br />\n";
-            $msg .= mb_convert_encoding($body, $this->modx->getConfig('modx_charset'), $this->CharSet);
+            $msg .= mb_convert_encoding($body, 'UTF-8', $this->CharSet);
             $this->SetError($msg);
 
             return false;

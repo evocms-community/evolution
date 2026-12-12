@@ -32,8 +32,6 @@ use UrlProcessor;
  *      $this->loadExtension('MODxMailer');
  * @property Database $db
  *      $this->loadExtension('DBAPI')
- * @property Legacy\PhpCompat $phpcompat
- *      $this->loadExtension('PHPCOMPAT');
  * @property Legacy\Modifiers $filter
  *      $this->loadExtension('MODIFIERS');
  * @property Support\MakeTable $table
@@ -787,7 +785,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         // send out content-type and content-disposition headers
         if (IN_PARSER_MODE == "true") {
             $type = !empty($this->documentObject['contentType']) ? $this->documentObject['contentType'] : "text/html";
-            header('Content-Type: ' . $type . '; charset=' . $this->getConfig('modx_charset'));
+            header('Content-Type: ' . $type . '; charset=UTF-8');
             // if (($this->documentIdentifier == $this->config['error_page']) || $redirect_error)
             //   header('HTTP/1.0 404 Not Found');
             if (!$this->checkPreview() && $this->documentObject['content_dispo'] == 1) {
@@ -1798,9 +1796,9 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         if ($this->dumpSnippets) {
             $eventtime = $this->getMicroTime() - $eventtime;
             $eventtime = sprintf('%2.2f ms', $eventtime * 1000);
-            $code = str_replace("\t", '  ', $this->getPhpCompat()->htmlspecialchars($value));
-            $piece = str_replace("\t", '  ', $this->getPhpCompat()->htmlspecialchars($piece));
-            $print_r_params = str_replace("\t", '  ', $this->getPhpCompat()->htmlspecialchars('$modx->event->params = ' . print_r($params, true)));
+            $code = str_replace("\t", '  ', e($value));
+            $piece = str_replace("\t", '  ', e($piece));
+            $print_r_params = str_replace("\t", '  ', e('$modx->event->params = ' . print_r($params, true)));
             $this->snippetsCode .= '<fieldset style="margin:1em;"><legend><b>' . $snippetObject['name'] . '</b>(' . $eventtime . ')</legend><pre style="white-space: pre-wrap;background-color:#fff;width:90%%;">[[' . $piece . ']]</pre><pre style="white-space: pre-wrap;background-color:#fff;width:90%%;">' . $print_r_params . '</pre><pre style="white-space: pre-wrap;background-color:#fff;width:90%%;">' . $code . '</pre></fieldset>';
 
             $this->snippetsTime[] = array('sname' => $key, 'time' => $eventtime);
@@ -2846,7 +2844,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function webAlertAndQuit($msg, $url = '')
     {
-        $manager_charset = Arr::get($GLOBALS, 'modx_manager_charset', $this->getConfig('modx_charset'));
+        $manager_charset = Arr::get($GLOBALS, 'modx_manager_charset', 'UTF-8');
         $lang_attribute = Arr::get($GLOBALS, 'modx_lang_attribute', $this->getConfig('lang_code'));
 
         if (Arr::get($GLOBALS, 'modx_textdir', $this->getConfig('manager_direction')) === 'rtl') {
@@ -3253,7 +3251,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         if (!$this->getDatabase()->getConnection()->getDatabaseName()) {
             return;
         }
-        if (strpos($this['config']->get('database.connections.default.charset'), 'utf8') === 0 && extension_loaded('mbstring')) {
+        if (strpos($this['config']->get('database.connections.default.charset'), 'utf8') === 0) {
             $esc_source = mb_substr($source, 0, 50, 'UTF-8');
         } else {
             $esc_source = substr($source, 0, 50);
@@ -5644,7 +5642,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
         if (!$isSafe) {
             $msg = $phpcode . "\n" . $this->currentSnippet . "\n" . print_r($_SERVER, true);
-            $title = 'Unknown eval was executed (' . ($this->getPhpCompat()->htmlspecialchars(substr(trim($phpcode), 0, 50))) . ')';
+            $title = 'Unknown eval was executed (' . (e(substr(trim($phpcode), 0, 50))) . ')';
 
             $this->getService('ExceptionHandler')
                 ->messageQuit($title, '', true, '', '', 'Parser', $msg);
@@ -5661,7 +5659,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
         $output = $echo . $return;
         modx_sanitize_gpc($output);
-        return $this->getPhpCompat()->htmlspecialchars($output); // Maybe, all html tags are dangerous
+        return e($output); // Maybe, all html tags are dangerous
     }
 
     /**
@@ -5802,6 +5800,10 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
         // now merge user settings into evo-configuration
         $this->getUserSettings();
+
+        // Evolution CMS works with UTF-8 only, the setting is kept for backward compatibility
+        $this->setConfig('modx_charset', 'UTF-8');
+
         $this->setLocale($this->getConfig('lang_code'));
         $this->invokeEvent('OnLoadSettings', ['config' => &$this->config]);
         $this->setConfig('locale', $this->getLocale());
@@ -6013,7 +6015,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         }
 
         // default behavior: decode HTML entities, strip invalid characters and replace spaces with dashes.
-        $charset = $this->getConfig('modx_charset', 'UTF-8');
+        $charset = 'UTF-8';
         // whitespace entities should become a regular space instead of leaking into the alias
         $alias = preg_replace('/&(?:nbsp|ensp|emsp|thinsp|#0*160|#x0*a0);/i', ' ', $alias);
         $alias = html_entity_decode($alias, ENT_QUOTES | ENT_HTML5, $charset); // decode &amp;, &lt;, etc.
@@ -6103,17 +6105,22 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         return $content;
     }
 
-    // php compat
-
     /**
-     * @param $str
+     * @param string|array $str
      * @param int $flags
      * @param string $encode
-     * @return mixed
+     * @return string|array
+     * @deprecated use e()
      */
     public function htmlspecialchars($str, $flags = ENT_COMPAT, $encode = '')
     {
-        return $this->getPhpCompat()->htmlspecialchars($str, $flags, $encode);
+        if (is_array($str)) {
+            return array_map(function ($value) use ($flags, $encode) {
+                return $this->htmlspecialchars($value, $flags, $encode);
+            }, $str);
+        }
+
+        return htmlspecialchars((string) $str, $flags | ENT_SUBSTITUTE, $encode !== '' ? $encode : 'UTF-8');
     }
 
     /**

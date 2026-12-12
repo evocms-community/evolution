@@ -186,13 +186,8 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
                 $result['rowClass'] .= ' deletedNode';
             }
 
-            if (function_exists('mb_strlen') && function_exists('mb_substr')) {
-                $result['pagetitle'] = mb_strlen($result['pagetitle'], $this->managerTheme->getCharset()) > 70 ? mb_substr($result['pagetitle'], 0, 70, $this->managerTheme->getCharset()) . "..." : $result['pagetitle'];
-                $result['description'] = mb_strlen($result['description'], $this->managerTheme->getCharset()) > 70 ? mb_substr($result['description'], 0, 70, $this->managerTheme->getCharset()) . "..." : $result['description'];
-            } else {
-                $result['pagetitle'] = strlen($result['pagetitle']) > 20 ? substr($result['pagetitle'], 0, 20) . '...' : $result['pagetitle'];
-                $result['description'] = strlen($result['description']) > 35 ? substr($result['description'], 0, 35) . '...' : $result['description'];
-            }
+            $result['pagetitle'] = mb_strlen($result['pagetitle'], $this->managerTheme->getCharset()) > 70 ? mb_substr($result['pagetitle'], 0, 70, $this->managerTheme->getCharset()) . "..." : $result['pagetitle'];
+            $result['description'] = mb_strlen($result['description'], $this->managerTheme->getCharset()) > 70 ? mb_substr($result['description'], 0, 70, $this->managerTheme->getCharset()) . "..." : $result['description'];
         }
 
         return $results;
@@ -220,8 +215,7 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
                      ->toArray() as $row) {
             $templates[] = [
                 'value' => $row['id'],
-                'title' => htmlspecialchars($row['templatename'], ENT_QUOTES, $this->managerTheme->getCore()
-                        ->getConfig('modx_charset')) . ' (' . $row['id'] . ')',
+                'title' => htmlspecialchars($row['templatename'], ENT_QUOTES, 'UTF-8') . ' (' . $row['id'] . ')',
                 'selected' => $row['id'] == $templateid ? ' selected' : ''
             ];
         }
@@ -489,10 +483,8 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
             ), array(
                 '\(',
                 '\)'
-            ), entities(trim($search), $this->managerTheme->getCore()
-                ->getConfig('modx_charset'))) . ')!isu';
+            ), entities(trim($search))) . ')!isu';
 
-        return preg_replace($regexp, '<span class="text-danger">$1</span>', entities($text, $this->managerTheme->getCore()
-            ->getConfig('modx_charset')));
+        return preg_replace($regexp, '<span class="text-danger">$1</span>', entities($text));
     }
 }

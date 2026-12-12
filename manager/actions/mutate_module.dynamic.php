@@ -175,7 +175,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                                 if (!isset($content['name'])) $content['name'] = '';
                                 ?>
                                 <input name="name" type="text" maxlength="100"
-                                       value="<?= $modx->getPhpCompat()->htmlspecialchars($content['name']) ?>"
+                                       value="<?= e($content['name']) ?>"
                                        class="form-control form-control-lg" onchange="documentDirty=true;"/>
                                 <?php if ($modx->hasPermission('save_role')): ?>
                                     <label class="custom-control"
@@ -207,7 +207,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
                                 <?php
                                 include_once(MODX_MANAGER_PATH . 'includes/categories.inc.php');
                                 foreach (getCategories() as $n => $v) {
-                                    echo "\t\t\t" . '<option value="' . $v['id'] . '"' . ((isset($content['category']) && $content['category'] == $v['id']) ? ' selected="selected"' : '') . '>' . $modx->getPhpCompat()->htmlspecialchars($v['category']) . "</option>\n";
+                                    echo "\t\t\t" . '<option value="' . $v['id'] . '"' . ((isset($content['category']) && $content['category'] == $v['id']) ? ' selected="selected"' : '') . '>' . e($v['category']) . "</option>\n";
                                 }
                                 ?>
                             </select>
@@ -279,7 +279,7 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
 
                 ?>
                 <textarea dir="ltr" class="phptextarea" name="post" rows="20" wrap="soft"
-                          onchange="documentDirty=true;"><?= $modx->getPhpCompat()->htmlspecialchars($strOut) ?></textarea>
+                          onchange="documentDirty=true;"><?= e($strOut) ?></textarea>
             </div>
             <!-- PHP text editor end -->
         </div>

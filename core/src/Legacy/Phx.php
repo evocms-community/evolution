@@ -60,9 +60,7 @@ class Phx
         $this->maxPasses = (int)get_by_key($args, 2, 50);
 
         $this->modx->setPlaceholder("phx", "&_PHX_INTERNAL_&");
-        if (function_exists('mb_internal_encoding')) {
-            mb_internal_encoding($this->modx->config['modx_charset']);
-        }
+        mb_internal_encoding('UTF-8');
     }
 
     // Plugin event hook for MODx
@@ -714,11 +712,7 @@ class Phx
      */
     public function substr($str, $s, $l = null)
     {
-        if (function_exists('mb_substr')) {
-            return mb_substr($str, $s, $l);
-        }
-
-        return substr($str, $s, $l);
+        return mb_substr($str, $s, $l);
     }
 
     /**
@@ -727,11 +721,7 @@ class Phx
      */
     public function strlen($str)
     {
-        if (function_exists('mb_strlen')) {
-            return mb_strlen($str);
-        }
-
-        return strlen($str);
+        return mb_strlen($str);
     }
 
     /**
@@ -740,11 +730,7 @@ class Phx
      */
     public function strtolower($str)
     {
-        if (function_exists('mb_strtolower')) {
-            return mb_strtolower($str);
-        }
-
-        return strtolower($str);
+        return mb_strtolower($str);
     }
 
     /**
@@ -753,11 +739,7 @@ class Phx
      */
     public function strtoupper($str)
     {
-        if (function_exists('mb_strtoupper')) {
-            return mb_strtoupper($str);
-        }
-
-        return strtoupper($str);
+        return mb_strtoupper($str);
     }
 
     /**
@@ -766,11 +748,7 @@ class Phx
      */
     public function ucfirst($str)
     {
-        if (function_exists('mb_strtoupper') && function_exists('mb_substr') && function_exists('mb_strlen')) {
-            return mb_strtoupper(mb_substr($str, 0, 1)) . mb_substr($str, 1, mb_strlen($str));
-        }
-
-        return ucfirst($str);
+        return mb_strtoupper(mb_substr($str, 0, 1)) . mb_substr($str, 1, mb_strlen($str));
     }
 
     /**
@@ -779,11 +757,7 @@ class Phx
      */
     public function lcfirst($str)
     {
-        if (function_exists('mb_strtolower') && function_exists('mb_substr') && function_exists('mb_strlen')) {
-            return mb_strtolower(mb_substr($str, 0, 1)) . mb_substr($str, 1, mb_strlen($str));
-        }
-
-        return lcfirst($str);
+        return mb_strtolower(mb_substr($str, 0, 1)) . mb_substr($str, 1, mb_strlen($str));
     }
 
     /**
@@ -792,11 +766,7 @@ class Phx
      */
     public function ucwords($str)
     {
-        if (function_exists('mb_convert_case')) {
-            return mb_convert_case($str, MB_CASE_TITLE);
-        }
-
-        return ucwords($str);
+        return mb_convert_case($str, MB_CASE_TITLE);
     }
 
     /**
