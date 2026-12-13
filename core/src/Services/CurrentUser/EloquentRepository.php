@@ -34,22 +34,21 @@ class EloquentRepository implements CurrentUserRepositoryInterface
         $role = (int) ($attributes->role ?? 0);
         $accessContext = $context === 'mgr' ? 0 : 1;
 
-        return [
-            'id' => (int) $user->getKey(),
-            'username' => (string) $user->username,
-            'fullname' => (string) ($attributes->fullname ?? ''),
-            'email' => (string) ($attributes->email ?? ''),
-            'validated' => true,
-            'role' => $role,
-            'permissions' => $this->permissions($role),
-            'docgroups' => $this->docgroups($id, $accessContext),
-            'token' => $token ?: md5((string) session_id()),
-            'lastlogin' => (int) ($attributes->lastlogin ?? 0),
-            'logincount' => (int) ($attributes->logincount ?? 0),
-            'failedlogins' => (int) ($attributes->failedlogincount ?? 0),
-            'loaded_at' => time(),
-            'context' => $context,
-        ];
+        // All safe user_attributes columns, plus the identifying users
+        // columns. SessionStore::put() filters this payload through its
+        // allowlist before it reaches the session.
+        $snapshot = $attributes !== null ? $attributes->getAttributes() : [];
+
+        $snapshot['id'] = (int) $user->getKey();
+        $snapshot['username'] = (string) $user->username;
+        $snapshot['role'] = $role;
+        $snapshot['permissions'] = $this->permissions($role);
+        $snapshot['docgroups'] = $this->docgroups($id, $accessContext);
+        $snapshot['token'] = $token ?: md5((string) session_id());
+        $snapshot['loaded_at'] = time();
+        $snapshot['context'] = $context;
+
+        return $snapshot;
     }
 
     /**
