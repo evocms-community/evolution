@@ -10,7 +10,6 @@ use EvolutionCMS\Services\CurrentUser\EloquentRepository;
 use EvolutionCMS\Services\CurrentUser\SessionStore;
 use EvolutionCMS\Services\CurrentUser\UserManagerActions;
 use Illuminate\Support\ServiceProvider;
-use Throwable;
 
 class CurrentUserServiceProvider extends ServiceProvider
 {
@@ -38,63 +37,5 @@ class CurrentUserServiceProvider extends ServiceProvider
         });
 
         $this->app->alias(CurrentUser::class, 'CurrentUser');
-    }
-
-    /**
-     * Register event listeners.
-     *
-     * @return void
-     */
-    public function boot()
-    {
-        $this->app['events']->listen('evolution.OnUserLogin', function ($params = []) {
-            $userId = (int) ($params['userid'] ?? 0);
-
-            if ($userId <= 0) {
-                return;
-            }
-
-            $context = $this->loginContext($userId);
-
-            if ($context === null) {
-                return;
-            }
-
-            try {
-                // The user manager has already written the session at this
-                // point, so force a snapshot instead of waiting for the TTL.
-                $this->app->make(CurrentUser::class)->refresh($context);
-            } catch (Throwable $exception) {
-                // A failed snapshot must not break the login flow.
-            }
-        });
-
-        $this->app['events']->listen('evolution.OnUserLogout', function () {
-            $session = $this->app->make(CurrentUserSessionInterface::class);
-
-            // Remove only snapshots whose flat session was destroyed. The
-            // other context may still be logged in.
-            foreach (['mgr', 'web'] as $context) {
-                if (!$session->has($context)) {
-                    $session->forget($context);
-                }
-            }
-        });
-    }
-
-    /**
-     * @param int $userId
-     * @return string|null
-     */
-    protected function loginContext(int $userId): ?string
-    {
-        foreach (['mgr', 'web'] as $context) {
-            if (!empty($_SESSION[$context . 'Validated'])
-                && (int) ($_SESSION[$context . 'InternalKey'] ?? 0) === $userId) {
-                return $context;
-            }
-        }
-
-        return null;
     }
 }

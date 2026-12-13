@@ -5,14 +5,6 @@ namespace EvolutionCMS\Interfaces;
 interface CurrentUserSessionInterface
 {
     /**
-     * Determine if the session contains a validated user for the context.
-     *
-     * @param string $context
-     * @return bool
-     */
-    public function has(string $context): bool;
-
-    /**
      * Read the normalized current user snapshot from the session.
      *
      * @param string $context
