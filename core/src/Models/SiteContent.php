@@ -2,6 +2,7 @@
 
 use EvolutionCMS\Extensions\Collection;
 use EvolutionCMS\Models\Builders\SiteContentBuilder;
+use EvolutionCMS\Services\TvRegistry;
 use EvolutionCMS\Traits;
 use Illuminate\Database\Eloquent;
 use Illuminate\Database\Eloquent\Builder;
@@ -114,6 +115,7 @@ class SiteContent extends Eloquent\Model
 {
     use Traits\Models\SoftDeletes,
     Traits\Models\ManagerActions,
+    Traits\Models\HasTvAttributes,
     Traits\Models\TimeMutator;
 
     protected $table = 'site_content';
@@ -424,8 +426,8 @@ class SiteContent extends Eloquent\Model
     }
 
     /*
-     * TODO: вынести получение сопоставлений TV в отдельный репозиторий/сервис.
-     * Пока держим его в модели, чтобы не менять публичный API.
+     * Справочники TV. Делегируют в TvRegistry, чтобы запросы не дублировались
+     * между документами и пользователями.
      */
 
     /**
@@ -435,7 +437,7 @@ class SiteContent extends Eloquent\Model
      */
     public static function tvIdToName(?string $connection = null): array
     {
-        return static::tvDefinitionMap($connection)['id_to_name'];
+        return TvRegistry::idToName($connection);
     }
 
     /**
@@ -445,7 +447,7 @@ class SiteContent extends Eloquent\Model
      */
     public static function tvNameToId(?string $connection = null): array
     {
-        return static::tvDefinitionMap($connection)['name_to_id'];
+        return TvRegistry::nameToId($connection);
     }
 
     /**
@@ -455,7 +457,7 @@ class SiteContent extends Eloquent\Model
      */
     public static function tvIdToDefaultText(?string $connection = null): array
     {
-        return static::tvDefinitionMap($connection)['id_to_default'];
+        return TvRegistry::idToDefaultText($connection);
     }
 
     /**
@@ -465,13 +467,7 @@ class SiteContent extends Eloquent\Model
      */
     public static function templateIdToTvIds(?string $connection = null): array
     {
-        $map = [];
-
-        foreach (SiteTmplvarTemplate::on($connection)->get(['templateid', 'tmplvarid']) as $row) {
-            $map[(int) $row->templateid][] = (int) $row->tmplvarid;
-        }
-
-        return $map;
+        return TvRegistry::templateIdToTvIds($connection);
     }
 
     /**
@@ -486,188 +482,29 @@ class SiteContent extends Eloquent\Model
      */
     public static function tvMaps(?string $connection = null): array
     {
-        return array_merge(
-            static::tvDefinitionMap($connection),
-            ['template_to_ids' => static::templateIdToTvIds($connection)]
-        );
-    }
-
-    /**
-     * @return array{
-     *     id_to_name: array<int, string>,
-     *     name_to_id: array<string, int>,
-     *     id_to_default: array<int, string|null>
-     * }
-     */
-    protected static function tvDefinitionMap(?string $connection = null): array
-    {
-        $idToName = [];
-        $nameToId = [];
-        $idToDefault = [];
-
-        foreach (SiteTmplvar::on($connection)->get(['id', 'name', 'default_text']) as $tmplvar) {
-            $id = (int) $tmplvar->id;
-            $name = (string) $tmplvar->name;
-
-            $idToDefault[$id] = $tmplvar->default_text;
-
-            if ($name !== '') {
-                $idToName[$id] = $name;
-
-                if (!isset($nameToId[$name])) {
-                    $nameToId[$name] = $id;
-                }
-            }
-        }
-
         return [
-            'id_to_name' => $idToName,
-            'name_to_id' => $nameToId,
-            'id_to_default' => $idToDefault,
+            'id_to_name' => TvRegistry::idToName($connection),
+            'name_to_id' => TvRegistry::nameToId($connection),
+            'id_to_default' => TvRegistry::idToDefaultText($connection),
+            'template_to_ids' => TvRegistry::templateIdToTvIds($connection),
         ];
     }
 
-    /**
-     * Разрешает TV-атрибуты при массовом заполнении: имена TV не входят
-     * в $fillable, но должны приниматься наравне с обычными атрибутами.
-     */
-    public function fill(array $attributes)
+    protected function tvValueModelClass(): string
     {
-        if (empty($attributes)) {
-            return parent::fill($attributes);
-        }
-
-        // Не-fillable ключи — единственные кандидаты в TV. Если их нет,
-        // справочник TV не нужен.
-        $unknown = array_diff_key($attributes, $this->fillableFromArray($attributes));
-
-        if (!empty($unknown)) {
-            $nameToId = static::tvNameToId($this->getConnectionName());
-
-            foreach ($unknown as $key => $value) {
-                if (isset($nameToId[$key]) && !$this->isModelColumn($key)) {
-                    $this->setAttribute($key, $value);
-                    unset($attributes[$key]);
-                }
-            }
-        }
-
-        return parent::fill($attributes);
+        return SiteTmplvarContentvalue::class;
     }
 
-    /**
-     * Сохраняет документ и синхронизирует TV-атрибуты с site_tmplvar_contentvalues.
-     */
-    public function save(array $options = [])
+    protected function tvOwnerColumn(): string
     {
-        $tvValues = $this->extractTvAttributes();
-
-        try {
-            $saved = parent::save($options);
-        } finally {
-            $this->restoreTvAttributes($tvValues);
-        }
-
-        if ($saved && !empty($tvValues)) {
-            $this->persistTvAttributes($tvValues);
-
-            // TV-атрибуты либо сохранены, либо осознанно проигнорированы
-            // (не привязаны к шаблону). В обоих случаях модель остаётся чистой.
-            $this->syncOriginalAttributes(array_keys($tvValues));
-        }
-
-        return $saved;
+        return 'contentid';
     }
 
-    /**
-     * Забирает TV-атрибуты из модели, чтобы они не попали в INSERT/UPDATE
-     * site_content. На редактировании сохраняются только изменённые TV.
-     * Атрибуты, не привязанные к шаблону документа, не сохраняются.
-     *
-     * @return array<string, array{id: int, value: mixed, persist: bool}>
-     */
-    protected function extractTvAttributes(): array
+    protected function tvBoundTvIds(): array
     {
-        $attributes = $this->getAttributes();
+        $template = (int) ($this->attributes['template'] ?? 0);
 
-        if (empty($attributes)) {
-            return [];
-        }
-
-        $connection = $this->getConnectionName();
-        $nameToId = static::tvNameToId($connection);
-        $templateId = (int) ($attributes['template'] ?? 0);
-        $allowed = array_flip(static::templateIdToTvIds($connection)[$templateId] ?? []);
-
-        $tvValues = [];
-
-        foreach ($attributes as $key => $value) {
-            if (!isset($nameToId[$key]) || $this->isModelColumn($key)) {
-                continue;
-            }
-
-            $tvId = $nameToId[$key];
-            $value = $value === null ? '' : $value;
-
-            $tvValues[$key] = [
-                'id' => $tvId,
-                'value' => $value,
-                'persist' => isset($allowed[$tvId])
-                    && (!$this->exists || $this->isDirty($key)),
-            ];
-
-            // TV-полей нет в site_content, иначе INSERT/UPDATE упадёт.
-            unset($this->attributes[$key]);
-        }
-
-        return $tvValues;
-    }
-
-    /**
-     * Колонка модели имеет приоритет над одноимённым TV при сохранении.
-     */
-    protected function isModelColumn(string $key): bool
-    {
-        return $key === $this->getKeyName()
-            || $key === static::CREATED_AT
-            || $key === static::UPDATED_AT
-            || $key === static::DELETED_AT
-            || in_array($key, $this->getFillable(), true);
-    }
-
-    /**
-     * @param array<string, array{id: int, value: mixed, persist: bool}> $tvValues
-     */
-    protected function restoreTvAttributes(array $tvValues): void
-    {
-        foreach ($tvValues as $name => $tv) {
-            $this->attributes[$name] = $tv['value'];
-        }
-    }
-
-    /**
-     * @param array<string, array{id: int, value: mixed, persist: bool}> $tvValues
-     */
-    protected function persistTvAttributes(array $tvValues): void
-    {
-        $contentId = $this->getKey();
-
-        if ($contentId === null || $contentId === '') {
-            return;
-        }
-
-        $connection = $this->getConnectionName();
-
-        foreach ($tvValues as $tv) {
-            if (!$tv['persist']) {
-                continue;
-            }
-
-            SiteTmplvarContentvalue::on($connection)->updateOrCreate(
-                ['contentid' => $contentId, 'tmplvarid' => $tv['id']],
-                ['value' => $tv['value']]
-            );
-        }
+        return TvRegistry::templateIdToTvIds($this->getConnectionName())[$template] ?? [];
     }
 
     /**
