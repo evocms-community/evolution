@@ -213,6 +213,19 @@ if (!function_exists('rename_key_arr')) {
     }
 }
 
+if (!function_exists('current_user')) {
+    /**
+     * Get the current user data for the given context.
+     *
+     * @param string|null $context web|mgr
+     * @return \EvolutionCMS\Services\CurrentUser
+     */
+    function current_user(?string $context = null)
+    {
+        return app(\EvolutionCMS\Services\CurrentUser::class)->load($context);
+    }
+}
+
 if (!function_exists('replace_array')) {
     /**
      * @param $data
