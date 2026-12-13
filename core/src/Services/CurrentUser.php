@@ -18,15 +18,36 @@ use Throwable;
  * @property-read int|null $id
  * @property-read string|null $username
  * @property-read string|null $fullname
+ * @property-read string|null $first_name
+ * @property-read string|null $middle_name
+ * @property-read string|null $last_name
  * @property-read string|null $email
- * @property-read bool $validated
+ * @property-read string|null $phone
+ * @property-read string|null $mobilephone
+ * @property-read int $verified
+ * @property-read int $blocked
+ * @property-read int $blockeduntil
+ * @property-read int $blockedafter
  * @property-read int $role
+ * @property-read int $logincount
+ * @property-read int $lastlogin
+ * @property-read int $thislogin
+ * @property-read int $failedlogincount
+ * @property-read int $dob
+ * @property-read int $gender
+ * @property-read string|null $country
+ * @property-read string|null $street
+ * @property-read string|null $city
+ * @property-read string|null $state
+ * @property-read string|null $zip
+ * @property-read string|null $fax
+ * @property-read string|null $photo
+ * @property-read string|null $comment
+ * @property-read int $createdon
+ * @property-read int $editedon
  * @property-read array $permissions
  * @property-read array $docgroups
  * @property-read string $token
- * @property-read int $lastlogin
- * @property-read int $logincount
- * @property-read int $failedlogins
  * @property-read int $loaded_at
  * @property-read string $context
  */
@@ -76,7 +97,8 @@ class CurrentUser
         'full_name' => 'fullname',
         'last_login' => 'lastlogin',
         'login_count' => 'logincount',
-        'failed_logins' => 'failedlogins',
+        'failedlogins' => 'failedlogincount',
+        'failed_logins' => 'failedlogincount',
         'loadedAt' => 'loaded_at',
     ];
 
@@ -166,7 +188,6 @@ class CurrentUser
         $data = $this->currentData();
 
         return $data !== null
-            && !empty($data['validated'])
             && (int) ($data['id'] ?? 0) > 0;
     }
 
@@ -360,8 +381,8 @@ class CurrentUser
             return;
         }
 
-        $this->data[$context] = $snapshot;
         $this->session->put($context, $snapshot);
+        $this->data[$context] = $this->session->get($context) ?? $snapshot;
     }
 
     /**
