@@ -393,7 +393,7 @@
                 @csrf
                 <div class="form-group">
                     <input type="hidden" name="dt"
-                        value="<?= isset($_REQUEST['dt']) ? htmlspecialchars($_REQUEST['dt']) : '' ?>" />
+                        value="{{ get_by_key($_REQUEST, 'dt', '', 'is_scalar') }}" />
                     <label>{{ ManagerTheme::getLexicon('sort_tree') }}</label>
                     <select name="sortby" class="form-control">
                         <option value="isfolder"

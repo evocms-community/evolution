@@ -306,7 +306,7 @@
 
     <h1>
         <i class="{{ $_style['icon_info'] }}"></i>
-        {{ entities(iconv_substr($content['pagetitle'], 0, 50, 'UTF-8')) }}
+        {{ iconv_substr($content['pagetitle'], 0, 50, 'UTF-8') }}
         @if(iconv_strlen($content['pagetitle'], 'UTF-8') > 50)
             ...
         @endif
@@ -449,7 +449,7 @@
                     <div class="form-group clearfix">
                         @if($numRecords > 0)
                             <div class="float-xs-left">
-                                <span class="publishedDoc">{{ $numRecords }} {{ ManagerTheme::getLexicon('resources_in_container') }} (<strong>{{ entities($content['pagetitle']) }}</strong>)</span>
+                                <span class="publishedDoc">{{ $numRecords }} {{ ManagerTheme::getLexicon('resources_in_container') }} (<strong>{{ $content['pagetitle'] }}</strong>)</span>
                             </div>
                         @endif
                         <div class="float-right">
