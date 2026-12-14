@@ -308,7 +308,7 @@
 
     <h1>
         <i class="{{ $_style['icon_info'] }}"></i>
-        {{ entities(iconv_substr($content['pagetitle'], 0, 50, $modx->getConfig('modx_charset')), $modx->getConfig('modx_charset')) }}
+        {{ iconv_substr($content['pagetitle'], 0, 50, $modx->getConfig('modx_charset')) }}
         @if(iconv_strlen($content['pagetitle'], $modx->getConfig('modx_charset')) > 50)
             ...
         @endif
@@ -456,7 +456,7 @@
                     <div class="form-group clearfix">
                         @if($numRecords > 0)
                             <div class="float-xs-left">
-                                <span class="publishedDoc">{{ $numRecords }} {{ ManagerTheme::getLexicon('resources_in_container') }} (<strong>{{ entities($content['pagetitle'], $modx->getConfig('modx_charset')) }}</strong>)</span>
+                                <span class="publishedDoc">{{ $numRecords }} {{ ManagerTheme::getLexicon('resources_in_container') }} (<strong>{{ $content['pagetitle'] }}</strong>)</span>
                             </div>
                         @endif
                         <div class="float-right">
