@@ -6,9 +6,9 @@ use EvolutionCMS\Interfaces\CurrentUserActionsInterface;
 use EvolutionCMS\Interfaces\CurrentUserRepositoryInterface;
 use EvolutionCMS\Interfaces\CurrentUserSessionInterface;
 use EvolutionCMS\Services\CurrentUser;
-use EvolutionCMS\Services\CurrentUser\EloquentRepository;
 use EvolutionCMS\Services\CurrentUser\SessionStore;
 use EvolutionCMS\Services\CurrentUser\UserManagerActions;
+use EvolutionCMS\Services\CurrentUser\UserManagerRepository;
 use Illuminate\Support\ServiceProvider;
 
 class CurrentUserServiceProvider extends ServiceProvider
@@ -21,7 +21,7 @@ class CurrentUserServiceProvider extends ServiceProvider
     public function register()
     {
         $this->app->singleton(CurrentUserSessionInterface::class, SessionStore::class);
-        $this->app->singleton(CurrentUserRepositoryInterface::class, EloquentRepository::class);
+        $this->app->singleton(CurrentUserRepositoryInterface::class, UserManagerRepository::class);
         $this->app->singleton(CurrentUserActionsInterface::class, UserManagerActions::class);
 
         $this->app->bind(CurrentUser::class, function ($app) {

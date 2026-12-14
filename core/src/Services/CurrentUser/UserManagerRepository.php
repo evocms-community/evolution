@@ -5,16 +5,16 @@ namespace EvolutionCMS\Services\CurrentUser;
 use EvolutionCMS\Interfaces\CurrentUserRepositoryInterface;
 use EvolutionCMS\Models\MemberGroup;
 use EvolutionCMS\Models\RolePermissions;
-use EvolutionCMS\Models\User;
 use EvolutionCMS\Models\UserRole;
+use EvolutionCMS\UserManager\Facades\UserManager;
 
 /**
- * Eloquent backed snapshot builder.
+ * UserManager backed snapshot builder.
  *
- * Mirrors the data written by the user manager on login so that a refreshed
- * snapshot and a fresh login cannot drift apart.
+ * User data is loaded through UserManager::get() so the refresh path shares
+ * the same source as the rest of the user subsystem.
  */
-class EloquentRepository implements CurrentUserRepositoryInterface
+class UserManagerRepository implements CurrentUserRepositoryInterface
 {
     /**
      * @param int $id
@@ -24,7 +24,7 @@ class EloquentRepository implements CurrentUserRepositoryInterface
      */
     public function find(int $id, string $context, ?string $token = null): ?array
     {
-        $user = User::query()->with('attributes')->find($id);
+        $user = UserManager::get($id);
 
         if ($user === null) {
             return null;
@@ -34,10 +34,11 @@ class EloquentRepository implements CurrentUserRepositoryInterface
         $role = (int) ($attributes->role ?? 0);
         $accessContext = $context === 'mgr' ? 0 : 1;
 
-        // All safe user_attributes columns, plus the identifying users
-        // columns. SessionStore::put() filters this payload through its
-        // allowlist before it reaches the session.
+        // user_attributes columns plus users columns and any TV values
+        // attached to the User model. SessionStore::put() filters and
+        // normalizes the payload.
         $snapshot = $attributes !== null ? $attributes->getAttributes() : [];
+        $snapshot = array_merge($snapshot, $user->getAttributes());
 
         $snapshot['id'] = (int) $user->getKey();
         $snapshot['username'] = (string) $user->username;

@@ -13,7 +13,8 @@ use Throwable;
  *
  * The service itself is framework agnostic. Session access, persistence and
  * logout are delegated to adapters, so the service can be reused when the
- * project is split into a Laravel package.
+ * project is split into a Laravel package. Dynamic snapshot keys, such as TV
+ * values, are exposed through __get() and all() as they were stored.
  *
  * @property-read int|null $id
  * @property-read string|null $username

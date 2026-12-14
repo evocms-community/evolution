@@ -16,9 +16,31 @@ use EvolutionCMS\Interfaces\CurrentUserSessionInterface;
  * A snapshot is considered valid when it holds a non-zero user id; there is
  * no separate authentication flag because the snapshot itself only exists
  * after a successful login.
+ *
+ * Known users and user_attributes columns are cast to their expected types.
+ * Any other key is treated as a TV value and stored as is; only the fields
+ * listed in EXCLUDED_FIELDS are dropped.
  */
 class SessionStore implements CurrentUserSessionInterface
 {
+    /**
+     * Authentication secrets, session internals and redundant keys that must
+     * never reach the snapshot.
+     *
+     * @var array<int, string>
+     */
+    protected const EXCLUDED_FIELDS = [
+        'password',
+        'cachepwd',
+        'verified_key',
+        'refresh_token',
+        'access_token',
+        'valid_to',
+        'sessionid',
+        'internalKey',
+        'attributes',
+    ];
+
     /**
      * @param string $context
      * @return bool
@@ -103,12 +125,10 @@ class SessionStore implements CurrentUserSessionInterface
     /**
      * Normalize the user record to a safe snapshot.
      *
-     * The allowlist covers the users and user_attributes columns. Secrets such
-     * as users.password, users.cachepwd, users.verified_key,
-     * users.refresh_token, users.access_token, users.valid_to and
-     * user_attributes.sessionid are never stored. The user_attributes.id and
-     * user_attributes.internalKey keys are redundant with users.id and are
-     * dropped as well.
+     * Known users and user_attributes columns plus derived values are cast
+     * and placed first. All remaining keys are TV values and are copied as
+     * is. Authentication secrets, session internals and redundant keys from
+     * EXCLUDED_FIELDS are never stored.
      *
      * @param array $data
      * @param string $context
@@ -119,7 +139,7 @@ class SessionStore implements CurrentUserSessionInterface
         $permissions = $data['permissions'] ?? [];
         $docgroups = $data['docgroups'] ?? [];
 
-        return [
+        $snapshot = [
             // users
             'id' => (int) ($data['id'] ?? 0),
             'username' => (string) ($data['username'] ?? ''),
@@ -161,5 +181,19 @@ class SessionStore implements CurrentUserSessionInterface
             'loaded_at' => (int) ($data['loaded_at'] ?? 0),
             'context' => $context,
         ];
+
+        foreach ($data as $key => $value) {
+            if (array_key_exists($key, $snapshot)) {
+                continue;
+            }
+
+            if (in_array((string) $key, self::EXCLUDED_FIELDS, true)) {
+                continue;
+            }
+
+            $snapshot[$key] = $value;
+        }
+
+        return $snapshot;
     }
 }
