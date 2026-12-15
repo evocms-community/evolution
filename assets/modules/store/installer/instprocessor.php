@@ -243,16 +243,14 @@ if (isset ($_POST['module']) || $installData) {
     echo "<h3>" . $_lang['modules'] . ":</h3> ";
     $selModules = $_POST['module'];
     foreach ($moduleModules as $k => $moduleModule) {
-        $installSample = in_array('sample', $moduleModule[7]) && $installData == 1;
+        $installSample = in_array('sample', $moduleModule[5]) && $installData == 1;
         if ($installSample || in_array($k, $selModules)) {
             $name = evo()->getDatabase()->escape($moduleModule[0]);
             $desc = evo()->getDatabase()->escape($moduleModule[1]);
             $filecontent = $moduleModule[2];
             $properties = $moduleModule[3];
-            $guid = evo()->getDatabase()->escape($moduleModule[4]);
-            $shared = evo()->getDatabase()->escape($moduleModule[5]);
-            $category = evo()->getDatabase()->escape($moduleModule[6]);
-            $icon = evo()->getDatabase()->escape($moduleModule[8]);
+            $category = evo()->getDatabase()->escape($moduleModule[4]);
+            $icon = evo()->getDatabase()->escape($moduleModule[6]);
             if (!file_exists($filecontent))
                 echo "<p>&nbsp;&nbsp;$name: <span class=\"notok\">" . $_lang['unable_install_module'] . " '$filecontent' " . $_lang['not_found'] . ".</span></p>";
             else {
@@ -268,14 +266,14 @@ if (isset ($_POST['module']) || $installData) {
                 if (evo()->getDatabase()->getRecordCount($rs)) {
                     $row = evo()->getDatabase()->getRow($rs,'assoc');
                     $props = evo()->getDatabase()->escape(propUpdate($properties,$row['properties']));
-                    if (!@ evo()->getDatabase()->query("UPDATE `" . $table_prefix . "site_modules` SET modulecode='$module', description='$desc', properties='$props', enable_sharedparams='$shared', icon='$icon' WHERE name='$name';")) {
+                    if (!@ evo()->getDatabase()->query("UPDATE `" . $table_prefix . "site_modules` SET modulecode='$module', description='$desc', properties='$props', icon='$icon' WHERE name='$name';")) {
                         echo "<p>" . mysql_error() . "</p>";
                         return;
                     }
                     echo "<p>&nbsp;&nbsp;$name: <span class=\"ok\">" . $_lang['upgraded'] . "</span></p>";
                 } else {
                     $properties = evo()->getDatabase()->escape(parseProperties($properties, true));
-                    if (!@ evo()->getDatabase()->query("INSERT INTO `" . $table_prefix . "site_modules` (name, description, modulecode, properties, guid, enable_sharedparams, category, icon) VALUES('$name', '$desc', '$module', '$properties', '$guid', '$shared', '$category', '$icon');")) {
+                    if (!@ evo()->getDatabase()->query("INSERT INTO `" . $table_prefix . "site_modules` (name, description, modulecode, properties, category, icon) VALUES('$name', '$desc', '$module', '$properties', '$category', '$icon');")) {
                         echo "<p>" . mysql_error() . "</p>";
                         return;
                     }
@@ -291,20 +289,19 @@ if (isset ($_POST['plugin']) || $installData) {
     echo "<h3>" . $_lang['plugins'] . ":</h3> ";
     $selPlugs = $_POST['plugin'];
     foreach ($modulePlugins as $k=>$modulePlugin) {
-        $installSample = in_array('sample', $modulePlugin[8]) && $installData == 1;
+        $installSample = in_array('sample', $modulePlugin[7]) && $installData == 1;
         if($installSample || in_array($k, $selPlugs)) {
             $name = EvolutionCms()->getDatabase()->escape($modulePlugin[0]);
             $desc = EvolutionCms()->getDatabase()->escape($modulePlugin[1]);
             $filecontent = $modulePlugin[2];
             $properties = $modulePlugin[3];
             $events = explode(",", $modulePlugin[4]);
-            $guid = EvolutionCms()->getDatabase()->escape($modulePlugin[5]);
-            $category = EvolutionCms()->getDatabase()->escape($modulePlugin[6]);
+            $category = EvolutionCms()->getDatabase()->escape($modulePlugin[5]);
             $leg_names = '';
-            $disabled = $modulePlugin[9];
-            if(array_key_exists(7, $modulePlugin)) {
+            $disabled = $modulePlugin[8];
+            if(array_key_exists(6, $modulePlugin)) {
                 // parse comma-separated legacy names and prepare them for sql IN clause
-                $leg_names = "'" . implode("','", preg_split('/\s*,\s*/', EvolutionCms()->getDatabase()->escape($modulePlugin[7]))) . "'";
+                $leg_names = "'" . implode("','", preg_split('/\s*,\s*/', EvolutionCms()->getDatabase()->escape($modulePlugin[6]))) . "'";
             }
             if (!file_exists($filecontent))
                 echo "<p>&nbsp;&nbsp;$name: <span class=\"notok\">" . $_lang['unable_install_plugin'] . " '$filecontent' " . $_lang['not_found'] . ".</span></p>";
@@ -344,7 +341,7 @@ if (isset ($_POST['plugin']) || $installData) {
                         $prev_id = $row['id'];
                     }
                     if($insert === true) {
-                        if(!@EvolutionCms()->getDatabase()->query("INSERT INTO `".$table_prefix."site_plugins` (name,description,plugincode,properties,moduleguid,disabled,category) VALUES('$name','$desc','$plugin','$props','$guid','0','$category');" )) {
+                        if(!@EvolutionCms()->getDatabase()->query("INSERT INTO `".$table_prefix."site_plugins` (name,description,plugincode,properties,disabled,category) VALUES('$name','$desc','$plugin','$props','0','$category');" )) {
                             echo "<p>".mysql_error()."</p>";
                             return;
                         }
@@ -352,7 +349,7 @@ if (isset ($_POST['plugin']) || $installData) {
                     echo "<p>&nbsp;&nbsp;$name: <span class=\"ok\">" . $_lang['upgraded'] . "</span></p>";
                 } else {
                     $properties = EvolutionCms()->getDatabase()->escape(parseProperties($properties, true));
-                    if (!@ EvolutionCms()->getDatabase()->query("INSERT INTO `" . $table_prefix . "site_plugins` (name,description,plugincode,properties,moduleguid,disabled,category) VALUES('$name','$desc','$plugin','$properties','$guid','$disabled','$category');")) {
+                    if (!@ EvolutionCms()->getDatabase()->query("INSERT INTO `" . $table_prefix . "site_plugins` (name,description,plugincode,properties,disabled,category) VALUES('$name','$desc','$plugin','$properties','$disabled','$category');")) {
                         echo "<p>" . mysql_error() . "</p>";
                         return;
                     }

@@ -198,10 +198,7 @@ $_lang["module_management"] = 'Správa modulů';
 $_lang["module_management_msg"] = 'Zde můžete zvolit modul, který byste chtěli spustit nebo upravit. Ke spuštění modulu klikněte na ikonu kostky. Pro úpravu modulu klikněte na název modulu.';
 $_lang["module_msg"] = 'Zde můžete přidávat/upravovat moduly. Modul je sbírka zdrojů (např. pluginů, snippetů, atd.).';
 $_lang["module_name"] = 'Název modulu';
-$_lang["module_resource_msg"] = 'Zde můžete přidat nebo odebrat zdroje, na který tento modul závisí. Pro přidání nových zdrojů klikněte na tlačítko přidat.';
-$_lang["module_resource_title"] = 'Závislosti modulu';
 $_lang["module_title"] = 'Vytvořit/upravit modul';
-$_lang["module_viewdepend_msg"] = 'Zde si můžete prohlédnout přiřazené zdroje, které modul požaduje. Klikněte na tlačítko \'Správce závislostí\' k úpravě závislostí';
 
 // elements
 $_lang["element"] = 'Zdroj';
@@ -431,7 +428,6 @@ $_lang["new_resource"] = 'Nový dokument';
 
 // manage
 $_lang["manage_categories"] = 'Manage Categories';
-$_lang["manage_depends"] = 'Správa závislostí';
 $_lang["manage_files"] = 'Správa souborů';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = 'Správa META tagů a klíčových slov';
@@ -604,7 +600,6 @@ $_lang["delete_last_admin"] = 'You can\'t delete last admin user';
 $_lang["confirm_delete_permission"] = 'Are you sure you want to delete this Permission?';
 $_lang["confirm_duplicate_record"] = 'Opravdu chcete zkopírovat tento záznam?';
 $_lang["confirm_empty_trash"] = 'Chcete trvale odstranit všechny vymazané dokumenty?\n\nPokračovat?';
-$_lang["confirm_load_depends"] = 'Opravdu chcete nahrát Správu závislostí bez uložení vašich změn?';
 $_lang["confirm_name_change"] = 'Změna uživatelského jména může ovlivnit jiné aplikace, které jsou provázané se Správcem obsahu. \n\n Skutečně chcete změnit toto uživatelské jméno?';
 $_lang["confirm_publish"] = '\n\nPublikováním tohoto dokumentu odstraníte nastavené datumy ukončení publikování. Jestli chcete nastavené datum začátku nebo ukončení publikace zachovat, zvolte prosím místo této volby \'Upravit dokument\'.\n\nPokračovať?';
 $_lang["confirm_remove_locks"] = 'Užívatelé někdy vypnou svůj prohlížeč v průběhu úprav dokumentů, šablon, snippetů nebo opustí složku, případně příspěvek v uzamknutém stavu v průběhu úpravy. Stisknutím OK můžete odstranit VŠECHNY zámky, které jsou aktivovní.\n\nPokračovat?';
@@ -715,8 +710,6 @@ $_lang["empty_folder"] = 'Tato složka je prázdná';
 $_lang["empty_recycle_bin"] = 'Odstranit smazané dokumenty';
 $_lang["empty_recycle_bin_empty"] = 'Nejsou žádné smazané dokumenty na odstranění.';
 $_lang["enable_resource"] = 'Povolit zdrojový soubor.';
-$_lang["enable_sharedparams"] = 'Umožnit sdílení parametru';
-$_lang["enable_sharedparams_msg"] = '<b>POZNÁMKA:</b> celkově jedinečné id (GUID) bude použito pro jedinečnou identifikaci tohoto modulu a jeho sdílených parametrů. GUID je také používáno k vytvoření odkazu mezi modulem a pluginy nebo snippety přistupujícími ke sdíleným parametrům.';
 $_lang["enabled"] = 'Povoleno';
 $_lang["error"] = 'Chyba';
 $_lang["error_sending_email"] = 'Chyba při odesílání emailu';
@@ -758,7 +751,6 @@ $_lang["global_tabs"] = 'Global Tabs';
 $_lang["go"] = 'Hledej';
 $_lang["group_access_permissions"] = 'Přístupová práva skupiny uživatelů';
 $_lang['group_tvs'] = 'Group TV';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'Pomoc';
 $_lang["help_msg"] = '<p>You can obtain free community support by <a href="http://forums.modx.com/" target="_blank">visiting the Evolution CMS Forums</a>. There is also a growing body of <a href="http://evolution-docs.com" target="_blank">Evolution CMS Documentation and Guides</a> that touch on virtually every aspect of Evolution CMS.</p><p>We are planning to offer commercial support services for Evolution CMS as well. Please <a href="mailto:dmi3yy@evo.im?subject=Evolution CMS Commercial Support Inquiry">email us if you\'re interested</a>.</p>';
 $_lang["help_title"] = 'Pomoc';
@@ -772,8 +764,6 @@ $_lang["illegal_parent_child"] = 'Nadřazení:\n\nDokument je potomek vybraného
 $_lang["illegal_parent_self"] = 'Nadřazení:\n\nVybraný dokument nemůže být podřízen sám sobě.';
 $_lang["images_management"] = 'Manage Images';
 $_lang["import_files_found"] = '<b>Nalezeno %s dokument(y/ů) k importu...</b>';
-$_lang["import_params"] = 'Importovat sdílené parametry modulu';
-$_lang["import_params_msg"] = 'Můžete importovat parametery nebo nastavení modulu výběrem jména modulu z menu. <b>POZNÁMKA:</b> Aby se moduly objevily v menu, musí být tento plugin/snippet součástí seznam závislostí modulu a modul musí mít povolen parametr sdílení. ';
 $_lang["import_parent_resource"] = 'Nadřízený dokument:';
 $_lang["info"] = 'Informace';
 $_lang["information"] = 'Informace';
@@ -1094,7 +1084,6 @@ $_lang["set_default_all"] = 'Set defaults';
 
 $_lang["settings_after_install"] = 'Protože jde o novou instalaci, bude potřeba zkontrolovat nastavení Evolution CMS nebo ho upravit. Po kontrole nastavení kliněte na \'Uložit\' pro aktulizaci nastavení v databázi.';
 $_lang["settings_config"] = 'Konfigurace';
-$_lang["settings_dependencies"] = 'Závislosti';
 $_lang["settings_events"] = 'Systemové události';
 $_lang["settings_furls"] = 'Zjednodušené URL';
 $_lang["settings_general"] = 'Všeobecné';

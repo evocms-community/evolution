@@ -198,10 +198,7 @@ $_lang["module_management"] = 'Zarządzenie modułami';
 $_lang["module_management_msg"] = 'Tutaj możesz wybrać moduł, który chcesz wykonać lub zmodyfikować. Aby uruchomić moduł kliknij ikonę na siatce. Aby zmodyfikować moduł kliknij w jego nazwę.';
 $_lang["module_msg"] = 'Dodawaj i edytuj moduły. Moduł jest zbiorem elementów (np. wtyczek, snippetów itp).';
 $_lang["module_name"] = 'Nazwa modułu';
-$_lang["module_resource_msg"] = 'Dodawaj lub usuwaj elementy z których korzysta moduł. Aby dodać nowy element, kliknij na jeden z poniższych przycisków.';
-$_lang["module_resource_title"] = 'Zależności modułu';
 $_lang["module_title"] = 'Utwórz/edytuj moduł';
-$_lang["module_viewdepend_msg"] = 'Przeglądaj elementy, z których korzysta moduł. Kliknij na przycisk "Menedżera zależności" aby modyfikować te powiązania.';
 
 // elements
 $_lang["element"] = 'Zasób';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = 'Nowy dokument';
 
 // manage
 $_lang["manage_categories"] = 'Zarządzanie kategoriami';
-$_lang["manage_depends"] = 'Menedżer zależności';
 $_lang["manage_files"] = 'Zarządzanie plikami';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = 'Zarządzanie META tagami i słowami kluczowymi';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'You can\'t delete last admin user';
 $_lang["confirm_delete_permission"] = 'Are you sure you want to delete this Permission?';
 $_lang["confirm_duplicate_record"] = 'Czy na pewno chcesz zduplikować ten rekord?';
 $_lang["confirm_empty_trash"] = 'Opróżnienie kosza spowoduje całkowite usunięcie wcześniej skasowanych dokumentów?nnKontynuować?';
-$_lang["confirm_load_depends"] = 'Czy na pewno chcesz załadować ekran Menedżera zależności bez zapisywania zmian?';
 $_lang["confirm_name_change"] = 'Zmiana nazwy użytkownika może wpłynąć na inne aplikacje podłączone do panelu administracji.\n\nCzy na pewno chcesz zmienić tę nazwę użytkownika?';
 $_lang["confirm_publish"] = '\n\nOpublikowanie tego dokumentu spowoduje usunięcie wcześniejszych dat publikacji/zamknięcia publikacji, które mogły być ustawione. Jeśli chcesz zachować te daty wybierz \'edycję\' dokumentu.nnKontynuować?';
 $_lang["confirm_remove_locks"] = 'Użytkownicy czasami zamykają przeglądarkę podczas edycji dokumentu, szablonu, snippeta lub parsera. W ten sposób pozostawiają edytowane pozycje zablokowane. Naciskając OK możesz zdjąć wszystkie aktualne blokady.nnKontynuować?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = 'Ten folder jest pusty';
 $_lang["empty_recycle_bin"] = 'Opróżnij usunięte dokumenty';
 $_lang["empty_recycle_bin_empty"] = 'Nie ma żadnych usuniętych dokumentów w koszu.';
 $_lang["enable_resource"] = 'Udostępnij plik zasobu.';
-$_lang["enable_sharedparams"] = 'Włącz udostępnianie parametrów';
-$_lang["enable_sharedparams_msg"] = '<b>Uwaga:</b> Powyższy GUID (Globally Unique ID) będzie używany aby jednoznacznie identyfikować ten moduł i udostępniane przez niego parametry. GUID jest także używany to stworzenia połączenia pomiędzy modułem i wtyczkami lub snippetami korzystającymi z udostępnianych parametrów.';
 $_lang["enabled"] = 'Włączone';
 $_lang["error"] = 'Błąd';
 $_lang["error_sending_email"] = 'Błąd przy wysyłaniu e-maila';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Global Tabs';
 $_lang["go"] = 'Dalej';
 $_lang["group_access_permissions"] = 'Dostęp grup użytkowników';
 $_lang['group_tvs'] = 'Grupowanie Zmiennych Szablonu';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'Pomoc';
 $_lang["help_msg"] = '<p>Możesz uzyskać darmową pomoc poprzez <a href="http://forums.modx.com/" target="_blank">odwiedzenie Forum EVO</a>. Istnieje również wciąż rozwijana <a href="http://evolution-docs.com" target="_blank">Dokumentacja i Instrukcje dla EVO</a>, dotyczące praktycznie wszystkich aspektów pracy z EVO.</p><p>Planujemy również usługę wsparcia komercyjnego dla EVO. <a href="mailto:dmi3yy@evo.im?subject=EVO Commercial Support Inquiry">Zainteresowanych prosimy o kontakt mailowy</a>.</p>';
 $_lang["help_title"] = 'Pomoc';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = 'Przypisanie nadrzędne:\n\nDokument jest dziec
 $_lang["illegal_parent_self"] = 'Przypisanie nadrzędne:\n\nWybrany dokument nie może być przypisany do samego siebie.';
 $_lang["images_management"] = 'Zarządzaj obrazami';
 $_lang["import_files_found"] = '<b>Znaleziono %s dokumentów do importu...</b><p />';
-$_lang["import_params"] = 'Importuj parametry udostępniane przez moduł';
-$_lang["import_params_msg"] = 'Możesz zaimportować parametry i ustawienia modułu wybierając nazwę modułu z menu rozwijalnego.<br /><b>Uwaga:</b> Aby moduł pojawił się na liści ta wtyczka/snippet musi być częścią listy zależności modułu oraz moduł musi mieć włączone udostępnianie parametrów. ';
 $_lang["import_parent_resource"] = 'Dokument nadrzędny:';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Informacja';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Ustaw domyślne';
 
 $_lang["settings_after_install"] = 'Ponieważ jest to nowa instalacja, wymagane jest abyś sprawdził ustawienia i zmienił te, które ci nie odpowiadają. Po sprawdzeniu ustawień, naciśnij \'Zapisz\' aby zaktualizować ustawienia w bazie.';
 $_lang["settings_config"] = 'Konfiguracja';
-$_lang["settings_dependencies"] = 'Zależności';
 $_lang["settings_events"] = 'Zdarzenia systemowe';
 $_lang["settings_furls"] = 'Przyjazny URL';
 $_lang["settings_general"] = 'Ogólne';

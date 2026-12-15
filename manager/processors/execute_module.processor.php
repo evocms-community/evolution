@@ -41,13 +41,12 @@ if (is_numeric($id)) {
 } else {
     $content = $modx->modulesFromFile[$id];
     $content['modulecode'] = file_get_contents($content['file']);
-    $content["guid"] = '';
 }
 // Set the item name for logger
 $_SESSION['itemname'] = $content['name'];
 
 // load module configuration
-$parameter = $modx->parseProperties($content["properties"], $content["guid"], 'module');
+$parameter = $modx->parseProperties($content["properties"], $content["name"] ?? null, 'module');
 
 // Set the item name for logger
 $_SESSION['itemname'] = $content['name'];

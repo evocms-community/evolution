@@ -43,7 +43,6 @@ $locked = isset($_POST['locked']) && $_POST['locked'] == 'on' ? '1' : '0';
 $plugincode = $_POST['post'];
 $properties = $_POST['properties'];
 $disabled = isset($_POST['disabled']) && $_POST['disabled'] == 'on' ? '1' : '0';
-$moduleguid = $_POST['moduleguid'];
 $sysevents = !empty($_POST['sysevents']) ? $_POST['sysevents'] : array();
 $parse_docblock = isset($_POST['parse_docblock']) && $_POST['parse_docblock'] == '1' ? '1' : '0';
 $currentdate = time() + $modx->config['server_offset_time'];
@@ -67,7 +66,6 @@ if ($parse_docblock) {
     $name = isset($parsed['name']) ? $parsed['name'] : $name;
     $sysevents = isset($parsed['events']) ? explode(',', $parsed['events']) : $sysevents;
     $properties = isset($parsed['properties']) ? $parsed['properties'] : $properties;
-    $moduleguid = isset($parsed['guid']) ? $parsed['guid'] : $moduleguid;
 
     $description = isset($parsed['description']) ? $parsed['description'] : $description;
     $version = isset($parsed['version']) ? '<b>' . $parsed['version'] . '</b> ' : '';
@@ -104,7 +102,6 @@ switch ($_POST['mode']) {
             'description' => $description,
             'plugincode' => $plugincode,
             'disabled' => $disabled,
-            'moduleguid' => $moduleguid,
             'locked' => $locked,
             'properties' => $properties,
             'category' => $categoryid,
@@ -159,7 +156,6 @@ switch ($_POST['mode']) {
             'description' => $description,
             'plugincode' => $plugincode,
             'disabled' => $disabled,
-            'moduleguid' => $moduleguid,
             'locked' => $locked,
             'properties' => $properties,
             'category' => $categoryid,

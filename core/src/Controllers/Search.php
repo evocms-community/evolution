@@ -363,8 +363,7 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
                     ->orWhere('name', 'LIKE', '%' . $searchfields . '%')
                     ->orWhere('description', 'LIKE', '%' . $searchfields . '%')
                     ->orWhere('snippet', 'LIKE', '%' . $searchfields . '%')
-                    ->orWhere('properties', 'LIKE', '%' . $searchfields . '%')
-                    ->orWhere('moduleguid', 'LIKE', '%' . $searchfields . '%');
+                    ->orWhere('properties', 'LIKE', '%' . $searchfields . '%');
 
                 $count = $results->count();
 
@@ -395,8 +394,7 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
                     ->orWhere('name', 'LIKE', '%' . $searchfields . '%')
                     ->orWhere('description', 'LIKE', '%' . $searchfields . '%')
                     ->orWhere('plugincode', 'LIKE', '%' . $searchfields . '%')
-                    ->orWhere('properties', 'LIKE', '%' . $searchfields . '%')
-                    ->orWhere('moduleguid', 'LIKE', '%' . $searchfields . '%');
+                    ->orWhere('properties', 'LIKE', '%' . $searchfields . '%');
 
                 $count = $results->count();
 
@@ -428,7 +426,6 @@ class Search extends AbstractController implements ManagerTheme\PageControllerIn
                     ->orWhere('description', 'LIKE', '%' . $searchfields . '%')
                     ->orWhere('modulecode', 'LIKE', '%' . $searchfields . '%')
                     ->orWhere('properties', 'LIKE', '%' . $searchfields . '%')
-                    ->orWhere('guid', 'LIKE', '%' . $searchfields . '%')
                     ->orWhere('resourcefile', 'LIKE', '%' . $searchfields . '%');
 
                 $count = $results->count();

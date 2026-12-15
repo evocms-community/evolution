@@ -198,10 +198,7 @@ $_lang["module_management"] = 'Håndtere moduler';
 $_lang["module_management_msg"] = 'Her kan du velge modulen du vil kjøre eller endre. Klikk på ikonet i tabellen for å kjøre modulen. Klikk på modulnavnet for å redigere modulen.';
 $_lang["module_msg"] = 'Her kan du legge til og redigere moduler. En modul er en samling av ressurser (dvs pluginer, kodesnutter etc).';
 $_lang["module_name"] = 'Modulnavn';
-$_lang["module_resource_msg"] = 'Her kan du legge til eller fjerne ressurser som denne modulen er avhengig av. Klikk på en av \'Legg til\'-knappene nedenfor for å legge til en ny ressurs.';
-$_lang["module_resource_title"] = 'Modulavhengigheter';
 $_lang["module_title"] = 'Oprett/rediger modul';
-$_lang["module_viewdepend_msg"] = 'Her kan du se hvilke ressurser modulen er avhengig av. Klikk på knappen \'Håndere avhengigheter\' for å endre avhengigheter.';
 
 // elements
 $_lang["element"] = 'Element';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = 'Nytt dokument';
 
 // manage
 $_lang["manage_categories"] = 'Manage Categories';
-$_lang["manage_depends"] = 'Håndtere avhengigheter';
 $_lang["manage_files"] = 'Håndtere filer';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = 'Håndtere META-tagger og nøkkelord';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'You can\'t delete last admin user';
 $_lang["confirm_delete_permission"] = 'Are you sure you want to delete this Permission?';
 $_lang["confirm_duplicate_record"] = 'Er du sikker på at du vil duplisere denne posten?';
 $_lang["confirm_empty_trash"] = 'Dette kommer til å permanent slette ALLE fjernede dokumenter!\n\nFortsett?';
-$_lang["confirm_load_depends"] = 'Er du sikker på at du vil forlate siden \'Håndtere avhengigheter\' uten å lagre dine endringer?';
 $_lang["confirm_name_change"] = 'Endring av brukernavnet kan påvirke andre programmer som er linket til innholdshåndtereren.\n\nEr du sikker på at du vil endre dette brukernavnet?';
 $_lang["confirm_publish"] = '\n\nOm du publiserer dette dokumentet nå, kommer alle eventuelle (av)publiseringsdatoer til å fjernes. Om du vil beholde eller endre (av)publiseringsdato, velg å \'redigere\' dokumentet isteden.\n\nFortsett?';
 $_lang["confirm_remove_locks"] = 'Iblant lukker brukers sin webleser mens de redigerer dokument, maler, kodesnutter eller håndterere, som kan sette dokumentet det gjelder i en låst tilstand. Ved å trykke OK, fjerner du ALLE nåværende låser.\n\nFortsett?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = 'Denne mappen er tom';
 $_lang["empty_recycle_bin"] = 'Slett fjernede dokumenter';
 $_lang["empty_recycle_bin_empty"] = 'Det finnes ingen fjernede dokumenter å slette.';
 $_lang["enable_resource"] = 'Bruk ressursfil.';
-$_lang["enable_sharedparams"] = 'Bruk delte parametere';
-$_lang["enable_sharedparams_msg"] = '<b>NB:</b> Ovenstående globalt unike ID (GUID) kommer til å brukes til å unikt identifisere denne modulen og dens delte parametere. GUIDen brukes også for å lenke mellom modulen og pluginer eller kodesnutter som bruker modulens delte parametere.';
 $_lang["enabled"] = 'Enabled';
 $_lang["error"] = 'Fil';
 $_lang["error_sending_email"] = 'Feil ved sending av e-post';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Global Tabs';
 $_lang["go"] = 'Go';
 $_lang["group_access_permissions"] = 'Brukergruppetilgang';
 $_lang['group_tvs'] = 'Group TV';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'Hjelp';
 $_lang["help_msg"] = '<p>Besøk <a href="http://forums.modx.com/" target="_blank">EVO Forum</a> hvis du trenger hjelp med EVO. Der finnes også en voksende mengde <a href="http://rtfm.modx.com/evolution/1.0" target="blank">dokumentasjon og guider</a> som berører stort sett alle aspekter av EVO.</p><p>Vi planlegger også å tilby kommersielle supporttjenester. Send oss en <a href="mailto:hello@modx.com?subject=MODX Commercial Support Inquiry">e-postmelding om du er intressert</a>.';
 $_lang["help_title"] = 'Hjelp';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = 'Eiertildeling:\n\nDokumentet er et hund til de
 $_lang["illegal_parent_self"] = 'Eiertildeling:\n\nDet valgte dokumentet kan ikke tildeles til seg selv.';
 $_lang["images_management"] = 'Manage Images';
 $_lang["import_files_found"] = '<b>Fant %s dokumenter for importering...</b>';
-$_lang["import_params"] = 'Importer en modules delte parametere';
-$_lang["import_params_msg"] = 'Du kan importere parameterne eller innstillingene av en modul ved å velge modulens navn i ovenstående meny. <b>OBS:</b> For at moduler skal synes i menyen må denne pluginen/kodesnutten være med i modulens avhengighetsliste og modulen må være satt opp for parameterdeling.';
 $_lang["import_parent_resource"] = 'Eierdokument';
 $_lang["info"] = 'Informasjon';
 $_lang["information"] = 'Informasjon';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Set defaults';
 
 $_lang["settings_after_install"] = 'Etter som dette er en ny installasjom, må du gå igjennom disse instillingene og endre det du vil. Når du har kontrollert alle instillingene, klikk på \'Lagre\' for å oppdatere instillingsdatabasen.<br /><br />';
 $_lang["settings_config"] = 'Konfigurasjon';
-$_lang["settings_dependencies"] = 'Avhengigheter';
 $_lang["settings_events"] = 'Systemhendelse';
 $_lang["settings_furls"] = 'Vanlige adresser';
 $_lang["settings_general"] = 'Generelle';

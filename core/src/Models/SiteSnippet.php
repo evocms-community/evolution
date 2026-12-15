@@ -15,25 +15,19 @@ use EvolutionCMS\Traits;
  * @property string $snippet
  * @property int $locked
  * @property string $properties
- * @property string $moduleguid
  * @property int $createdon
  * @property int $editedon
  * @property int $disabled
  *
  * BelongsTo
  * @property null|Category $categories
- * @property null|SiteModule $module
- * @property null|SiteModule $activeModule
  *
  * Virtual
- * @property string $guid
- * @property-read bool $hasModule
  * @property-read \Carbon\Carbon $created_at
  * @property-read \Carbon\Carbon $updated_at
  * @property-read bool $isAlreadyEdit
  * @property-read null|array $alreadyEditInfo
  * @property-read mixed $already_edit_info
- * @property-read mixed $has_module
  * @property-read mixed $is_already_edit
  *
  * @method static \Illuminate\Database\Eloquent\Builder|\EvolutionCMS\Models\SiteSnippet lockedView()
@@ -69,7 +63,6 @@ class SiteSnippet extends Eloquent\Model
 		'snippet',
 		'locked',
 		'properties',
-		'moduleguid',
 		'disabled'
 	];
 
@@ -119,32 +112,6 @@ class SiteSnippet extends Eloquent\Model
     public function getAlreadyEditInfoAttribute() :? array
     {
         return $this->isAlreadyEdit ? self::getLockedElements(4)[$this->getKey()] : null;
-    }
-
-    public function getGuidAttribute() : string
-    {
-        return trim($this->moduleguid);
-    }
-
-    public function setGuidAttribute($value)
-    {
-        $this->moduleguid = (string)$value;
-    }
-
-    public function getHasModuleAttribute() : bool
-    {
-        return !empty($this->guid);
-    }
-
-    public function module() : Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(SiteModule::class, 'moduleguid', 'guid');
-    }
-
-    public function activeModule() : Eloquent\Relations\BelongsTo
-    {
-        return $this->module()
-            ->where('disabled', '=', 0);
     }
 
     public function getSourceCodeAttribute(){

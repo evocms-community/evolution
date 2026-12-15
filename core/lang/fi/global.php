@@ -198,10 +198,7 @@ $_lang["module_management"] = 'Moduulit';
 $_lang["module_management_msg"] = 'Valitse suoritettava tai muokattava moduuli. Suorita, muokkaa, tee kopio tai poista moduuli napsauttamalla moduulin kuvaketta. Muokkaa moduulia napsauttamalla sen nimeä.';
 $_lang["module_msg"] = 'Muokkaa moduulia. Moduuli on kokoelma elementtejä (esim. liitännäisiä, PHP-palasia jne.).';
 $_lang["module_name"] = 'Moduulin nimi';
-$_lang["module_resource_msg"] = 'Lisää tai poista elementtejä, joista moduuli on riippuvainen. Lisää uusi elementti, napsauttamalla yhtä alapuolella olevista lisää -painikkeista.';
-$_lang["module_resource_title"] = 'Moduulin Riippuvuudet';
 $_lang["module_title"] = 'Muokkaa moduulia';
-$_lang["module_viewdepend_msg"] = 'Moduulista riippuvaiset elementit.';
 
 // elements
 $_lang["element"] = 'Elementti';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = 'Uusi sivu';
 
 // manage
 $_lang["manage_categories"] = 'Manage Categories';
-$_lang["manage_depends"] = 'Muokkaa riippuvuuksia';
 $_lang["manage_files"] = 'Tiedostot';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = 'Metatiedot ja avainsanat';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'You can\'t delete last admin user';
 $_lang["confirm_delete_permission"] = 'Are you sure you want to delete this Permission?';
 $_lang["confirm_duplicate_record"] = 'Haluatko varmasti tehdä kopion?';
 $_lang["confirm_empty_trash"] = 'Tämä tuhoaa pysyvästi KAIKKI poistetut sivut. \n\nJatka?';
-$_lang["confirm_load_depends"] = 'Haluatko varmasti ladata hallitse riippuvaisuuksia näkymän tallentamatta tehtyjä muutoksia?';
 $_lang["confirm_name_change"] = 'Käyttäjänimen muuttaminen voi vaikuttaa muiden sisällönhallintajärjestelmään yhdistettyjen ohjelmien toimintaan. \n\n Oletko varma että haluat muuttaa tätä käyttäjänimeä?';
 $_lang["confirm_publish"] = '\n\Sivun julkaiseminen poistaa kaikki sivuun asetetut julkaisu- ja piilotuspäiväykset. \n\nJatka?';
 $_lang["confirm_remove_locks"] = 'Joskus käyttäjät sulkevat selaimensa esimerkiksi kesken sivun muokkaamisen. Tällöin muokattava kohde saattaa jäädä lukittuun tilaan. Poista kaikki lukot napsauttamalla OK.\n\nJatka?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = 'Kansio on tyhjä';
 $_lang["empty_recycle_bin"] = 'Tyhjennä roskakori';
 $_lang["empty_recycle_bin_empty"] = 'Poistettavia sivuja ei ole.';
 $_lang["enable_resource"] = 'Ota käyttöön elementtitiedosto.';
-$_lang["enable_sharedparams"] = 'Mahdollista parametrien jako';
-$_lang["enable_sharedparams_msg"] = '<strong>HUOMAA:</strong> Globaalia yksilöllinen ID-tunnusta (GUID) käytetään moduulin tunnistautumiseen ja jaettuihin parametreihin. ';
 $_lang["enabled"] = 'Käytössä';
 $_lang["error"] = 'Virhe';
 $_lang["error_sending_email"] = 'Virhe sähköpostin lähetyksessä';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Global Tabs';
 $_lang["go"] = 'OK';
 $_lang["group_access_permissions"] = 'Käyttäjäryhmän oikeudet';
 $_lang['group_tvs'] = 'Group TV';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'Ohjeet';
 $_lang["help_msg"] = '<p>Ongelmatilanteissa tutustu <a href="http://forums.modx.com" target="_blank">MODX:n keskustelufoorumeihin</a>. Lisäksi kannattaa tutustua <a href="http://rtfm.modx.com/evolution/1.0" target="_blank">EVO:n ohjeisiin ja oppaisiin</a> sekä <a href="http://wiki.modx.com/index.php/Main_Page" target="_blank">EVO Wikiin</a>.</p><p>Suunnitteilla on myös kaupallisen EVO-tuen tarjoaminen - ota <a href="mailto:hello@modx.com?subject=MODX Commercial Support Inquiry">yhteyttä</a>, jos olet kiinnostunut.</p>';
 $_lang["help_title"] = 'Ohjeet';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = 'Pääryhmäluokitus:\n\nSivu on valitun sivun 
 $_lang["illegal_parent_self"] = 'Pääryhmäluokitus:\n\nValittu sivu ei voi olla itsensä alasivu.';
 $_lang["images_management"] = 'Manage Images';
 $_lang["import_files_found"] = '<strong>Löytyi %s sivua tuotavaksi...</strong><p/>';
-$_lang["import_params"] = 'Tuo jaetut parametrit';
-$_lang["import_params_msg"] = 'Tuotavat parametrit tai moduulin asetukset. <strong>HUOMAA:</strong> Moduulit ovat valittavissa vain, jos liitännäinen / PHP-palanen on osa moduulin riippuvuuslistaa ja moduulin parametrien jako on käytössä. ';
 $_lang["import_parent_resource"] = 'Pääryhmän sivu:';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Informaatio';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Set defaults';
 
 $_lang["settings_after_install"] = 'Koska tämä on uusi asennus, tulee tarkistaa nämä asetukset ja muuttaa niitä tarpeesi mukaan. Kun olet tarkistanut asetukset, paina "Tallenna" päivittääksesi muutokset tietokantaan.';
 $_lang["settings_config"] = 'Asetukset';
-$_lang["settings_dependencies"] = 'Riippuvuudet';
 $_lang["settings_events"] = 'Järjestelmätapahtumat';
 $_lang["settings_furls"] = 'Selkokieliset osoitteet';
 $_lang["settings_general"] = 'Yleiset';

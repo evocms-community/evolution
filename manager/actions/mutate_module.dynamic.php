@@ -67,17 +67,6 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
         tr: 'displayparamrow',
         td: 'displayparams',
     });
-    function loadDependencies() {
-        if (documentDirty) {
-            if (!confirm("<?= $_lang['confirm_load_depends']?>")) {
-                return;
-            }
-        }
-        documentDirty = false;
-
-        window.location.href = "index.php?id=<?= (isset($_REQUEST['id'])) ? $_REQUEST['id'] : "" ?>&a=113";
-    }
-
     var actions = {
         save: function () {
             documentDirty = false;
@@ -305,26 +294,6 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
             <script type="text/javascript">tp.addTabPage(document.getElementById("tabParams"));</script>
             <div class="container container-body">
                 <div class="form-group">
-                    <div class="row form-row">
-                        <label class="col-md-3 col-lg-2"><?= $_lang['guid'] ?></label>
-                        <div class="col-md-9 col-lg-10">
-                            <input name="guid" type="text" maxlength="32"
-                                   value="<?= ($modx->getManagerApi()->action == 107 ? createGUID() : $content['guid']) ?>"
-                                   class="form-control" onchange="documentDirty=true;"/>
-                            <small class="form-text text-muted"><?= $_lang['import_params_msg'] ?></small>
-                        </div>
-                    </div>
-                    <div class="row form-row">
-                        <label class="col-md-3 col-lg-2" for="enable_sharedparams">
-                            <input name="enable_sharedparams" id="enable_sharedparams"
-                                   type="checkbox"<?= ((isset($content['enable_sharedparams']) && $content['enable_sharedparams'] == 1) ? ' checked="checked"' : '') ?>
-                                   onclick="documentDirty=true;"/> <?= $_lang['enable_sharedparams'] ?></label>
-                        <div class="col-md-9 col-lg-10">
-                            <small class="form-text text-muted"><?= $_lang['enable_sharedparams_msg'] ?></small>
-                        </div>
-                    </div>
-                </div>
-                <div class="form-group">
                     <a href="javascript:;" class="btn btn-primary"
                        onclick="tp.pages[1].select();elementProperties.showParameters(this);return false;"><?= $_lang['update_params'] ?></a>
                 </div>
@@ -336,74 +305,6 @@ require_once(MODX_MANAGER_PATH . 'includes/active_user_locks.inc.php');
             </div>
             <!-- HTML text editor end -->
         </div>
-        <?php if ($modx->getManagerApi()->action == '108'): ?>
-            <!-- Dependencies -->
-            <div class="tab-page" id="tabDepend">
-                <h2 class="tab"><?= $_lang['settings_dependencies'] ?></h2>
-                <script type="text/javascript">tp.addTabPage(document.getElementById("tabDepend"));</script>
-                <div class="container container-body">
-                    <p><?= $_lang['module_viewdepend_msg'] ?></p>
-                    <div class="form-group clearfix">
-                        <a class="btn btn-primary" href="javascript:;" onclick="loadDependencies();return false;">
-                            <i class="<?= $_style["icon_save"] ?>"></i> <?= $_lang['manage_depends'] ?></a>
-                    </div>
-                    <?php
-                    $depobj = \EvolutionCMS\Models\SiteModuleDepobj::query()->select('site_module_depobj.id', \DB::raw('COALESCE(NULL'), 'site_snippets.name',
-                        'site_templates.templatename', 'site_tmplvars.name', 'site_htmlsnippets.name', 'site_tmplvars.name', 'site_plugins.name', 'site_content.pagetitle', \DB::raw('NULL) as name'),
-                        'site_module_depobj.type')
-                        ->leftJoin('site_htmlsnippets', function ($join) {
-                            $join->on('site_htmlsnippets.id', '=', 'site_module_depobj.resource');
-                            $join->on('site_module_depobj.type', '=', \DB::raw(10));
-                        })
-                        ->leftJoin('site_content', function ($join) {
-                            $join->on('site_content.id', '=', 'site_module_depobj.resource');
-                            $join->on('site_module_depobj.type', '=', \DB::raw(20));
-                        })
-                        ->leftJoin('site_plugins', function ($join) {
-                            $join->on('site_plugins.id', '=', 'site_module_depobj.resource');
-                            $join->on('site_module_depobj.type', '=', \DB::raw(30));
-                        })
-                        ->leftJoin('site_snippets', function ($join) {
-                            $join->on('site_snippets.id', '=', 'site_module_depobj.resource');
-                            $join->on('site_module_depobj.type', '=', \DB::raw(40));
-                        })
-                        ->leftJoin('site_templates', function ($join) {
-                            $join->on('site_templates.id', '=', 'site_module_depobj.resource');
-                            $join->on('site_module_depobj.type', '=', \DB::raw(50));
-                        })
-                        ->leftJoin('site_tmplvars', function ($join) {
-                            $join->on('site_tmplvars.id', '=', 'site_module_depobj.resource');
-                            $join->on('site_module_depobj.type', '=', \DB::raw(60));
-                        })
-                        ->where('site_module_depobj.module', $id)
-                        ->orderBy('site_module_depobj.type')
-                        ->orderBy('name');
-
-                    // set page size to 0 to show all items
-                    $grd = new \EvolutionCMS\Support\DataGrid('', $depobj, 0);
-
-                    $grd->noRecordMsg = $_lang['no_records_found'];
-                    $grd->prepareResult = ['type' => [10 => 'Chunk', 20 => 'Document', 30 => 'Plugin', 40 => 'Snippet', 50 => 'Template', 60 => 'TV']];
-
-                    $grd->cssClass = 'grid';
-                    $grd->columnHeaderClass = 'gridHeader';
-                    $grd->itemClass = 'gridItem';
-                    $grd->altItemClass = 'gridAltItem';
-
-                    $grd->pagerStyle = 'white-space: normal;';
-
-                    $grd->columns = $_lang['element_name'] . " ," . $_lang['type'];
-                    $grd->fields = "name,type";
-
-                    // $grd->pageSize = 0;
-                    $grd->pagerLocation = 'both-left';
-
-                    echo $grd->render();
-                    ?>
-                </div>
-            </div>
-        <?php endif; ?>
-
         <!-- access permission -->
         <?php if ($modx->getConfig('use_udperms') && $modx->hasAnyPermissions(['manage_groups', 'manage_module_permissions'])): ?>
         <div class="tab-page" id="tabPermissions">

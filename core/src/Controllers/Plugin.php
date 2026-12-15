@@ -55,7 +55,6 @@ class Plugin extends AbstractController implements ManagerTheme\PageControllerIn
             'elementType' => $this->elementType,
             'categories' => $this->parameterCategories(),
             'action' => $this->getIndex(),
-            'importParams' => $this->parameterImportParams(),
             'docBlockList' => $this->parameterDocBlockList(),
             'internal' => $this->internal,
             'events' => $this->parameterEvents(),
@@ -104,18 +103,6 @@ class Plugin extends AbstractController implements ManagerTheme\PageControllerIn
         return Models\Category::orderBy('rank', 'ASC')
             ->orderBy('category', 'ASC')
             ->get();
-    }
-
-    protected function parameterImportParams(): array
-    {
-
-        return Models\SiteModule::query()->join('site_module_depobj', function ($join) {
-            $join->on('site_module_depobj.module', '=', 'site_modules.id');
-            $join->on('site_module_depobj.type', '=', \DB::raw(30));
-        })->join('site_plugins', 'site_plugins.id', '=', 'site_module_depobj.resource')
-            ->where('site_module_depobj.resource', $this->object->getKey())
-            ->where('site_modules.enable_sharedparams', 1)->orderBy('site_modules.name', 'ASC')->get()
-            ->pluck('name', 'guid')->toArray();
     }
 
     protected function parameterDocBlockList()

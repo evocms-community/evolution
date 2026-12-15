@@ -146,7 +146,6 @@ if (is_dir($pluginPath) && is_readable($pluginPath)) {
                 "$pluginPath/{$params['filename']}",
                 $params['properties'] ?? '',
                 $params['events'],
-                $params['guid'] ?? '',
                 $params['modx_category'],
                 $params['legacy_names'] ?? '',
                 array_key_exists('installset', $params) ? preg_split("/\s*,\s*/", $params['installset']) : false,
@@ -157,9 +156,8 @@ if (is_dir($pluginPath) && is_readable($pluginPath)) {
     $d->close();
 }
 
-// setup modules - array : name, description, type - 0:file or 1:content, file or content,properties, guid,enable_sharedparams
+// setup modules - array : name, description, type - 0:file or 1:content, file or content,properties
 $mm = &$moduleModules;
-$mdp = &$moduleDependencies;
 if (is_dir($modulePath) && is_readable($modulePath)) {
     $d = dir($modulePath);
     while (false !== ($tplfile = $d->read())) {
@@ -174,75 +172,9 @@ if (is_dir($modulePath) && is_readable($modulePath)) {
                 $description,
                 "$modulePath/{$params['filename']}",
                 $params['properties'] ?? '',
-                $params['guid'],
-                (int)$params['shareparams'],
                 $params['modx_category'],
                 array_key_exists('installset', $params) ? preg_split("/\s*,\s*/", $params['installset']) : false
             );
-        }
-        if ((int)$params['shareparams'] || !empty($params['dependencies'])) {
-            $dependencies = explode(',', $params['dependencies']);
-            foreach ($dependencies as $dependency) {
-                $dependency = explode(':', $dependency);
-                switch (trim($dependency[0])) {
-                    case 'template':
-                        $mdp[] = array(
-                            'module' => $params['name'],
-                            'table'  => 'templates',
-                            'column' => 'templatename',
-                            'type'   => 50,
-                            'name'   => trim($dependency[1])
-                        );
-                        break;
-                    case 'tv':
-                    case 'tmplvar':
-                        $mdp[] = array(
-                            'module' => $params['name'],
-                            'table'  => 'tmplvars',
-                            'column' => 'name',
-                            'type'   => 60,
-                            'name'   => trim($dependency[1])
-                        );
-                        break;
-                    case 'chunk':
-                    case 'htmlsnippet':
-                        $mdp[] = array(
-                            'module' => $params['name'],
-                            'table'  => 'htmlsnippets',
-                            'column' => 'name',
-                            'type'   => 10,
-                            'name'   => trim($dependency[1])
-                        );
-                        break;
-                    case 'snippet':
-                        $mdp[] = array(
-                            'module' => $params['name'],
-                            'table'  => 'snippets',
-                            'column' => 'name',
-                            'type'   => 40,
-                            'name'   => trim($dependency[1])
-                        );
-                        break;
-                    case 'plugin':
-                        $mdp[] = array(
-                            'module' => $params['name'],
-                            'table'  => 'plugins',
-                            'column' => 'name',
-                            'type'   => 30,
-                            'name'   => trim($dependency[1])
-                        );
-                        break;
-                    case 'resource':
-                        $mdp[] = array(
-                            'module' => $params['name'],
-                            'table'  => 'content',
-                            'column' => 'pagetitle',
-                            'type'   => 20,
-                            'name'   => trim($dependency[1])
-                        );
-                        break;
-                }
-            }
         }
     }
     $d->close();

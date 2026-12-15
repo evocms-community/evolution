@@ -57,7 +57,6 @@ if (substr($snippet, -2) == '?>') {
 }
 
 $properties = $_POST['properties'];
-$moduleguid = $_POST['moduleguid'];
 $parse_docblock = isset($_POST['parse_docblock']) && $_POST['parse_docblock'] == "1" ? '1' : '0';
 
 //Kyle Jaebker - added category support
@@ -81,7 +80,6 @@ if ($parse_docblock) {
     $parsed = DocBlock::parseFromString($snippet);
     $name = isset($parsed['name']) ? $parsed['name'] : $name;
     $properties = isset($parsed['properties']) ? $parsed['properties'] : $properties;
-    $moduleguid = isset($parsed['guid']) ? $parsed['guid'] : $moduleguid;
 
     $description = isset($parsed['description']) ? $parsed['description'] : $description;
     $version = isset($parsed['version']) ? '<b>' . $parsed['version'] . '</b> ' : '';
@@ -109,7 +107,7 @@ switch ($_POST['mode']) {
         }
 
         //do stuff to save the new doc
-        $newid = EvolutionCMS\Models\SiteSnippet::create(compact('name', 'description', 'snippet', 'moduleguid', 'locked', 'properties', 'category', 'disabled', 'createdon', 'editedon'))->getKey();
+        $newid = EvolutionCMS\Models\SiteSnippet::create(compact('name', 'description', 'snippet', 'locked', 'properties', 'category', 'disabled', 'createdon', 'editedon'))->getKey();
 
         // invoke OnSnipFormSave event
         $modx->invokeEvent("OnSnipFormSave", array(
@@ -149,7 +147,7 @@ switch ($_POST['mode']) {
         //do stuff to save the edited doc
         $siteSnippet = EvolutionCMS\Models\SiteSnippet::find($id);
 
-        $siteSnippet->update(compact('name', 'description', 'snippet', 'moduleguid', 'locked', 'properties', 'category', 'disabled', 'editedon'));
+        $siteSnippet->update(compact('name', 'description', 'snippet', 'locked', 'properties', 'category', 'disabled', 'editedon'));
 
         // invoke OnSnipFormSave event
         $modx->invokeEvent("OnSnipFormSave", array(

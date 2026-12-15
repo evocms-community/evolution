@@ -198,10 +198,7 @@ $_lang["module_management"] = 'Modul-Verwaltung';
 $_lang["module_management_msg"] = 'In dieser Übersicht können Sie Module ausführen und bearbeiten. Um ein Modul zu starten, klicken Sie auf das Symbol des Moduls, für die Bearbeitung auf den Namen.';
 $_lang["module_msg"] = 'Hier können Sie Module verwalten und bearbeiten. Ein Modul ist eine Zusammenfassung von Elementen wie Plugins, Snippets, usw.';
 $_lang["module_name"] = 'Modulname';
-$_lang["module_resource_msg"] = 'Hier können Sie die Ressourcen verwalten, die dieses Modul benötigt. Benutzen Sie die entsprechenden Buttons.';
-$_lang["module_resource_title"] = 'Modulabhängigkeiten';
 $_lang["module_title"] = 'Modul erstellen/bearbeiten';
-$_lang["module_viewdepend_msg"] = 'Hier können Sie die Abhängigkeiten dieses Moduls bearbeiten und verwalten.';
 
 // elements
 $_lang["element"] = 'Element';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = 'Neue Ressource';
 
 // manage
 $_lang["manage_categories"] = 'Kategorien verwalten';
-$_lang["manage_depends"] = 'Abhängigkeiten verwalten';
 $_lang["manage_files"] = 'Datei-Manager';
 $_lang["manage_htmlsnippets"] = 'Chunks verwalten';
 $_lang["manage_metatags"] = 'Meta-Angaben verwalten';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'Sie können den letzten Admin-Benutzer nicht lös
 $_lang["confirm_delete_permission"] = 'Sind Sie sicher, dass Sie diese Berechtigung löschen möchten?';
 $_lang["confirm_duplicate_record"] = 'Sind Sie sicher, dass Sie diesen Eintrag duplizieren möchten?';
 $_lang["confirm_empty_trash"] = 'Beim leeren des Mülleimers werden alle gelöschten Ressourcen dauerhaft entfernt.\n\nFortfahren?';
-$_lang["confirm_load_depends"] = 'Sind Sie sicher, dass Sie das „Abhängigkeiten-verwalten“-Fenster öffnen wollen ohne Ihre Anpassungen zu sichern?';
 $_lang["confirm_name_change"] = 'Die Änderung des Benutzernamens kann möglicherweise Auswirkungen auf die Funktion von Anwendungen Dritter haben, die Daten von EVO verwenden.\n\nSind Sie sicher, dass Sie den Benutzernamen ändern wollen?';
 $_lang["confirm_publish"] = '\n\nDie Veröffentlichung der Ressource löscht alle Veröffentlichungsdaten die eventuell gesetzt wurden. Wenn Sie die Daten beibehalten möchten, wählen Sie stattdessen „Ressource bearbeiten“.\n\nFortfahren?';
 $_lang["confirm_remove_locks"] = 'Manchmal schließen Benutzer ihren Browser während sie Ressourcen oder Elemente bearbeiten. Dabei bleiben diese dann in einem gesperrten Zustand. Wenn Sie OK klicken werden alle Sperren entfernt.\n\nFortfahren?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = 'Dieser Container ist leer';
 $_lang["empty_recycle_bin"] = 'Papierkorb leeren';
 $_lang["empty_recycle_bin_empty"] = 'Es sind keine gelöschten Ressourcen zum Entfernen vorhanden.';
 $_lang["enable_resource"] = 'Element-Datei aktivieren.';
-$_lang["enable_sharedparams"] = 'Gemeinsame Parameter aktivieren';
-$_lang["enable_sharedparams_msg"] = '<b>Hinweis:</b> Diese eindeutige Identifikationsnummer (GUID) wird dazu benutzt, um das Modul eindeutig zu identifizieren und entsprechende Verknüpfungen zwischen Modulen und Plugins, Snippets und gemeinsamen Parametern zu gewährleisten. ';
 $_lang["enabled"] = 'Aktiviert';
 $_lang["error"] = 'Fehler';
 $_lang["error_sending_email"] = 'E-Mail konnte nicht gesendet werden';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Globale Tabs';
 $_lang["go"] = 'Los';
 $_lang["group_access_permissions"] = 'Benutzergruppenberechtigungen';
 $_lang['group_tvs'] = 'TVs gruppieren';
-$_lang["guid"] = 'Eindeutige Identifikationsnummer (GUID)';
 $_lang["help"] = 'Hilfe';
 $_lang["help_msg"] = '<p>Sie können kostenlos Support im <a href="http://forums.modx.com/" target="_blank">EVO Forum</a> erhalten. Zusätzlich werden die <a href="http://evolution-docs.com" target="_blank">EVO Dokumentation und Anleitungen</a> regelmäßig erweitert.</p><p>Desweiteren planen wir auch kostenpflichtigen professionellen Support anzubieten. Bitte <a href="mailto:dmi3yy@evo.im?subject=EVO Commercial Support Inquiry">senden Sie uns bei Interesse eine Email</a>.</p>';
 $_lang["help_title"] = 'Hilfe';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = 'Container-Zuweisung:\n\nDie Ressource ist dem 
 $_lang["illegal_parent_self"] = 'Container-Zuweisung:\n\nDie Ressource kann nicht sich selbst zugewiesen werden.';
 $_lang["images_management"] = 'Bilder verwalten';
 $_lang["import_files_found"] = '<b>%s Ressourcen für den Import gefunden …</b><p />';
-$_lang["import_params"] = 'Importieren von gemeinsamen Parametern';
-$_lang["import_params_msg"] = 'Sie können die Parameter und Einstellungen mittels obiger Auswahlliste importieren. <b>Hinweis:</b> Damit Module in dieser Liste erscheinen, muss das jeweilige Plugin/Snippet in der Abhängigkeitsliste des Moduls stehen und das Modul muss die Option „Gemeinsame Parameter“ aktiviert haben. ';
 $_lang["import_parent_resource"] = 'Container:';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Information';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Alle zurücksetzen';
 
 $_lang["settings_after_install"] = 'Da es sich um eine neue Installation handelt, ist es erforderlich dass Sie diese Einstellungen prüfen und gegebenenfalls anpassen. Drücken Sie danach auf \'Speichern\'.';
 $_lang["settings_config"] = 'Konfiguration';
-$_lang["settings_dependencies"] = 'Abhängigkeiten';
 $_lang["settings_events"] = 'Systemereignisse';
 $_lang["settings_furls"] = 'Benutzerfreundliche URL';
 $_lang["settings_general"] = 'Allgemein';

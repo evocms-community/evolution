@@ -25,8 +25,6 @@ $modx->invokeEvent(
 
 // delete the module.
 EvolutionCMS\Models\SiteModule::destroy($id);
-// delete the module dependencies.
-EvolutionCMS\Models\SiteModuleDepobj::where('module', $id)->delete();
 // delete the module user group access.
 EvolutionCMS\Models\SiteModuleAccess::where('module', $id)->delete();
 

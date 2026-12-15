@@ -24,7 +24,6 @@ global $moduleSnippets;
 global $modulePlugins;
 global $moduleModules;
 global $moduleTVs;
-global $moduleDependencies;
 
 global $errors;
 
@@ -474,11 +473,9 @@ try {
             $installDataLevel['modules'][$moduleModule[0]] = array(
                 'data' => array(
                     'desc' => $moduleModule[1],
-                    'category' => $moduleModule[6],
+                    'category' => $moduleModule[4],
                     'file' => $moduleModule[2],
-                    'guid' => $moduleModule[4],
                     'props' => $moduleModule[3],
-                    'shared' => $moduleModule[5],
                 ),
                 'type' => '', // update, create
                 /*'error' => array(
@@ -486,15 +483,13 @@ try {
             'content' => ''
             )*/
             );
-            $installSample = in_array('sample', $moduleModule[7]) && $installData == 1;
+            $installSample = in_array('sample', $moduleModule[5]) && $installData == 1;
             if ($installSample || in_array($k, $selModules)) {
                 $name = $moduleModule[0];
                 $desc = $moduleModule[1];
                 $filecontent = $moduleModule[2];
                 $properties = $moduleModule[3];
-                $guid = $moduleModule[4];
-                $shared = $moduleModule[5];
-                $category = $moduleModule[6];
+                $category = $moduleModule[4];
                 if (!file_exists($filecontent)) {
                     $installDataLevel['modules'][$moduleModule[0]]['error'] = array(
                         'type' => 'file_not_found',
@@ -515,7 +510,6 @@ try {
                         $moduleRecord->properties = $props;
                         $moduleRecord->modulecode = $module;
                         $moduleRecord->description = $desc;
-                        $moduleRecord->enable_sharedparams = (int) $shared;
                         $moduleRecord->save();
 
                     } else {
@@ -523,7 +517,7 @@ try {
                         $properties = parseProperties($properties, true);
                         \EvolutionCMS\Models\SiteModule::create(['name' => $name,
                             'description' => $desc, 'modulecode' => $module, 'properties' => $properties,
-                            'guid' => $guid, 'enable_sharedparams' => (int) $shared, 'category' => $category]);
+                            'category' => $category]);
                     }
                 }
             } else {
@@ -542,9 +536,8 @@ try {
                 'data' => array(
                     'desc' => $modulePlugin[1],
                     'file' => $modulePlugin[2],
-                    'category' => $modulePlugin[6],
-                    'guid' => $modulePlugin[5],
-                    'disabled' => $modulePlugin[9],
+                    'category' => $modulePlugin[5],
+                    'disabled' => $modulePlugin[8],
                     'events' => explode(',', $modulePlugin[4]),
                     'props' => $modulePlugin[3],
                 ),
@@ -555,7 +548,7 @@ try {
             )*/
             );
 
-            $installSample = is_array($modulePlugin[8]) && in_array('sample', $modulePlugin[8]) && $installData == 1;
+            $installSample = is_array($modulePlugin[7]) && in_array('sample', $modulePlugin[7]) && $installData == 1;
 
             if ($installSample || in_array($k, $selPlugs)) {
                 $name = $modulePlugin[0];
@@ -563,17 +556,13 @@ try {
                 $filecontent = $modulePlugin[2];
                 $properties = $modulePlugin[3];
                 $events = explode(',', $modulePlugin[4]);
-                $guid = $modulePlugin[5];
-                if (is_null($guid)) {
-                    $guid = '';
-                }
 
-                $category = $modulePlugin[6];
+                $category = $modulePlugin[5];
                 $leg_names = '';
-                $disabled = $modulePlugin[9];
-                if (array_key_exists(7, $modulePlugin)) {
+                $disabled = $modulePlugin[8];
+                if (array_key_exists(6, $modulePlugin)) {
                     // parse comma-separated legacy names and prepare them for sql IN clause
-                    $leg_names = preg_split('/\s*,\s*/', $modulePlugin[7]);
+                    $leg_names = preg_split('/\s*,\s*/', $modulePlugin[6]);
                 }
                 if (!file_exists($filecontent)) {
                     $installDataLevel['plugins'][$modulePlugin[0]]['error'] = array(
@@ -618,13 +607,13 @@ try {
                             $prev_id = $pluginRecord->getKey();
                         }
                         if ($insert === true) {
-                            \EvolutionCMS\Models\SitePlugin::create(['name' => $name, 'description' => $desc, 'plugincode' => $plugin, 'properties' => $props, 'moduleguid' => $guid, 'disabled' => 0, 'category' => $category]);
+                            \EvolutionCMS\Models\SitePlugin::create(['name' => $name, 'description' => $desc, 'plugincode' => $plugin, 'properties' => $props, 'disabled' => 0, 'category' => $category]);
                         }
                     } else {
                         $installDataLevel['plugins'][$modulePlugin[0]]['type'] = 'create';
 
                         $properties = parseProperties($properties, true);
-                        \EvolutionCMS\Models\SitePlugin::create(['name' => $name, 'description' => $desc, 'plugincode' => $plugin, 'properties' => $properties, 'moduleguid' => $guid, 'disabled' => $disabled, 'category' => $category]);
+                        \EvolutionCMS\Models\SitePlugin::create(['name' => $name, 'description' => $desc, 'plugincode' => $plugin, 'properties' => $properties, 'disabled' => $disabled, 'category' => $category]);
 
                     }
                     // add system events
@@ -775,67 +764,7 @@ try {
     }
 
     if ($errorData === false) {
-        $installLevel = 6;
-    }
-
-    $errorInstall = false;
-    if ($installLevel === 6) {
-        $installDependencyLevel = array();
-
-        // Install Dependencies
-        foreach ($moduleDependencies as $dependency) {
-            $installDependencyLevel[$dependency['module']] = array(
-                // 'type' => '' //create, update
-                /*'error' => array(
-                'type' => 'sql',
-                'content' => ''
-                )*/
-                /*'extra' => array(
-            'type' => '', //error, done
-            'content' => '' //dependency name or error message
-            )*/
-            );
-            $modules = \EvolutionCMS\Models\SiteModule::where('name', $dependency['module'])->first();
-
-            $moduleId = $modules->id;
-            $moduleGuid = $modules->guid;
-            // get extra id
-            $dependencyRecord = \DB('site_' . $dependency['table'])->where($dependency['column'], $dependency['name'])->first();
-
-            $extraId = $dependencyRecord->getKey();
-            $moduleDependenciesRecord = \EvolutionCMS\Models\SiteModuleDepobj::query()
-                ->where('module', (int) $moduleId)
-                ->where('resource', (int) $extraId)
-                ->where('type', (int) $dependency['type'])->first();
-            // setup extra as module dependency
-
-            if (is_null($moduleDependenciesRecord)) {
-                $moduleDependenciesRecord = \EvolutionCMS\Models\SiteModuleDepobj::create(['module' => (int) $moduleId,
-                    'resource' => (int) $extraId, 'type' => (int) $dependency['type']]);
-
-                $installDependencyLevel[$dependency['module']]['type'] = 'create';
-            } else {
-                $moduleDependenciesRecord->module = (int) $moduleId;
-                $moduleDependenciesRecord->resource = (int) $extraId;
-                $moduleDependenciesRecord->type = (int) $dependency['type'];
-                $moduleDependenciesRecord->save();
-
-                $installDependencyLevel[$dependency['module']]['type'] = 'update';
-            }
-            if ($dependency['type'] == 30 || $dependency['type'] == 40) {
-                // set extra guid for plugins and snippets
-                $dependencyRecord = \DB('site_' . $dependency['table'])->where($dependency['column'], $dependency['name'])->first();
-
-                if (!is_null($dependencyRecord)) {
-                    $dependencyRecord->moduleguid = (int) $moduleGuid;
-                    $dependencyRecord->save();
-
-                }
-            }
-        }
-        if ($errorInstall === false) {
-            $installLevel = 7;
-        }
+        $installLevel = 7;
     }
 
     if ($installLevel === 7) {
