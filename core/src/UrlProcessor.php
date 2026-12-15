@@ -653,15 +653,16 @@ class UrlProcessor
             return null;
         }
 
-        // Strip conflicting id/q from query string
+        // Strip conflicting id from query string
         if (Str::contains($_SERVER['REQUEST_URI'], '?')) {
-            $qstring = preg_replace("#(^|&)(q|id)=[^&]+#", '', Str::after($_SERVER['REQUEST_URI'], '?'));
+            $qstring = preg_replace("#(^|&)id=[^&]+#", '', Str::after($_SERVER['REQUEST_URI'], '?'));
+            $qstring = trim((string) $qstring, '&');
         } else {
             $qstring = '';
         }
 
         if ($id === (int) $this->core->getConfig('site_start')) {
-            $requestedURL = Request::getSchemeAndHttpHost() . '/' . $query;
+            $requestedURL = Request::getSchemeAndHttpHost() . '/' . ltrim($query, '/');
             if ($requestedURL === $this->core->getConfig('site_url')) {
                 return null;
             }
@@ -672,7 +673,7 @@ class UrlProcessor
                 return null;
             }
 
-            if ($this->core->getConfig('base_url') . '?' . $qstring === $_SERVER['REQUEST_URI']) {
+            if ($this->core->getConfig('base_url') . ($qstring ? '?' . $qstring : '') === $_SERVER['REQUEST_URI']) {
                 return null;
             }
             $url = $this->core->getConfig('site_url');
@@ -687,14 +688,14 @@ class UrlProcessor
             $strictURL = substr($strictURL, strlen($this->core->getConfig('base_url')));
         }
 
-        $url_path = $query;
+        $url_path = ltrim($query, '/');
         if (strpos($url_path, $this->core->getConfig('base_url')) === 0) {
             $url_path = substr($url_path, strlen($this->core->getConfig('base_url')));
         }
+        $url_path = trim($url_path, '/');
+        $strictPath = trim($strictURL, '/');
 
-        if (stripos($_SERVER['REQUEST_URI'], '/?q=' . $strictURL) !== false
-            ||
-            ($url_path != $strictURL && $id !== (int) $this->core->getConfig('error_page'))) {
+        if ($url_path !== $strictPath && $id !== (int) $this->core->getConfig('error_page')) {
             if ($qstring) {
                 return $this->core->getConfig('site_url') . $strictURL . '?' . $qstring;
             }
