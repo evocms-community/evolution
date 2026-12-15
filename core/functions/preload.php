@@ -105,103 +105,75 @@ if (!function_exists('startCMSSession')) {
      */
     function startCMSSession()
     {
-        global $session_cookie_path, $session_cookie_domain;
         if (is_cli()) {
             return;
         }
-        if(defined('NO_SESSION') && !defined('IN_MANAGER_MODE')) {
+        if (defined('NO_SESSION') && !(defined('IN_MANAGER_MODE') && IN_MANAGER_MODE)) {
             return;
         }
-        if(session_status() === PHP_SESSION_ACTIVE) {
+        if (session_status() === PHP_SESSION_ACTIVE) {
             return;
         }
+
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
 
         session_name(SESSION_COOKIE_NAME);
-        removeInvalidCmsSessionIds(SESSION_COOKIE_NAME);
         session_cache_limiter('');
-        if (isset ($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) === 'on') {
-            $secure = true;
-        } else {
-            $secure = ($_SERVER['SERVER_PORT'] == HTTPS_PORT);
-        }
-        session_set_cookie_params(
-            0
-            , $session_cookie_path ? $session_cookie_path : MODX_BASE_URL
-            , $session_cookie_domain ? $session_cookie_domain : ''
-            , $secure
-            , true
-        );
 
-        if (SESSION_STORAGE == 'redis' && class_exists('Redis')) {
-            $redis = new Redis();
-            if ($redis->connect(env('REDIS_HOST', '127.0.0.1'),
-                    env('REDIS_PORT', 6379),
-                    env('REDIS_TIMEOUT', 60),
-                    NULL,
-                    0,
-                    0,
-                    ['auth' => [env('REDIS_USER', null), env('REDIS_PASS', null)]])
-                && $redis->select(env('REDIS_SESSION_DATABASE', 0))) {
+        $https = $_SERVER['HTTPS'] ?? '';
+        $forwardedProto = strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')[0]));
+        $serverPort = (int)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? $_SERVER['SERVER_PORT'] ?? 0);
+        $secure = ($https !== '' && strtolower((string)$https) !== 'off')
+            || $forwardedProto === 'https'
+            || $serverPort === (int)HTTPS_PORT;
+
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => SESSION_COOKIE_PATH !== '' ? SESSION_COOKIE_PATH : MODX_BASE_URL,
+            'domain' => SESSION_COOKIE_DOMAIN,
+            'secure' => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+
+        if (SESSION_STORAGE === 'redis') {
+            if (!class_exists('Redis')) {
+                error_log('Redis session storage is configured, but the Redis extension is not available');
+            } else {
+                $redis = new Redis();
                 try {
-                    $handler = new \suffi\RedisSessionHandler\RedisSessionHandler($redis);
-                    session_set_save_handler($handler);
+                    if (!$redis->connect(
+                        REDIS_HOST,
+                        REDIS_PORT,
+                        env('REDIS_TIMEOUT', 60),
+                        null,
+                        0,
+                        0,
+                        ['auth' => [env('REDIS_USER', null), env('REDIS_PASS', null)]]
+                    )) {
+                        error_log('Unable to connect to Redis for session storage');
+                    } elseif (!$redis->select(env('REDIS_SESSION_DATABASE', 0))) {
+                        error_log('Unable to select Redis database for session storage');
+                    } else {
+                        $handler = new \suffi\RedisSessionHandler\RedisSessionHandler($redis);
+                        session_set_save_handler($handler);
+                    }
                 } catch (RedisException $exception) {
-
+                    error_log('Unable to initialize Redis session handler: ' . $exception->getMessage());
                 } catch (\Exception $exception) {
-
+                    error_log('Unable to initialize Redis session handler: ' . $exception->getMessage());
                 }
             }
         }
 
-        session_start();
-        $key = "modx.mgr.session.cookie.lifetime";
-
-        if (isset($_SESSION[$key]) && is_numeric($_SESSION[$key])) {
-            setcookie(
-                session_name()
-                , session_id()
-                , (int)$_SESSION[$key] ? $_SERVER['REQUEST_TIME'] + (int)$_SESSION[$key] : 0
-                , $session_cookie_path ? $session_cookie_path : MODX_BASE_URL
-                , $session_cookie_domain ? $session_cookie_domain : ''
-                , $secure
-                , true
-            );
+        if (!session_start()) {
+            throw new RuntimeException('Unable to start session');
         }
+
         if (!isset($_SESSION['modx.session.created.time'])) {
-            $_SESSION['modx.session.created.time'] = $_SERVER['REQUEST_TIME'];
+            $_SESSION['modx.session.created.time'] = $_SERVER['REQUEST_TIME'] ?? time();
         }
-    }
-}
-
-if (!function_exists('removeInvalidCmsSessionFromStorage')) {
-    /**
-     * @param $storage
-     * @param $session_name
-     * @return void
-     */
-    function removeInvalidCmsSessionFromStorage(&$storage, $session_name)
-    {
-        if (isset($storage[$session_name]) && ($storage[$session_name] === '' || $storage[$session_name] === 'deleted')) {
-            unset($storage[$session_name]);
-        }
-    }
-}
-
-if (!function_exists('removeInvalidCmsSessionIds')) {
-    /**
-     * @param $session_name
-     * @return void
-     */
-    function removeInvalidCmsSessionIds($session_name)
-    {
-        if (is_cli()) {
-            return;
-        }
-        // session ids is invalid iff it is empty string
-        // storage priorioty can see in PHP source ext/session/session.c
-        removeInvalidCmsSessionFromStorage($_COOKIE, $session_name);
-        removeInvalidCmsSessionFromStorage($_GET, $session_name);
-        removeInvalidCmsSessionFromStorage($_POST, $session_name);
     }
 }
 
