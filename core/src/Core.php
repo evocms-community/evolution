@@ -2072,10 +2072,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $snip_content = $snippetModel->snippet;
             $snip_prop = $snippetModel->properties;
 
-            $snip_prop = array_merge(
-                $this->parseProperties($snip_prop),
-                $this->parseProperties(optional($snippetModel->activeModule)->properties ?? [])
-            );
+            $snip_prop = $this->parseProperties($snip_prop);
             $snip_prop = empty($snip_prop) ? '{}' : json_encode($snip_prop);
         } else {
             $snip_content = null;

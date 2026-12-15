@@ -30,26 +30,15 @@ $module = EvolutionCMS\Models\SiteModule::select(
     "resourcefile",
     "createdon",
     "editedon",
-    "guid",
-    "enable_sharedparams",
     "properties",
     "modulecode"
 )->findOrFail($id);
 
 $moduleNew = $module->replicate();
 $moduleNew->name .= " {$_lang['duplicated_el_suffix']}{$count}";
-$moduleNew->guid = createGUID();
 $moduleNew->disabled = 1;
 $moduleNew->save();
 $newid = $moduleNew->id;
-
-// duplicate module dependencies
-EvolutionCMS\Models\SiteModuleDepobj::select("module", "resource", "type")
-    ->where('module', $id)->get()
-    ->each(function ($item, $key) use ($newid) {
-        $item->module = $newid;
-        $item->replicate()->save();
-    });
 
 // duplicate module user group access
 EvolutionCMS\Models\SiteModuleAccess::select("module", "usergroup")

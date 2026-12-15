@@ -21,7 +21,7 @@ if ($count >= 1) {
 }
 
 // duplicate Plugin
-$plugin = EvolutionCMS\Models\SitePlugin::select("name", "description", "disabled", "moduleguid", "plugincode", "properties", "category")
+$plugin = EvolutionCMS\Models\SitePlugin::select("name", "description", "disabled", "plugincode", "properties", "category")
     ->findOrFail($id);
 
 $pluginNew = $plugin->replicate();

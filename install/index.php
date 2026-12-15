@@ -62,10 +62,10 @@ if (empty($_GET['s'])) {
     // snippets - array : name, description, type - 0:file or 1:content, file or content,properties
     $moduleSnippets = array();
 
-    // plugins - array : name, description, type - 0:file or 1:content, file or content,properties, events,guid
+    // plugins - array : name, description, type - 0:file or 1:content, file or content,properties, events
     $modulePlugins = array();
 
-    // modules - array : name, description, type - 0:file or 1:content, file or content,properties, guid
+    // modules - array : name, description, type - 0:file or 1:content, file or content,properties
     $moduleModules = array();
 
     // templates - array : name, description, type - 0:file or 1:content, file or content,properties
@@ -73,7 +73,6 @@ if (empty($_GET['s'])) {
 
     // template variables - array : name, description, type - 0:file or 1:content, file or content,properties
     $moduleTVs = array();
-    $moduleDependencies = array(); // module depedencies - array : module, table, column, type, name
 
     $errors = 0;
 

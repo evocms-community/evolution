@@ -53,7 +53,6 @@ class Snippet extends AbstractController implements ManagerTheme\PageControllerI
             'elementType' => $this->elementType,
             'categories' => $this->parameterCategories(),
             'action' => $this->getIndex(),
-            'importParams' => $this->parameterImportParams(),
             'docBlockList' => $this->parameterDocBlockList(),
             'events' => $this->parameterEvents(),
             'actionButtons' => $this->parameterActionButtons(),
@@ -101,17 +100,6 @@ class Snippet extends AbstractController implements ManagerTheme\PageControllerI
         return Models\Category::orderBy('rank', 'ASC')
             ->orderBy('category', 'ASC')
             ->get();
-    }
-
-    protected function parameterImportParams()
-    {
-        return Models\SiteModule::query()->join('site_module_depobj', function ($join) {
-            $join->on('site_module_depobj.module', '=', 'site_modules.id');
-            $join->on('site_module_depobj.type', '=', \DB::raw(40));
-        })->join('site_snippets', 'site_snippets.id', '=', 'site_module_depobj.resource')
-            ->where('site_module_depobj.resource', $this->object->getKey())
-            ->where('site_modules.enable_sharedparams', 1)->orderBy('site_modules.name', 'ASC')->get()
-            ->pluck('name', 'guid')->toArray();
     }
 
     protected function parameterDocBlockList()

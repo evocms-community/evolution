@@ -16,7 +16,6 @@ use EvolutionCMS\Traits;
  * @property int $locked
  * @property string $properties
  * @property int $disabled
- * @property string $moduleguid
  * @property int $createdon
  * @property int $editedon
  *
@@ -69,8 +68,7 @@ class SitePlugin extends Eloquent\Model
 		'plugincode',
 		'locked',
 		'properties',
-		'disabled',
-		'moduleguid'
+		'disabled'
 	];
 
     protected $managerActionsMap = [

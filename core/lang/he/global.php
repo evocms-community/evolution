@@ -198,10 +198,7 @@ $_lang["module_management"] = 'ניהול מודולים';
 $_lang["module_management_msg"] = 'Choose the Module you would like to execute or modify. To run the Module click on the icon in the grid. To modify the Module click on the name of the Module.';
 $_lang["module_msg"] = 'Add/edit Modules. A Module is a collection of Elements (e.g. Plugins, Snippets, etc).';
 $_lang["module_name"] = 'שם מודול';
-$_lang["module_resource_msg"] = 'Add or remove Elements upon which this Module depends. To add a new Element click on the one of the add buttons below.';
-$_lang["module_resource_title"] = 'תלויות מודולים';
 $_lang["module_title"] = 'צור או ערוך מודול';
-$_lang["module_viewdepend_msg"] = 'View the assigned Elements on which this Module depends. Click on the "Manager Dependencies" button to modify the dependencies';
 
 // elements
 $_lang["element"] = 'אלמנט';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = 'מסמך חדש';
 
 // manage
 $_lang["manage_categories"] = 'Manage Categories';
-$_lang["manage_depends"] = 'ניהול תלויות';
 $_lang["manage_files"] = 'ניהול קבצים';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = 'ניהול מילות מפתח ותגיות מטה';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'You can\'t delete last admin user';
 $_lang["confirm_delete_permission"] = 'Are you sure you want to delete this Permission?';
 $_lang["confirm_duplicate_record"] = 'Are you sure you want to duplicate this record?';
 $_lang["confirm_empty_trash"] = 'This will permanently remove ALL deleted Resources?\n\nProceed?';
-$_lang["confirm_load_depends"] = 'Are you sure you want to load the Manage Dependencies screen without saving your modifications?';
 $_lang["confirm_name_change"] = 'Changing the username can affect other applications that are linked to the Content Manager.\n\nAre you sure you want to change this username?';
 $_lang["confirm_publish"] = '\n\nPublishing this Resource now will remove any (un)publishing dates that may have been set. If you wish to set or keep publish or unpublish dates, please choose to \'edit\' the Resource instead.\n\nProceed?';
 $_lang["confirm_remove_locks"] = 'Users sometimes close their browser while editing Resources, Templates, Snippets or parsers, possibly leaving the item they were editing in locked state. By pressing OK you can remove ALL locks currently in place.\n\nProceed?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = 'התיקייה הזו ריקה';
 $_lang["empty_recycle_bin"] = 'מחק מסמכים לצמיתות';
 $_lang["empty_recycle_bin_empty"] = 'לא נמצאו מסמכים למחיקה לצמיתות.';
 $_lang["enable_resource"] = 'Enable Element file.';
-$_lang["enable_sharedparams"] = 'Enable parameter sharing';
-$_lang["enable_sharedparams_msg"] = '<b>NOTE:</b> The above globally unique id (GUID) will be used to uniquely identify this Module and it\'s shared parameters. The GUID is also used to form a link between the Module and the Plugins or Snippets accessing the it\'s shared parameters. ';
 $_lang["enabled"] = 'מופעל';
 $_lang["error"] = 'שגיאה';
 $_lang["error_sending_email"] = 'שגיאה בניסיון לשליחת מייל';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Global Tabs';
 $_lang["go"] = 'Go';
 $_lang["group_access_permissions"] = 'User group access';
 $_lang['group_tvs'] = 'Group TV';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'עזרה';
 $_lang["help_msg"] = '<p>You can obtain free community support by <a href="http://forums.modx.com/" target="_blank">visiting the Evolution CMS Forums</a>. There is also a growing body of <a href="http://evolution-docs.com" target="_blank">Evolution CMS Documentation and Guides</a> that touch on virtually every aspect of Evolution CMS.</p><p>We are planning to offer commercial support services for Evolution CMS as well. Please <a href="mailto:dmi3yy@evo.im?subject=Evolution CMS Commercial Support Inquiry">email us if you\'re interested</a>.</p>';
 $_lang["help_title"] = 'עזרה';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = 'Parent Assignment:\n\nResource is a child of t
 $_lang["illegal_parent_self"] = 'Parent Assignment:\n\nThe selected Resource cannot be assigned to itself.';
 $_lang["images_management"] = 'Manage Images';
 $_lang["import_files_found"] = '<b>Found %s Resources for import...</b>';
-$_lang["import_params"] = 'Import Module shared parameters';
-$_lang["import_params_msg"] = 'You can import the parameters or settings of a Module by selecting the name of the Module from the above drop down menu. <b>NOTE:</b> In order for Modules to appear inside the menu, this Plugin/Snippet must be a part of the Module\'s dependency listing and the Module must have parameter sharing enabled. ';
 $_lang["import_parent_resource"] = 'מסמך אב:';
 $_lang["info"] = 'מידע';
 $_lang["information"] = 'מידע';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Set defaults';
 
 $_lang["settings_after_install"] = 'As this is a new install, you are required to review these settings and change any that you wish to. After you have reviewed the settings, press \'Save\' to update the settings database.';
 $_lang["settings_config"] = 'הגדרות';
-$_lang["settings_dependencies"] = 'תלויות';
 $_lang["settings_events"] = 'ארועי מערכת';
 $_lang["settings_furls"] = 'Friendly URLs';
 $_lang["settings_general"] = 'כללי';

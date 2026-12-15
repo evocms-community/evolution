@@ -198,10 +198,7 @@ $_lang["module_management"] = 'Modulebeheer';
 $_lang["module_management_msg"] = 'Hier kunt u Modules toevoegen, bewerken en uitvoeren.<br />Klik op het icoon van de Module om de Module uit te voeren. Klik op de naam van de Module om de Module te bewerken.';
 $_lang["module_msg"] = 'Module toevoegen of bewerken. Een Module is een verzameling van Elementen zoals Plug-ins, Snippets, etc.';
 $_lang["module_name"] = 'Modulenaam';
-$_lang["module_resource_msg"] = 'Elementen waarvan deze Module afhankelijk is kunnen hier worden aangepast. Kies de knop \'toevoegen\' hieronder om een Element toe te voegen.';
-$_lang["module_resource_title"] = 'Module afhankelijkheden';
 $_lang["module_title"] = 'Modules bewerken/toevoegen';
-$_lang["module_viewdepend_msg"] = 'Een Module is afhankelijk van bepaalde Elementen. Klik op de knop \'Beheer afhankelijkheden\' om deze te bewerken.';
 
 // elements
 $_lang["element"] = 'Element';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = 'Nieuwe pagina';
 
 // manage
 $_lang["manage_categories"] = 'Beheer categorieën';
-$_lang["manage_depends"] = 'Beheer afhankelijkheden';
 $_lang["manage_files"] = 'Bestandsbeheer';
 $_lang["manage_htmlsnippets"] = 'Beheer chunks';
 $_lang["manage_metatags"] = 'Beheer META tags en keywords';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'U kunt de laatste Admin gebruiker niet verwijdere
 $_lang["confirm_delete_permission"] = 'Weet u zeker dat u deze toestemming wilt verwijderen?';
 $_lang["confirm_duplicate_record"] = 'Weet u zeker dat u deze regel wilt dupliceren?';
 $_lang["confirm_empty_trash"] = 'Als u de prullenbak leegmaakt worden alle gemarkeerde Pagina\'s permanent verwijderd!\n\nDoorgaan?';
-$_lang["confirm_load_depends"] = 'Weet u zeker dat u dit scherm wilt verlaten? De afhankelijkheden van deze Module gaan daarbij verloren!';
 $_lang["confirm_name_change"] = 'Het veranderen van de Gebruikersnaam kan invloed hebben op gekoppelde applicaties.\n\n Weet u zeker dat u de Gebruikersnaam wilt veranderen?';
 $_lang["confirm_publish"] = '\n\nAls u deze Pagina nu publiceert, dan zal eventuele data van deze publicatie verloren gaan. Als u data t.a.v. (geen) publicatie wilt instellen of behouden, bewerk dan het bestand via de optie \'bewerken\'.\n\nDoorgaan?';
 $_lang["confirm_remove_locks"] = 'Soms sluiten Gebruikers hun browservenster gedurende het bewerken van Pagina\'s, Templates, Snippets of parsers. Het gevolg hiervan is dat het item waaraan ze aan het werken waren, geblokkeerd worden voor andere gebruikers. Door op OK te drukken worden alle blokkeringen opgeheven.\n\nDoorgaan?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = 'Deze Map is leeg';
 $_lang["empty_recycle_bin"] = 'Prullenbak leegmaken';
 $_lang["empty_recycle_bin_empty"] = 'Er zijn geen verwijderde Pagina\'s om permanent te verwijderen.';
 $_lang["enable_resource"] = 'Elementen inschakelen';
-$_lang["enable_sharedparams"] = 'Delen van parameters inschakelen';
-$_lang["enable_sharedparams_msg"] = '<b>NB:</b> Bovenstaande \'Globally Unique ID (GUID)\' wordt gebruikt om deze Module en de gedeelde parameters uniek te identificeren. De GUID wordt ook gebruikt om een link te cre&#235;eren tussen de Module en Plug-ins of Snippets die de gedeelde parameters gebruiken. ';
 $_lang["enabled"] = 'Ingeschakeld';
 $_lang["error"] = 'Fout';
 $_lang["error_sending_email"] = 'Fout bij verzenden e-mail';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Algemene tabbladen';
 $_lang["go"] = 'Start';
 $_lang["group_access_permissions"] = 'Groepstoegang';
 $_lang['group_tvs'] = 'TV groep';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'Help';
 $_lang["help_msg"] = '<p>U kunt ondersteuning verkrijgen door <a href="http://forums.modx.com/" target="_blank">de EVO-forums te bezoeken</a> of bekijk de <a href="http://evolution-docs.com" target="_blank">EVO documentatie site.</a></p>';
 $_lang["help_title"] = 'Help';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = 'Hoofdpagina toekenning:\n\nPagina is een kind 
 $_lang["illegal_parent_self"] = 'Hoofdpagina toekenning::\n\nDe geselecteerde Pagina kan niet zijn eigen Hoofdpagina zijn.';
 $_lang["images_management"] = 'Beheer afbeeldingen';
 $_lang["import_files_found"] = '<b>%s Pagina\'s gevonden om te importeren...</b>';
-$_lang["import_params"] = 'Gedeelde Module parameters importeren';
-$_lang["import_params_msg"] = 'De parameters en instellingen van een Module kunnen worden ge&iuml;mporteerd door de naam van de Module te selecteren uit het bovenstaande menu. <b>NB:</b> Modules verschijnen in het menu wanneer de Module is ingesteld voor het \'delen van parameters\' en wanneer bij de Module is opgegeven dat de Module afhankelijk is van deze Snippet/Plug-in.';
 $_lang["import_parent_resource"] = 'Hoofdpagina:';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Informatie';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Stel standaarden in';
 
 $_lang["settings_after_install"] = 'Omdat dit een nieuwe installatie is, moet u deze instellingen bekijken en wijzigen waar nodig. Nadat u de instellingen hebt bekeken, drukt u op \'Opslaan\' om de instellingen bij te werken.';
 $_lang["settings_config"] = 'Configuratie';
-$_lang["settings_dependencies"] = 'Afhankelijkheden';
 $_lang["settings_events"] = 'Systeemgebeurtenissen';
 $_lang["settings_furls"] = 'Zoekmachine vriendelijke URL\'s';
 $_lang["settings_general"] = 'Algemeen';

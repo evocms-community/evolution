@@ -145,7 +145,6 @@ if (is_dir($pluginPath) && is_readable($pluginPath)) {
                 "$pluginPath/{$params['filename']}",
                 $params['properties'] ?? '',
                 $params['events'] ?? '',
-                $params['guid'] ?? '',
                 $params['modx_category'] ?? '',
                 $params['legacy_names'] ?? '',
                 array_key_exists('installset', $params) ? preg_split("/\s*,\s*/", $params['installset']) : false,
@@ -157,7 +156,7 @@ if (is_dir($pluginPath) && is_readable($pluginPath)) {
 
 }
 
-// setup modules - array : name, description, type - 0:file or 1:content, file or content, properties, guid, enable_sharedparams, icon
+// setup modules - array : name, description, type - 0:file or 1:content, file or content, properties, icon
 $mm = &$moduleModules;
 if (is_dir($modulePath) && is_readable($modulePath)) {
     $d = dir($modulePath);
@@ -173,8 +172,6 @@ if (is_dir($modulePath) && is_readable($modulePath)) {
                 $description,
                 "$modulePath/{$params['filename']}",
                 $params['properties'] ?? '',
-                $params['guid'] ?? '',
-                (int)($params['shareparams'] ?? 0),
                 $params['modx_category'] ?? '',
                 array_key_exists('installset', $params) ? preg_split("/\s*,\s*/", $params['installset']) : false,
                 $params['icon'] ?? ''
@@ -250,14 +247,6 @@ function clean_up($sqlParser)
      * else {
      * $row = mysql_fetch_assoc($ds);
      * $pluginid=$row["id"];
-     * }
-     * // setup plugin as module dependency
-     * $ds = mysql_query("SELECT module FROM `".$sqlParser->prefix."site_module_depobj` WHERE module='$moduleid' AND resource='$pluginid' AND type='30' LIMIT 1");
-     * if(!$ds) {
-     * echo "An error occurred while executing a query: ".mysql_error();
-     * }
-     * elseif (mysql_num_rows($ds)==0){
-     * mysql_query("INSERT INTO `".$sqlParser->prefix."site_module_depobj` (module, resource, type) VALUES('$moduleid','$pluginid',30)");
      * }
      ***/
 }

@@ -305,10 +305,7 @@ class Cache
         }
 
         // WRITE snippets to cache file
-        $snippets = Models\SiteSnippet::query()
-            ->select('site_snippets.*', 'site_modules.properties as sharedproperties')
-            ->leftJoin('site_modules', 'site_snippets.moduleguid', '=', 'site_modules.guid')
-            ->get();
+        $snippets = Models\SiteSnippet::query()->get();
         $content .= '$s=&$this->snippetCache;';
         foreach ($snippets->toArray() as $row) {
             if ($row['disabled']) {
@@ -317,8 +314,6 @@ class Cache
                 $value = trim($row['snippet']);
                 $content .= '$s[\'' . $row['name'] . '\']=\'' . $this->escapeSingleQuotes($value) . '\';';
                 $properties = $modx->parseProperties($row['properties']);
-                $sharedproperties = $modx->parseProperties($row['sharedproperties']);
-                $properties = array_merge($sharedproperties, $properties);
                 if (0 < count($properties)) {
                     $content .= '$s[\'' . $row['name'] . 'Props\']=\'' . $this->escapeSingleQuotes(json_encode($properties)) . '\';';
                 }
@@ -327,18 +322,14 @@ class Cache
 
         // WRITE plugins to cache file
         $plugins = Models\SitePlugin::query()
-            ->select('site_plugins.*', 'site_modules.properties as sharedproperties')
-            ->leftJoin('site_modules', 'site_plugins.moduleguid', '=', 'site_modules.guid')
             ->where('site_plugins.disabled', 0)
             ->get();
         $content .= '$p=&$this->pluginCache;';
         foreach ($plugins->toArray() as $row) {
             $value = trim($row['plugincode']);
             $content .= '$p[\'' . $row['name'] . '\']=\'' . $this->escapeSingleQuotes($value) . '\';';
-            if ($row['properties'] != '' || $row['sharedproperties'] != '') {
+            if ($row['properties'] != '') {
                 $properties = $modx->parseProperties($row['properties']);
-                $sharedproperties = $modx->parseProperties($row['sharedproperties']);
-                $properties = array_merge($sharedproperties, $properties);
                 if (0 < count($properties)) {
                     $content .= '$p[\'' . $row['name'] . 'Props\']=\'' . $this->escapeSingleQuotes(json_encode($properties)) . '\';';
                 }

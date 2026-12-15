@@ -43,8 +43,8 @@ $moduleSQLDataFile = "setup.data.sql";
 $moduleChunks = array (); // chunks - array : name, description, type - 0:file or 1:content, file or content
 $moduleTemplates = array (); // templates - array : name, description, type - 0:file or 1:content, file or content
 $moduleSnippets = array (); // snippets - array : name, description, type - 0:file or 1:content, file or content,properties
-$modulePlugins = array (); // plugins - array : name, description, type - 0:file or 1:content, file or content,properties, events,guid
-$moduleModules = array (); // modules - array : name, description, type - 0:file or 1:content, file or content, properties, guid, icon
+$modulePlugins = array (); // plugins - array : name, description, type - 0:file or 1:content, file or content,properties, events
+$moduleModules = array (); // modules - array : name, description, type - 0:file or 1:content, file or content, properties, icon
 $moduleTemplates = array (); // templates - array : name, description, type - 0:file or 1:content, file or content,properties
 $moduleTVs = array (); // template variables - array : name, description, type - 0:file or 1:content, file or content,properties
 

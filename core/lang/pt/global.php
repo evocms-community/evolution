@@ -198,10 +198,7 @@ $_lang["module_management"] = 'Gerir Módulos';
 $_lang["module_management_msg"] = 'Aqui pode escolher qual o módulo que deseja executar ou modificar. Para aceder às opções do módulo, clique no ícone ao lado do nome.';
 $_lang["module_msg"] = 'Aqui pode Adicionar/Editar Módulos. Um Módulo é uma colecção de recursos (ex: plugins, snippets, etc).';
 $_lang["module_name"] = 'Nome do Módulo';
-$_lang["module_resource_msg"] = 'Aqui pode adicionar ou remover recursos dos quais este módulo depende. Para adicionar recursos clique nos botões a seguir.';
-$_lang["module_resource_title"] = 'Dependências do Módulo';
 $_lang["module_title"] = 'Criar/editar Módulo';
-$_lang["module_viewdepend_msg"] = 'Aqui pode ver e definir recursos de que o módulo depende. Clique em \'Gestor de dependências\' para modificá-las';
 
 // elements
 $_lang["element"] = 'Recurso';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = 'Novo Documento';
 
 // manage
 $_lang["manage_categories"] = 'Manage Categories';
-$_lang["manage_depends"] = 'Gerir dependências';
 $_lang["manage_files"] = 'Gerir Ficheiros';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = 'Gerir Etiquetas (tags) META e Palavras-chave';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'You can\'t delete last admin user';
 $_lang["confirm_delete_permission"] = 'Are you sure you want to delete this Permission?';
 $_lang["confirm_duplicate_record"] = 'De certeza que deseja duplicar este registo?';
 $_lang["confirm_empty_trash"] = 'Isto vai apagar permanentemente TODOS os documentos.\n\nDeseja Continuar?';
-$_lang["confirm_load_depends"] = 'De certeza que deseja abrir o gestor de dependências antes de gravar sua modificações?';
 $_lang["confirm_name_change"] = 'Mudar o username pode afectar outras aplicações que estão relacionadas com o Gestor de Conteúdos.\n\n De certeza que quer mudar o username?';
 $_lang["confirm_publish"] = 'Publicar este documento agora apaga todas as datas que tenham sido definidas. Se deseja manter as datas de publicação e retirada do documento, por favor escolha a opção \'Editar\'.\n\nDeseja continuar?';
 $_lang["confirm_remove_locks"] = 'Por vezes os utilizadores fecham os seus navegadores enquanto criam ou editam alguns documentos, Templates, Snippets ou parsers, possivelmente deixando items bloqueados. Pressionando OK, remove TODOS os bloqueios.\n\nDeseja continuar?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = 'Esta pasta está vazia';
 $_lang["empty_recycle_bin"] = 'Purgar documentos apagados';
 $_lang["empty_recycle_bin_empty"] = 'Não existem documentos apagados para purgar.';
 $_lang["enable_resource"] = 'Activar recurso';
-$_lang["enable_sharedparams"] = 'Activar partilha de parâmetros';
-$_lang["enable_sharedparams_msg"] = '<b>Importante:</b> A ID global a seguir (GUID) será usada para identificar unicamente este módulo nos recursos partilhados. A GUID pode ser usada para ligar o módulo com snippets e plugins e seus parâmetros partilhados. ';
 $_lang["enabled"] = 'Activado';
 $_lang["error"] = 'Erro';
 $_lang["error_sending_email"] = 'Error no envio de e-mail';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Global Tabs';
 $_lang["go"] = 'Iniciar!';
 $_lang["group_access_permissions"] = 'Permissões de acesso do grupo';
 $_lang['group_tvs'] = 'Group TV';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'Ajuda';
 $_lang["help_msg"] = '<p>Pode obter ajuda gratuitamente junto da <a href="http://forums.modx.com/" target="_blank">comunidade que suporta o EVO. Existe igualmente um conjunto crescente de <a href="http://rtfm.modx.com/evolution/1.0" target="_blank">Documentação e Guias</a> que cobrem muitos aspectos do EVO.</p><p>Contamos igualmente oferecer suporte técnico especializado para o EVO. Por favor <a href="mailto:hello@modx.com?subject=MODX Commercial Support Inquiry">contacte-nos se estiver interessado</a>.</p><p><b>Atenção:</b> actualmente a maior parte da documentação encontra-se apenas disponível em Inglês. Pode contactar alguns falantes de Português que utilizam o EVO <a href=\'http://forums.modx.com/index.php/board,40.0.html\' target=\'_blank\'>na secção sobre Internacionalização do forum EVO</a>.</p>';
 $_lang["help_title"] = 'Ajuda';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = 'Atribuição de antecessor inválido:\n\nO doc
 $_lang["illegal_parent_self"] = 'Atribuição de antecessor inválido:\n\nO documento seleccionado não pode ter parentesco com ele mesmo.';
 $_lang["images_management"] = 'Manage Images';
 $_lang["import_files_found"] = '<b>Encontrados %s documentos para importação...</b>';
-$_lang["import_params"] = 'Importar parâmetros partilhados do módulo';
-$_lang["import_params_msg"] = 'Pode importar os parâmetros ou configurações de um módulo seleccionando-o no menu acima.<b>NOTA:</b> Para que o módulo pretendido apareça neste menu, o plugin/snippet deve fazer parte de uma dependência da listagem de módulos e o módulo deve ter a partilha de parâmetros activa.';
 $_lang["import_parent_resource"] = 'Documento Antecessor:';
 $_lang["info"] = 'Informações';
 $_lang["information"] = 'Informação';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Set defaults';
 
 $_lang["settings_after_install"] = 'Esta é uma nova instalação, pelo que terá que editar as configurações que desejar. Quando terminar esta configuração, pressione \'Guardar\' para actualizar a base de dados.<br /><br />';
 $_lang["settings_config"] = 'Configuração';
-$_lang["settings_dependencies"] = 'Dependências';
 $_lang["settings_events"] = 'Eventos do sistema';
 $_lang["settings_furls"] = 'URLs amigáveis';
 $_lang["settings_general"] = 'Geral';

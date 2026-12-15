@@ -297,33 +297,6 @@
     <?php endif;?>
 <?php endif;?>
 
-<?php if (isset($installDependencyLevel) && $installLevel >= 6): ?>
-    <?php foreach ($installDependencyLevel as $itemName => $itemData): ?>
-        <?php if (empty($itemData['error'])): ?>
-            <?php if ($itemData['type'] === 'create'): ?>
-                <p>&nbsp;&nbsp;&#10003;&nbsp;&nbsp;<?=$itemName?>Module: <span class="ok"><?=$_lang['depedency_create']?></span></p>
-            <?php elseif ($itemData['type'] === 'update'): ?>
-                <p>&nbsp;&nbsp;&#10003;&nbsp;&nbsp;<?=$itemName?>Module: <span class="ok"><?=$_lang['depedency_update']?></span></p>
-            <?php endif;?>
-
-            <?php if (isset($itemData['extra']['type']) && $itemData['extra']['type'] == 'done'): ?>
-                <p>
-                    &nbsp;&nbsp;&nbsp;&nbsp;<?=$itemData['extra']['content']?></span>
-                </p>
-            <?php elseif (isset($itemData['extra']['type']) && $itemData['extra']['type'] == 'error'): ?>
-                <p>
-                    &nbsp;&nbsp;&nbsp;&nbsp;<?=$itemData['extra']['content']?>:
-                    <span class="ok"><?=$_lang['guid_set']?></span>
-                </p>
-            <?php endif;?>
-        <?php else: ?>
-            <?php if ($itemData['error']['type'] === 'sql'): ?>
-                <p>&#10060; <?=$itemData['error']['content']?></p>
-            <?php endif;?>
-        <?php endif;?>
-    <?php endforeach;?>
-<?php endif;?>
-
 <?php if ($installLevel >= 7): ?>
     <h2><?=$_lang['installation_successful']?></h2>
     <p><?=$_lang['to_log_into_content_manager']?></p>

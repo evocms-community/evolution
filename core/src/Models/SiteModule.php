@@ -19,8 +19,6 @@ use EvolutionCMS\Traits;
  * @property string $resourcefile
  * @property int $createdon
  * @property int $editedon
- * @property string $guid
- * @property int $enable_sharedparams
  * @property string $properties
  * @property string $modulecode
  *
@@ -57,8 +55,7 @@ class SiteModule extends Eloquent\Model
 		'locked' => 'int',
 		'enable_resource' => 'int',
 		'createdon' => 'int',
-		'editedon' => 'int',
-		'enable_sharedparams' => 'int'
+		'editedon' => 'int'
 	];
 
 	protected $fillable = [
@@ -72,8 +69,6 @@ class SiteModule extends Eloquent\Model
 		'icon',
 		'enable_resource',
 		'resourcefile',
-		'guid',
-		'enable_sharedparams',
 		'properties',
 		'modulecode'
 	];
@@ -88,8 +83,7 @@ class SiteModule extends Eloquent\Model
             'actions.disable' => 109,
             'actions.delete' => 110,
             'actions.duplicate' => 111,
-            'actions.run' => 112,
-            'actions.dependency' => 113
+            'actions.run' => 112
         ]
     ];
 

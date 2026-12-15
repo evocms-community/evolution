@@ -52,8 +52,6 @@ $wrap = (isset($_POST['wrap']) && $_POST['wrap'] == 'on') == 'on' ? 1 : 0;
 $locked = (isset($_POST['locked']) && $_POST['locked'] == 'on') == 'on' ? 1 : 0;
 $modulecode = $_POST['post'] ?? '';
 $properties = $_POST['properties'] ?? '';
-$enable_sharedparams = (isset($_POST['enable_sharedparams']) && $_POST['enable_sharedparams'] == 'on') == 'on' ? 1 : 0;
-$guid = $_POST['guid'];
 $parse_docblock = (isset($_POST['parse_docblock']) && $_POST['parse_docblock'] == 'on') == "1" ? '1' : '0';
 $currentdate = time() + $modx->config['server_offset_time'];
 
@@ -78,8 +76,6 @@ if ($parse_docblock) {
     $parsed = $modx->parseDocBlockFromString($modulecode, true);
     $name = isset($parsed['name']) ? $parsed['name'] : $name;
     $properties = isset($parsed['properties']) ? $parsed['properties'] : $properties;
-    $guid = isset($parsed['guid']) ? $parsed['guid'] : $guid;
-    $enable_sharedparams = isset($parsed['shareparams']) ? (int) $parsed['shareparams'] : $enable_sharedparams;
 
     $description = isset($parsed['description']) ? $parsed['description'] : $description;
     $version = isset($parsed['version']) ? '<b>' . $parsed['version'] . '</b> ' : '';
@@ -118,8 +114,6 @@ switch ($_POST['mode']) {
             'resourcefile' => $resourcefile,
             'enable_resource' => $enable_resource,
             'category' => $categoryid,
-            'enable_sharedparams' => $enable_sharedparams,
-            'guid' => $guid,
             'modulecode' => $modulecode,
             'properties' => $properties,
             'createdon' => $currentdate,
@@ -177,8 +171,6 @@ switch ($_POST['mode']) {
             'wrap' => $wrap,
             'locked' => $locked,
             'category' => $categoryid,
-            'enable_sharedparams' => $enable_sharedparams,
-            'guid' => $guid,
             'modulecode' => $modulecode,
             'properties' => $properties,
             'editedon' => $currentdate,

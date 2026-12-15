@@ -197,10 +197,7 @@ $_lang["module_management"] = 'Administrar los módulos';
 $_lang["module_management_msg"] = 'Elija el módulo que quisiera usted ejecutar o modificar. Para ejecutar el módulo haga clic en el icono en la cuadrícula. Para modificarlo haga clic en el nombre del módulo.';
 $_lang["module_msg"] = 'Añadir/editar los módulos. Cada módulo es una colección de elementos (ej. plugins, snippets, etc).';
 $_lang["module_name"] = 'Nombre del módulo';
-$_lang["module_resource_msg"] = 'Añada o remueva los elementos dependientes de este módulo. Para añadir un elemento nuevo haha clic en uno de los botones de añadir aquí debajo.';
-$_lang["module_resource_title"] = 'Dependencias del módulo';
 $_lang["module_title"] = 'Crear/editar el módulo';
-$_lang["module_viewdepend_msg"] = 'Ver los elementos asignados que depende de este módulo. Haga clic en el botón \'Administrar dependencias\' para modificar las dependencias';
 
 // elements
 $_lang["element"] = 'Elemento';
@@ -426,7 +423,6 @@ $_lang["new_resource"] = 'Recurso nuevo';
 
 // manage
 $_lang["manage_categories"] = 'Gestionar las categorías';
-$_lang["manage_depends"] = 'Administrar las dependencias';
 $_lang["manage_files"] = 'Administrar los archivos';
 $_lang["manage_htmlsnippets"] = 'Gestionar los trozos (chunks)';
 $_lang["manage_metatags"] = 'Administrar las etiquetas META y las palabras claves';
@@ -606,7 +602,6 @@ $_lang["delete_last_admin"] = 'No puede borrar el último usuario de administrac
 $_lang["confirm_delete_permission"] = '¿Está seguro que quiere borrar esta permisión?';
 $_lang["confirm_duplicate_record"] = '¿Está seguro que quiere duplicar este registro?';
 $_lang["confirm_empty_trash"] = 'Esto removerá permanentemente TODOS los registros borrados. ¿Desea continuar?';
-$_lang["confirm_load_depends"] = '¿Está seguro que quiere cargar la pantalla del Administrar Dependencias sin guardar sus modificaciones?';
 $_lang["confirm_name_change"] = 'El cambio del nombre de usuario puede afectar otras aplicaciones que están relacionadas con su nombre. ¿Está seguro que quiere cambiar este nombre de usuario?';
 $_lang["confirm_publish"] = 'La publicación de este recurso removerá cualquier fecha de la (des)publicación que haya sido configurada. Si desea configurar o mantener las fechas de la (des)publicación, seleccione \'Editar el recurso\' en vez de publicar.\n\n¿Continuar publicación?';
 $_lang["confirm_remove_locks"] = 'Los usuarios a veces cierran sus navegadores mientras editan recursos, plantillas, fragmentos (snippets) o parsers, posiblemente dejando el artículo que estaban editando en estado cerrado. Al presionar OK puede remover TODOS los estados cerrados que están configurados actualmente.\n\n¿Continuar?';
@@ -718,8 +713,6 @@ $_lang["empty_folder"] = 'Esta contenedor está vacío';
 $_lang["empty_recycle_bin"] = 'Purgar los recursos borrados';
 $_lang["empty_recycle_bin_empty"] = 'No hay recursos borrados para purgar.';
 $_lang["enable_resource"] = 'Habilitar el archivo de elementos.';
-$_lang["enable_sharedparams"] = 'Habilitar compartir parámetros';
-$_lang["enable_sharedparams_msg"] = '<b>Nota:</b> El GUID (id global único) será usado para identificar inequívocamente este modulo y sus parámetros compartidos. El GUID es usado también como una forma de enlace entre el módulo y los plugines o los snippetes que acceden a sus parámetros compartidos. ';
 $_lang["enabled"] = 'Está habilitado';
 $_lang["error"] = 'Error';
 $_lang["error_sending_email"] = 'Error enviando correo electrónico';
@@ -764,7 +757,6 @@ $_lang["global_tabs"] = 'Las pestañas globales';
 $_lang["go"] = 'Ir';
 $_lang["group_access_permissions"] = 'El acceso de grupo de usuarios';
 $_lang['group_tvs'] = 'El grupo de variables de plantilla (TV)';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'Ayuda';
 $_lang["help_msg"] = '<p>Puede obtener soporte gratuito de la comunidad <a href="http://forums.modx.com" target="_blank">visitando los foros de Evolution CMS</a>.  También hay un cumulo creciente de <a href="http://evolution-docs.com" target="_blank">Documentación y Guías EVO</a> que tocan virtualmente todos los aspectos de EVO.</p><p>Estamos planeando ofrecer servicios de soporte comercial para Evolution CMS. Por favor, <a href="mailto:hello@modx.com?subject=MODX Commercial Support Inquiry">envíenos usted un mensaje si está interesado</a>.';
 $_lang["help_title"] = 'Ayuda';
@@ -778,9 +770,6 @@ $_lang["illegal_parent_child"] = 'La asignación de principal: el recurso es un 
 $_lang["illegal_parent_self"] = 'La asignación de principal: el recurso seleccionado no puede ser asignado a sí mismo.';
 $_lang["images_management"] = 'Administrar los imágenes';
 $_lang["import_files_found"] = '<b>Se encontraron %s recursos para importar...</b>';
-$_lang["import_params"] = 'Parámetros compartidos del módulo para importar';
-$_lang["import_params_msg"] = 'Puede importar los parámetros o la configuración del módulo con la seleccion su nombre en el menú desplegable arriba.
-<b>Nota:</b> Para asegurar que los módulos aparezcan dentro del menú este plugin/snippet debe ser la parte de la lista de dependencias del módulo y el módulo debe tener habilitado el compartir parametros.';
 $_lang["import_parent_resource"] = 'El principal de recurso:';
 $_lang["info"] = 'Info';
 $_lang["information"] = 'Información';
@@ -1107,7 +1096,6 @@ $_lang["set_default_all"] = 'Configurar valores predeterminados';
 
 $_lang["settings_after_install"] = 'Como se trata de una nueva instalación debe revisar estas configuraciones y cambiar las que desee usted. Después de haber revisado la configuración, presione "Guardar" para actualizar la base de datos de configuración.';
 $_lang["settings_config"] = 'Configuración';
-$_lang["settings_dependencies"] = 'Dependencias';
 $_lang["settings_events"] = 'Eventos de sistema';
 $_lang["settings_furls"] = 'URLs amigables';
 $_lang["settings_general"] = 'General';

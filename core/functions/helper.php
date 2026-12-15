@@ -1,20 +1,5 @@
 <?php
 
-if (!function_exists('createGUID')) {
-    /**
-     * create globally unique identifiers (guid)
-     *
-     * @return string
-     */
-    function createGUID()
-    {
-        mt_srand((double)microtime() * 1000000);
-        $r = mt_rand();
-        $u = uniqid(getmypid() . $r . (double)microtime() * 1000000, 1);
-        return md5($u);
-    }
-}
-
 if (!function_exists('generate_password')) {
     /**
      * Generate password

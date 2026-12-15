@@ -30,8 +30,6 @@ return new class extends Migration {
             $table->string('resourcefile')->default('')->comment('a physical link to a resource file');
             $table->integer('createdon')->default(0);
             $table->integer('editedon')->default(0);
-            $table->string('guid', 32)->nullable()->default('')->comment('globally unique identifier');
-            $table->boolean('enable_sharedparams')->default(0);
             $table->text('properties', 65535)->nullable();
             $table->mediumText('modulecode')->nullable()->comment('module boot up code');
         });

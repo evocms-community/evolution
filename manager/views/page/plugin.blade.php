@@ -254,19 +254,6 @@
 
                 <div class="container container-body">
                     <div class="form-group">
-                        @include('manager::form.select', [
-                            'name' => 'moduleguid',
-                            'label' => ManagerTheme::getLexicon('import_params'),
-                            'value' => $data->moduleguid,
-                            'first' => [
-                                'text' => ''
-                            ],
-                            'options' => $importParams,
-                            'attributes' => 'onchange="documentDirty=true;"',
-                            'comment' => ManagerTheme::getLexicon('import_params_msg')
-                        ])
-                    </div>
-                    <div class="form-group">
                         <a href="javascript:;" class="btn btn-primary" onclick="tpSnippet.pages[1].select();elementProperties.showParameters(this);return false;">{{ ManagerTheme::getLexicon('update_params') }}</a>
                     </div>
                 </div>

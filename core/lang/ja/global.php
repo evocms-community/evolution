@@ -198,10 +198,7 @@ $_lang["module_management"] = 'モジュール管理';
 $_lang["module_management_msg"] = 'アイコンをクリックして操作を選択してください。モジュールは管理画面を拡張する形で機能を追加できます。追加する機能自体はプラグインやスニペットで作り、これをモジュール側のフォームでコントロールする実装を推奨します。';
 $_lang["module_msg"] = 'モジュール名には日本語を用いることができます。先頭と末尾の「&lt;?php」「?&gt;」は不要です。';
 $_lang["module_name"] = 'モジュール名';
-$_lang["module_resource_msg"] = 'このモジュールに関連付けるエレメントを追加・削除します。新しいエレメントを追加するには下のボタンのひとつをクリックします。';
-$_lang["module_resource_title"] = 'モジュール関連付け';
 $_lang["module_title"] = 'モジュールの作成/編集';
-$_lang["module_viewdepend_msg"] = 'このモジュールが管理するエレメントの状況を見ることができます。関連付けを変更するには「関連付けの管理」ボタンをクリックします';
 
 // elements
 $_lang["element"] = '外部ファイル';
@@ -431,7 +428,6 @@ $_lang["new_resource"] = '新規リソース';
 
 // manage
 $_lang["manage_categories"] = 'カテゴリー管理';
-$_lang["manage_depends"] = '関連付けの管理';
 $_lang["manage_files"] = 'ファイル管理';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = 'METAタグとキーワードの管理';
@@ -604,7 +600,6 @@ $_lang["delete_last_admin"] = '最後の権限ユーザーは削除できませ�
 $_lang["confirm_delete_permission"] = 'このパーミッションを削除してもよろしいですか?';
 $_lang["confirm_duplicate_record"] = 'このレコードを複製してもよろしいですか?';
 $_lang["confirm_empty_trash"] = '全ての削除済みリソースを完全に消去します。';
-$_lang["confirm_load_depends"] = '変更を更新せずに「関連付けの管理」画面をロードしてもよろしいですか?';
 $_lang["confirm_name_change"] = 'ログイン名を変更すると、ログイン名にリンクする他のプログラム(スニペット・モジュールなど)に影響が及ぶ場合があります。 \n\n 本当にログイン名を変更してよろしいですか?';
 $_lang["confirm_publish"] = '\n\n「公開開始日時」「公開終了日時」の設定を無視して公開します。それぞれの値は消去されます。';
 $_lang["confirm_remove_locks"] = '他ユーザーが編集操作を正常に終了しなかったため残されたロックを全て解除します。\n\n続けますか?';
@@ -715,8 +710,6 @@ $_lang["empty_folder"] = 'このコンテナは空です';
 $_lang["empty_recycle_bin"] = '削除済みリソースを消去';
 $_lang["empty_recycle_bin_empty"] = '消去するための削除済みリソースがありません。';
 $_lang["enable_resource"] = '外部ファイルを有効に';
-$_lang["enable_sharedparams"] = 'パラメータを共有';
-$_lang["enable_sharedparams_msg"] = '<strong>注意:</strong>GUID(globally unique id)はこのモジュールとその共有パラメータを一意に識別するために用いられます。GUIDは、モジュールと、共有パラメータにアクセスするプラグインやスニペットとの間のリンクにも用いられます。';
 $_lang["enabled"] = '有効';
 $_lang["error"] = 'エラー';
 $_lang["error_sending_email"] = 'メール送信中にエラー';
@@ -758,7 +751,6 @@ $_lang["global_tabs"] = 'グローバルタブ';
 $_lang["go"] = '実行';
 $_lang["group_access_permissions"] = 'ユーザーグループのアクセス';
 $_lang['group_tvs'] = 'テンプレート変数をグループ化';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = 'ヘルプ';
 $_lang["help_msg"] = '<p><a href="http://forum.modx.jp/" target="_blank">EVO日本公式フォーラム</a>でサポートを得ることができます。 また、逐次執筆が進められている<a href="http://www.evolution-docs.com/documentation/" target="_blank">EVOドキュメントとガイド（英語）</a>があり、EVO のほぼすべてに関して記されています。</p>';
 $_lang["help_title"] = 'サポート';
@@ -772,8 +764,6 @@ $_lang["illegal_parent_child"] = '親リソースの指定:\n\nリソースは�
 $_lang["illegal_parent_self"] = '親リソースの指定:\n\n自分自身を親に割り当てることはできません。';
 $_lang["images_management"] = '画像の管理';
 $_lang["import_files_found"] = '<b>インポート対象のリソースが %s個あります。</b>';
-$_lang["import_params"] = 'パラメータの関連付け';
-$_lang["import_params_msg"] = 'ドロップダウンメニューからモジュール名を選択することにより、モジュール側から設定値を与えることができます。<br />※対象モジュール側で共有パラメータの設定と関連付けをしておく必要があります。';
 $_lang["import_parent_resource"] = '親リソース';
 $_lang["info"] = '情報';
 $_lang["information"] = '情報';
@@ -1099,7 +1089,6 @@ $_lang["set_default_all"] = 'デフォルトに設定';
 
 $_lang["settings_after_install"] = '<p><strong style="color:red;">アップデートまたは新規インストール直後のため、各種設定を確認し更新する必要があります。設定を確認した後、データベースを更新するために「更新」ボタンをクリックしてください。</strong></p><p>※この設定は後で自由に変更できます(ツール→グローバル設定)。今の時点では公開ステータス(公開・メンテナンス中など)の設定のみ確認しておくといいでしょう。</p>';
 $_lang["settings_config"] = '設定';
-$_lang["settings_dependencies"] = '関連付け';
 $_lang["settings_events"] = 'システムイベント';
 $_lang["settings_furls"] = 'フレンドリーURL';
 $_lang["settings_general"] = 'メイン';

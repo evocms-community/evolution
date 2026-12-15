@@ -592,7 +592,6 @@ class InstallEvo
                         "$pluginPath/{$params['filename']}",
                         $params['properties'],
                         $params['events'],
-                        $params['guid'] ?? "",
                         $params['modx_category'],
                         $params['legacy_names'] ?? "",
                         array_key_exists('installset', $params) ? preg_split("/\s*,\s*/", $params['installset']) : false,
@@ -611,13 +610,12 @@ class InstallEvo
                 $filecontent = $modulePlugin[2];
                 $properties = $modulePlugin[3];
                 $events = explode(",", $modulePlugin[4]);
-                $guid = $modulePlugin[5];
-                $category = $modulePlugin[6];
+                $category = $modulePlugin[5];
                 $leg_names = [];
-                $disabled = $modulePlugin[9];
-                if (array_key_exists(7, $modulePlugin)) {
+                $disabled = $modulePlugin[8];
+                if (array_key_exists(6, $modulePlugin)) {
                     // parse comma-separated legacy names and prepare them for sql IN clause
-                    $leg_names = preg_split('/\s*,\s*/', $modulePlugin[7]);
+                    $leg_names = preg_split('/\s*,\s*/', $modulePlugin[6]);
                 }
                 if (!file_exists($filecontent)) {
                     echo $name . " " . $filecontent . " not found ";
@@ -649,11 +647,11 @@ class InstallEvo
                         }
                         if ($insert === true) {
                             $props = propUpdate($properties, $row['properties']);
-                            \EvolutionCMS\Models\SitePlugin::query()->create(['name' => $name, 'plugincode' => $plugin, 'description' => $desc, 'properties' => $props, 'moduleguid' => $guid, 'disabled' => 0, 'category' => $category]);
+                            \EvolutionCMS\Models\SitePlugin::query()->create(['name' => $name, 'plugincode' => $plugin, 'description' => $desc, 'properties' => $props, 'disabled' => 0, 'category' => $category]);
                         }
                     } else {
                         $properties = parseProperties($properties, true);
-                        \EvolutionCMS\Models\SitePlugin::query()->create(['name' => $name, 'plugincode' => $plugin, 'description' => $desc, 'properties' => $properties, 'moduleguid' => $guid, 'disabled' => $disabled, 'category' => $category]);
+                        \EvolutionCMS\Models\SitePlugin::query()->create(['name' => $name, 'plugincode' => $plugin, 'description' => $desc, 'properties' => $properties, 'disabled' => $disabled, 'category' => $category]);
                     }
                     // add system events
                     if (count($events) > 0) {
@@ -708,9 +706,7 @@ class InstallEvo
             }
         }
         $moduleModules = [];
-        $moduleDependencies = [];
         $mm = &$moduleModules;
-        $mdp = &$moduleDependencies;
         if (is_dir($modulePath) && is_readable($modulePath)) {
             $d = dir($modulePath);
             while (false !== ($tplfile = $d->read())) {
@@ -725,75 +721,9 @@ class InstallEvo
                         $description,
                         "$modulePath/{$params['filename']}",
                         $params['properties'] ?? "",
-                        $params['guid'] ?? "",
-                        $params['shareparams'] ?? 0,
                         $params['modx_category'] ?? "",
                         array_key_exists('installset', $params) ? preg_split("/\s*,\s*/", $params['installset']) : false,
                     );
-                }
-                if ((int) $params['shareparams'] || !empty($params['dependencies'])) {
-                    $dependencies = explode(',', $params['dependencies']);
-                    foreach ($dependencies as $dependency) {
-                        $dependency = explode(':', $dependency);
-                        switch (trim($dependency[0])) {
-                            case 'template':
-                                $mdp[] = array(
-                                    'module' => $params['name'],
-                                    'table' => 'templates',
-                                    'column' => 'templatename',
-                                    'type' => 50,
-                                    'name' => trim($dependency[1]),
-                                );
-                                break;
-                            case 'tv':
-                            case 'tmplvar':
-                                $mdp[] = array(
-                                    'module' => $params['name'],
-                                    'table' => 'tmplvars',
-                                    'column' => 'name',
-                                    'type' => 60,
-                                    'name' => trim($dependency[1]),
-                                );
-                                break;
-                            case 'chunk':
-                            case 'htmlsnippet':
-                                $mdp[] = array(
-                                    'module' => $params['name'],
-                                    'table' => 'htmlsnippets',
-                                    'column' => 'name',
-                                    'type' => 10,
-                                    'name' => trim($dependency[1]),
-                                );
-                                break;
-                            case 'snippet':
-                                $mdp[] = array(
-                                    'module' => $params['name'],
-                                    'table' => 'snippets',
-                                    'column' => 'name',
-                                    'type' => 40,
-                                    'name' => trim($dependency[1]),
-                                );
-                                break;
-                            case 'plugin':
-                                $mdp[] = array(
-                                    'module' => $params['name'],
-                                    'table' => 'plugins',
-                                    'column' => 'name',
-                                    'type' => 30,
-                                    'name' => trim($dependency[1]),
-                                );
-                                break;
-                            case 'resource':
-                                $mdp[] = array(
-                                    'module' => $params['name'],
-                                    'table' => 'content',
-                                    'column' => 'pagetitle',
-                                    'type' => 20,
-                                    'name' => trim($dependency[1]),
-                                );
-                                break;
-                        }
-                    }
                 }
             }
             $d->close();
@@ -805,9 +735,7 @@ class InstallEvo
                 $desc = $moduleModule[1];
                 $filecontent = $moduleModule[2];
                 $properties = $moduleModule[3];
-                $guid = $moduleModule[4];
-                $shared = $moduleModule[5];
-                $category = $moduleModule[6];
+                $category = $moduleModule[4];
                 if (!file_exists($filecontent)) {
                     echo $name . " " . $filecontent . " not found ";
                 } else {
@@ -822,11 +750,11 @@ class InstallEvo
                     $moduleDb = \EvolutionCMS\Models\SiteModule::query()->where('name', $name)->first();
                     if (!is_null($moduleDb)) {
                         $props = propUpdate($properties, $moduleDb->properties);
-                        \EvolutionCMS\Models\SiteModule::query()->where('name', $name)->update(['modulecode' => $module, 'description' => $desc, 'properties' => $props, 'enable_sharedparams' => $shared]);
+                        \EvolutionCMS\Models\SiteModule::query()->where('name', $name)->update(['modulecode' => $module, 'description' => $desc, 'properties' => $props]);
 
                     } else {
                         $props = parseProperties($properties, true);
-                        \EvolutionCMS\Models\SiteModule::query()->create(['name' => $name, 'guid' => $guid, 'category' => $category, 'modulecode' => $module, 'description' => $desc, 'properties' => $props, 'enable_sharedparams' => $shared]);
+                        \EvolutionCMS\Models\SiteModule::query()->create(['name' => $name, 'category' => $category, 'modulecode' => $module, 'description' => $desc, 'properties' => $props]);
                     }
                 }
 

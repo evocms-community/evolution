@@ -42,8 +42,8 @@ if (!empty($installPath) && is_file($installPath . '/' . $moduleSQLBaseFile)) {
 $moduleChunks = []; // chunks - array : name, description, type - 0:file or 1:content, file or content
 $moduleTemplates = []; // templates - array : name, description, type - 0:file or 1:content, file or content
 $moduleSnippets = []; // snippets - array : name, description, type - 0:file or 1:content, file or content,properties
-$modulePlugins = []; // plugins - array : name, description, type - 0:file or 1:content, file or content,properties, events,guid
-$moduleModules = []; // modules - array : name, description, type - 0:file or 1:content, file or content, properties, guid, icon
+$modulePlugins = []; // plugins - array : name, description, type - 0:file or 1:content, file or content,properties, events
+$moduleModules = []; // modules - array : name, description, type - 0:file or 1:content, file or content, properties, icon
 $moduleTemplates = []; // templates - array : name, description, type - 0:file or 1:content, file or content,properties
 $moduleTVs = []; // template variables - array : name, description, type - 0:file or 1:content, file or content,properties
 
@@ -304,16 +304,14 @@ if (count($moduleChunks) > 0) {
 if (count($moduleModules) > 0) {
     echo "<h3>" . $_lang['modules'] . ":</h3> ";
     foreach ($moduleModules as $k => $moduleModule) {
-        //$installSample = in_array('sample', $moduleModule[7]) && $installData == 1;
+        //$installSample = in_array('sample', $moduleModule[5]) && $installData == 1;
         //if(in_array($k, $selModules) || $installSample) {
         $name = $moduleModule[0];
         $desc = $moduleModule[1];
         $filecontent = $moduleModule[2];
         $properties = $moduleModule[3];
-        $guid = $moduleModule[4];
-        $shared = $moduleModule[5];
-        $category = $moduleModule[6];
-        $icon = $moduleModule[8];
+        $category = $moduleModule[4];
+        $icon = $moduleModule[6];
         if (!file_exists($filecontent)) {
             echo "<p>&nbsp;&nbsp;$name: <span class=\"notok\">" . $_lang['unable_install_module'] . " '$filecontent' " . $_lang['not_found'] . ".</span></p>";
         } else {
@@ -328,16 +326,16 @@ if (count($moduleModules) > 0) {
             if (!is_null($moduleDb)) {
                 $properties = propUpdate($properties, $moduleDb->properties);
                 \EvolutionCMS\Models\SiteModule::query()->where('name', $name)->update([
-                    'modulecode'          => $module, 'description' => $desc, 'properties' => $properties,
-                    'enable_sharedparams' => $shared, 'icon' => $icon
+                    'modulecode'  => $module, 'description' => $desc, 'properties' => $properties,
+                    'icon'        => $icon
                 ]);
 
                 echo "<p>&nbsp;&nbsp;$name: <span class=\"ok\">" . $_lang['upgraded'] . "</span></p>";
             } else {
                 $properties = parseProperties($properties, true);
                 \EvolutionCMS\Models\SiteModule::query()->create([
-                    'name'        => $name, 'guid' => $guid, 'category' => $category, 'modulecode' => $module,
-                    'description' => $desc, 'properties' => $properties, 'enable_sharedparams' => $shared,
+                    'name'        => $name, 'category' => $category, 'modulecode' => $module,
+                    'description' => $desc, 'properties' => $properties,
                     'icon'        => $icon
                 ]);
                 echo "<p>&nbsp;&nbsp;$name: <span class=\"ok\">" . $_lang['installed'] . "</span></p>";
@@ -352,20 +350,19 @@ if (count($modulePlugins) > 0) {
     echo "<h3>" . $_lang['plugins'] . ":</h3> ";
 
     foreach ($modulePlugins as $k => $modulePlugin) {
-        //$installSample = in_array('sample', $modulePlugin[8]) && $installData == 1;
+        //$installSample = in_array('sample', $modulePlugin[7]) && $installData == 1;
         // if(in_array($k, $selPlugs) || $installSample) {
         $name = $modulePlugin[0];
         $desc = $modulePlugin[1];
         $filecontent = $modulePlugin[2];
         $properties = $modulePlugin[3];
         $events = explode(",", $modulePlugin[4]);
-        $guid = $modulePlugin[5];
-        $category = $modulePlugin[6];
+        $category = $modulePlugin[5];
         $leg_names = [];
-        $disabled = $modulePlugin[9];
-        if (array_key_exists(7, $modulePlugin)) {
+        $disabled = $modulePlugin[8];
+        if (array_key_exists(6, $modulePlugin)) {
             // parse comma-separated legacy names and prepare them for sql IN clause
-            $leg_names = preg_split('/\s*,\s*/', $modulePlugin[7]);
+            $leg_names = preg_split('/\s*,\s*/', $modulePlugin[6]);
         }
         if (!file_exists($filecontent)) {
             echo "<p>&nbsp;&nbsp;$name: <span class=\"notok\">" . $_lang['unable_install_plugin'] . " '$filecontent' " . $_lang['not_found'] . ".</span></p>";
@@ -406,7 +403,7 @@ if (count($modulePlugins) > 0) {
 
                     \EvolutionCMS\Models\SitePlugin::query()->create([
                         'name'       => $name, 'plugincode' => $plugin, 'description' => $desc,
-                        'properties' => $properties, 'moduleguid' => $guid, 'disabled' => 0, 'category' => $category
+                        'properties' => $properties, 'disabled' => 0, 'category' => $category
                     ]);
                 }
                 echo "<p>&nbsp;&nbsp;$name: <span class=\"ok\">" . $_lang['upgraded'] . "</span></p>";
@@ -414,7 +411,7 @@ if (count($modulePlugins) > 0) {
                 $properties = parseProperties($properties, true);
                 \EvolutionCMS\Models\SitePlugin::query()->create([
                     'name'       => $name, 'plugincode' => $plugin, 'description' => $desc, 'properties' => $properties,
-                    'moduleguid' => $guid, 'disabled' => $disabled, 'category' => $category
+                    'disabled' => $disabled, 'category' => $category
                 ]);
                 echo "<p>&nbsp;&nbsp;$name: <span class=\"ok\">" . $_lang['installed'] . "</span></p>";
             }

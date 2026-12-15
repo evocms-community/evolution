@@ -198,10 +198,7 @@ $_lang["module_management"] = '管理模块';
 $_lang["module_management_msg"] = '在这里你可以选择你希望运行或编辑的模块，要运行模块的话，就在他的图标上点击，如果你要修改编辑的话，就点击他的名字。';
 $_lang["module_msg"] = '在这里你可以建立/编辑模块. 模块就是一些资源的集合 (比如插件，切片等等).';
 $_lang["module_name"] = '模块名';
-$_lang["module_resource_msg"] = '在这里你可以添加/移除模块所依赖的资源，要添加一个新的资源就点击下面的添加按钮。';
-$_lang["module_resource_title"] = '模块依赖性';
 $_lang["module_title"] = '建立/编辑模块';
-$_lang["module_viewdepend_msg"] = '在这里你可以查看分配给模块的资源，在\'倚赖性\'上点击就可以修改它的依赖性了。';
 
 // elements
 $_lang["element"] = '资源';
@@ -427,7 +424,6 @@ $_lang["new_resource"] = '新文档';
 
 // manage
 $_lang["manage_categories"] = 'Manage Categories';
-$_lang["manage_depends"] = '依赖性管理';
 $_lang["manage_files"] = '文件管理';
 $_lang["manage_htmlsnippets"] = 'Manage Chunks';
 $_lang["manage_metatags"] = '管理META标签和关键词';
@@ -600,7 +596,6 @@ $_lang["delete_last_admin"] = 'You can\'t delete last admin user';
 $_lang["confirm_delete_permission"] = 'Are you sure you want to delete this Permission?';
 $_lang["confirm_duplicate_record"] = '确认复制记录？';
 $_lang["confirm_empty_trash"] = '您将永久的删除这些文件?\n\n继续吗？';
-$_lang["confirm_load_depends"] = '你确定在不保存所做的修改就加载依赖性管理页面吗？';
 $_lang["confirm_name_change"] = 'Changing the username can affect other applications that are linked to the Content Manager.\n\nAre you sure you want to change this username?';
 $_lang["confirm_publish"] = '\n\nPublishing this Resource now will remove any (un)publishing dates that may have been set. If you wish to set or keep publish or unpublish dates, please choose to \'edit\' the Resource instead.\n\nProceed?';
 $_lang["confirm_remove_locks"] = 'Users sometimes close their browser while editing Resources, Templates, Snippets or parsers, possibly leaving the item they were editing in locked state. By pressing OK you can remove ALL locks currently in place.\n\nProceed?';
@@ -711,8 +706,6 @@ $_lang["empty_folder"] = '文件夹为空';
 $_lang["empty_recycle_bin"] = '清空?';
 $_lang["empty_recycle_bin_empty"] = '没有需要清除的删除文件.';
 $_lang["enable_resource"] = '激活资源文件.';
-$_lang["enable_sharedparams"] = '激活参数分享';
-$_lang["enable_sharedparams_msg"] = '<b>注意:</b> 上面的全局唯一性ID(GUID)将用来标志这个模块和分享变量.  GUID 也是用来连接模块和插件/切片的参数访问控制的唯一标志. ';
 $_lang["enabled"] = 'Enabled';
 $_lang["error"] = '错误';
 $_lang["error_sending_email"] = 'Error sending email';
@@ -754,7 +747,6 @@ $_lang["global_tabs"] = 'Global Tabs';
 $_lang["go"] = 'Go';
 $_lang["group_access_permissions"] = '用户组访问';
 $_lang['group_tvs'] = 'Group TV';
-$_lang["guid"] = 'GUID';
 $_lang["help"] = '帮助';
 $_lang["help_msg"] = '<p>你可以在这里寻求支持 <a href="https://evo-cms.com//" target="_blank">访问中文EVO网站</a>如果你有兴趣，.';
 $_lang["help_title"] = '帮助';
@@ -768,8 +760,6 @@ $_lang["illegal_parent_child"] = '指定父本:\n\n这个文档是你选择的�
 $_lang["illegal_parent_self"] = '指定父本:\n\n选择的文档不能分配给他自己.';
 $_lang["images_management"] = 'Manage Images';
 $_lang["import_files_found"] = '<b>有 %s 文档需要输入...</b>';
-$_lang["import_params"] = '输入模块的共享参数';
-$_lang["import_params_msg"] = '你可通过从上面的下拉菜单中选择模块的名字来输入他的参数或设置. <b>注意:</b>为了模块能显示在菜单中，这个插件或切片必须是在模块的以来性列表中，并且模块的参数分享也必须激活. ';
 $_lang["import_parent_resource"] = '上级文档（父本）:';
 $_lang["info"] = '信息';
 $_lang["information"] = '信息';
@@ -1090,7 +1080,6 @@ $_lang["set_default_all"] = 'Set defaults';
 
 $_lang["settings_after_install"] = '<p>作为全新安装，你将需要控制这些设置来符合你的要求，当你完成设置后，按\'保存Save\'更新数据库数据。</p>';
 $_lang["settings_config"] = '配置';
-$_lang["settings_dependencies"] = '依赖性';
 $_lang["settings_events"] = '系统事件';
 $_lang["settings_furls"] = 'Friendly URL设置';
 $_lang["settings_general"] = '一般';
