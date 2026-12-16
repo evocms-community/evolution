@@ -140,6 +140,14 @@ class UserPermissionsTableSeeder extends Seeder
                 'name'     => 'Use the Category Manager', 'key' => 'category_manager',
                 'lang_key' => 'role_category_manager', 'disabled' => 0, 'group_id' => 4
             ],
+            [
+                'name'     => 'Save Categories', 'key' => 'save_category',
+                'lang_key' => 'role_save_category', 'disabled' => 0, 'group_id' => 4
+            ],
+            [
+                'name'     => 'Delete Categories', 'key' => 'delete_category',
+                'lang_key' => 'role_delete_category', 'disabled' => 0, 'group_id' => 4
+            ],
 
             [
                 'name'     => 'Create new Module', 'key' => 'new_module', 'lang_key' => 'role_new_module',
