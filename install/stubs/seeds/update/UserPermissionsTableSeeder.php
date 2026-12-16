@@ -56,5 +56,41 @@ class UserPermissionsTableSeeder extends Seeder
             ];
             \DB::table('role_permissions')->insert($insertArray);
         }
+
+        $permissions = [
+            [
+                'name'     => 'Save Categories', 'key' => 'save_category',
+                'lang_key' => 'role_save_category', 'disabled' => 0, 'group_id' => 4
+            ],
+            [
+                'name'     => 'Delete Categories', 'key' => 'delete_category',
+                'lang_key' => 'role_delete_category', 'disabled' => 0, 'group_id' => 4
+            ],
+        ];
+
+        foreach ($permissions as $permission) {
+            if (!\DB::table('permissions')->where('key', $permission['key'])->exists()) {
+                \DB::table('permissions')->insert($permission);
+            }
+        }
+
+        $roleIds = \DB::table('user_roles')->pluck('id');
+        $insertArray = [];
+        foreach ($roleIds as $roleId) {
+            foreach ($permissions as $permission) {
+                $exists = \DB::table('role_permissions')
+                    ->where('permission', $permission['key'])
+                    ->where('role_id', $roleId)
+                    ->exists();
+
+                if (!$exists) {
+                    $insertArray[] = ['permission' => $permission['key'], 'role_id' => $roleId];
+                }
+            }
+        }
+
+        if (!empty($insertArray)) {
+            \DB::table('role_permissions')->insert($insertArray);
+        }
     }
 }
