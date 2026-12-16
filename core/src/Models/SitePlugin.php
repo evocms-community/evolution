@@ -73,6 +73,13 @@ class SitePlugin extends Eloquent\Model
 		'moduleguid'
 	];
 
+	protected static function booted(): void
+	{
+		static::deleting(static function (SitePlugin $plugin): void {
+			SitePluginEvent::query()->where('pluginid', $plugin->getKey())->delete();
+		});
+	}
+
     protected $managerActionsMap = [
         'actions.cancel' => 76,
         'actions.new' => 101,
