@@ -32,13 +32,6 @@ use LogicException;
  *           ->orWhereTv('weight', '<', 50, 'UNSIGNED'))
  *       ->orderByTv('price', 'desc', 'UNSIGNED')
  *       ->withTv(); // TV в атрибутах моделей, без join'ов
- *
- * Дефолты:
- *   ->whereTv('price', '>', 100, 'UNSIGNED', true)
- *   ->orderByTv('price', 'desc', 'UNSIGNED', true)
- *   ->withTv('*', true)
- * В SQL это COALESCE(value, '<default_text>'), без второго join и подзапроса.
- * Отсутствующим значением считается только NULL (отсутствие строки), но не ''.
  */
 class SiteContentBuilder extends Builder
 {
@@ -75,12 +68,6 @@ class SiteContentBuilder extends Builder
     /** @var array<int, string>|null Кеш tmplvarid => name при загрузке всех TV. */
     protected $tvNamesById;
 
-    /** @var array<int, string|null>|null Кеш tmplvarid => default_text. */
-    protected $tvDefaultsById;
-
-    /** @var bool Подставлять default_text для TV без сохранённого значения. */
-    protected $tvLoadDefaults = false;
-
     /** @var bool Зарегистрирован ли afterQuery-обработчик загрузки. */
     protected $tvLoaderRegistered = false;
 
@@ -114,13 +101,9 @@ class SiteContentBuilder extends Builder
      * Если в select() нет id, значения не загружаются. cursor() обрабатывает
      * записи по одной, поэтому для него загрузка не пакетная.
      *
-     * Если $withDefault = true, для TV без строки в site_tmplvar_contentvalues
-     * подставляется default_text. Пустая строка значением по умолчанию
-     * не считается — как и в SQL-фильтрах.
-     *
      * @param string|array $tvs '*' для всех TV или массив имён.
      */
-    public function withTv($tvs = '*', bool $withDefault = false): self
+    public function withTv($tvs = '*'): self
     {
         if ($this->tvJoinTarget !== null) {
             throw new LogicException('withTv() is not allowed inside whereTvGroup().');
@@ -128,10 +111,6 @@ class SiteContentBuilder extends Builder
 
         $root = $this->root();
         $root->tvLoadEnabled = true;
-
-        if ($withDefault) {
-            $root->tvLoadDefaults = true;
-        }
 
         if ($tvs === '*') {
             $root->tvLoadAll = true;
@@ -169,88 +148,84 @@ class SiteContentBuilder extends Builder
      *   whereTv('price', 100)
      *   whereTv('price', '>=', 100)
      *   whereTv('price', '>=', 100, 'UNSIGNED')
-     *   whereTv('price', '>=', 100, 'UNSIGNED', true)
-     *
-     * Последний аргумент $withDefault подставляет default_text, если строки
-     * значения у документа нет.
      */
-    public function whereTv($tv, $operator = null, $value = null, ?string $cast = null, bool $withDefault = false): self
+    public function whereTv($tv, $operator = null, $value = null, ?string $cast = null): self
     {
-        return $this->addTvWhere($tv, $operator, $value, 'and', $cast, $withDefault, func_num_args());
+        return $this->addTvWhere($tv, $operator, $value, 'and', $cast, func_num_args());
     }
 
-    public function orWhereTv($tv, $operator = null, $value = null, ?string $cast = null, bool $withDefault = false): self
+    public function orWhereTv($tv, $operator = null, $value = null, ?string $cast = null): self
     {
-        return $this->addTvWhere($tv, $operator, $value, 'or', $cast, $withDefault, func_num_args());
+        return $this->addTvWhere($tv, $operator, $value, 'or', $cast, func_num_args());
     }
 
-    public function whereTvIn($tv, array $values, ?string $cast = null, bool $withDefault = false): self
+    public function whereTvIn($tv, array $values, ?string $cast = null): self
     {
-        return $this->addTvIn($tv, $values, 'and', false, $cast, $withDefault);
+        return $this->addTvIn($tv, $values, 'and', false, $cast);
     }
 
     /**
      * where tv.value in (...)
      */
-    public function orWhereTvIn($tv, array $values, ?string $cast = null, bool $withDefault = false): self
+    public function orWhereTvIn($tv, array $values, ?string $cast = null): self
     {
-        return $this->addTvIn($tv, $values, 'or', false, $cast, $withDefault);
+        return $this->addTvIn($tv, $values, 'or', false, $cast);
     }
 
-    public function whereTvNotIn($tv, array $values, ?string $cast = null, bool $withDefault = false): self
+    public function whereTvNotIn($tv, array $values, ?string $cast = null): self
     {
-        return $this->addTvIn($tv, $values, 'and', true, $cast, $withDefault);
+        return $this->addTvIn($tv, $values, 'and', true, $cast);
     }
 
-    public function orWhereTvNotIn($tv, array $values, ?string $cast = null, bool $withDefault = false): self
+    public function orWhereTvNotIn($tv, array $values, ?string $cast = null): self
     {
-        return $this->addTvIn($tv, $values, 'or', true, $cast, $withDefault);
+        return $this->addTvIn($tv, $values, 'or', true, $cast);
     }
 
-    public function whereTvBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false): self
+    public function whereTvBetween($tv, $from, $to, ?string $cast = null): self
     {
-        return $this->addTvBetween($tv, $from, $to, 'and', false, $cast, $withDefault);
+        return $this->addTvBetween($tv, $from, $to, 'and', false, $cast);
     }
 
     /**
      * where tv.value between $from and $to
      */
-    public function orWhereTvBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false): self
+    public function orWhereTvBetween($tv, $from, $to, ?string $cast = null): self
     {
-        return $this->addTvBetween($tv, $from, $to, 'or', false, $cast, $withDefault);
+        return $this->addTvBetween($tv, $from, $to, 'or', false, $cast);
     }
 
-    public function whereTvNotBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false): self
+    public function whereTvNotBetween($tv, $from, $to, ?string $cast = null): self
     {
-        return $this->addTvBetween($tv, $from, $to, 'and', true, $cast, $withDefault);
+        return $this->addTvBetween($tv, $from, $to, 'and', true, $cast);
     }
 
-    public function orWhereTvNotBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false): self
+    public function orWhereTvNotBetween($tv, $from, $to, ?string $cast = null): self
     {
-        return $this->addTvBetween($tv, $from, $to, 'or', true, $cast, $withDefault);
+        return $this->addTvBetween($tv, $from, $to, 'or', true, $cast);
     }
 
-    public function whereTvLike($tv, $value, bool $withDefault = false): self
+    public function whereTvLike($tv, $value): self
     {
-        return $this->addTvLike($tv, $value, 'and', false, $withDefault);
+        return $this->addTvLike($tv, $value, 'and', false);
     }
 
     /**
      * where tv.value like $value
      */
-    public function orWhereTvLike($tv, $value, bool $withDefault = false): self
+    public function orWhereTvLike($tv, $value): self
     {
-        return $this->addTvLike($tv, $value, 'or', false, $withDefault);
+        return $this->addTvLike($tv, $value, 'or', false);
     }
 
-    public function whereTvNotLike($tv, $value, bool $withDefault = false): self
+    public function whereTvNotLike($tv, $value): self
     {
-        return $this->addTvLike($tv, $value, 'and', true, $withDefault);
+        return $this->addTvLike($tv, $value, 'and', true);
     }
 
-    public function orWhereTvNotLike($tv, $value, bool $withDefault = false): self
+    public function orWhereTvNotLike($tv, $value): self
     {
-        return $this->addTvLike($tv, $value, 'or', true, $withDefault);
+        return $this->addTvLike($tv, $value, 'or', true);
     }
 
     public function whereTvFullText($tv, $value, array $options = []): self
@@ -266,34 +241,33 @@ class SiteContentBuilder extends Builder
         return $this->addTvFullText($tv, $value, $options, 'or');
     }
 
-    public function whereTvNull($tv, bool $withDefault = false): self
+    public function whereTvNull($tv): self
     {
-        return $this->addTvNull($tv, 'and', false, $withDefault);
+        return $this->addTvNull($tv, 'and', false);
     }
 
     /**
      * Документы без значения TV (left join даёт NULL).
      */
-    public function orWhereTvNull($tv, bool $withDefault = false): self
+    public function orWhereTvNull($tv): self
     {
-        return $this->addTvNull($tv, 'or', false, $withDefault);
+        return $this->addTvNull($tv, 'or', false);
     }
 
-    public function whereTvNotNull($tv, bool $withDefault = false): self
+    public function whereTvNotNull($tv): self
     {
-        return $this->addTvNull($tv, 'and', true, $withDefault);
+        return $this->addTvNull($tv, 'and', true);
     }
 
-    public function orWhereTvNotNull($tv, bool $withDefault = false): self
+    public function orWhereTvNotNull($tv): self
     {
-        return $this->addTvNull($tv, 'or', true, $withDefault);
+        return $this->addTvNull($tv, 'or', true);
     }
 
     /**
      * OR-группа TV-условий.
      *
-     * Условие: [tv, value], [tv, operator, value, cast]
-     * или [tv, operator, value, cast, withDefault].
+     * Условие: [tv, value] или [tv, operator, value, cast].
      */
     public function whereAnyTv(array $conditions): self
     {
@@ -338,7 +312,7 @@ class SiteContentBuilder extends Builder
      * Сортировка по TV. При наличии GROUP BY требует groupByTv()
      * с тем же cast для этого TV.
      */
-    public function orderByTv($tv, string $direction = 'asc', ?string $cast = null, bool $withDefault = false): self
+    public function orderByTv($tv, string $direction = 'asc', ?string $cast = null): self
     {
         if ($this->tvJoinTarget !== null) {
             throw new LogicException('orderByTv() is not allowed inside whereTvGroup().');
@@ -348,15 +322,15 @@ class SiteContentBuilder extends Builder
 
         $root = $this->root();
         $tvId = $root->resolveTvId($tv);
-        $key = $this->tvKey($tvId, $cast, $withDefault);
+        $key = $this->tvKey($tvId, $cast);
         $alias = $this->joinTvId($tvId);
-        $expression = $this->tvValue($alias, $cast, $tvId, $withDefault);
+        $expression = $this->tvValue($alias, $cast);
 
         $root->tvOrders[$key] = $expression;
 
         if (!empty($this->getQuery()->groups) && !isset($root->tvGroups[$key])) {
             throw new LogicException(
-                'orderByTv() requires groupByTv() with the same cast and default flag when GROUP BY is used.'
+                'orderByTv() requires groupByTv() with the same cast when GROUP BY is used.'
             );
         }
 
@@ -369,7 +343,7 @@ class SiteContentBuilder extends Builder
      * Группировка по TV. Значение TV автоматически добавляется в SELECT
      * под alias'ом tv_<name> (или $as). При коллизии alias нужно задать $as явно.
      */
-    public function groupByTv($tv, ?string $cast = null, ?string $as = null, bool $withDefault = false): self
+    public function groupByTv($tv, ?string $cast = null, ?string $as = null): self
     {
         if ($this->tvJoinTarget !== null) {
             throw new LogicException('groupByTv() is not allowed inside whereTvGroup().');
@@ -377,7 +351,7 @@ class SiteContentBuilder extends Builder
 
         $root = $this->root();
         $tvId = $root->resolveTvId($tv);
-        $key = $this->tvKey($tvId, $cast, $withDefault);
+        $key = $this->tvKey($tvId, $cast);
 
         if (isset($root->tvSelects[$key])) {
             if ($as !== null && $as !== $root->tvSelects[$key]['alias']) {
@@ -390,7 +364,7 @@ class SiteContentBuilder extends Builder
         }
 
         $alias = $root->joinTvId($tvId);
-        $expression = $this->tvValue($alias, $cast, $tvId, $withDefault);
+        $expression = $this->tvValue($alias, $cast);
         $selectAlias = $as ?? $root->defaultTvAlias($tv, $tvId);
 
         $root->assertSelectAliasFree($selectAlias);
@@ -426,15 +400,15 @@ class SiteContentBuilder extends Builder
         return $builder;
     }
 
-    protected function addTvWhere($tv, $operator, $value, string $boolean, ?string $cast, bool $withDefault, int $argumentCount): self
+    protected function addTvWhere($tv, $operator, $value, string $boolean, ?string $cast, int $argumentCount): self
     {
         if ($argumentCount < 2) {
             throw new InvalidArgumentException('whereTv() requires a TV and a value.');
         }
 
         // Форма «только значение» определяется по оператору, а не по числу
-        // аргументов: иначе named-аргумент withDefault: true ломает
-        // whereTv('price', 100, withDefault: true).
+        // аргументов: иначе named-аргумент cast: 'UNSIGNED' ломает
+        // whereTv('price', 100, cast: 'UNSIGNED').
         if ($value === null && $cast === null && !$this->isTvOperator($operator)) {
             [$value, $operator] = [$operator, '='];
         }
@@ -447,7 +421,7 @@ class SiteContentBuilder extends Builder
         $alias = $root->joinTvId($tvId);
 
         $this->where(
-            $this->tvValue($alias, $cast, $tvId, $withDefault),
+            $this->tvValue($alias, $cast),
             $operator,
             $value,
             $boolean
@@ -456,7 +430,7 @@ class SiteContentBuilder extends Builder
         return $this;
     }
 
-    protected function addTvIn($tv, array $values, string $boolean, bool $not, ?string $cast, bool $withDefault): self
+    protected function addTvIn($tv, array $values, string $boolean, bool $not, ?string $cast): self
     {
         $this->normalizeCast($cast);
 
@@ -467,12 +441,12 @@ class SiteContentBuilder extends Builder
             ? ($not ? 'orWhereNotIn' : 'orWhereIn')
             : ($not ? 'whereNotIn' : 'whereIn');
 
-        $this->{$method}($this->tvValue($alias, $cast, $tvId, $withDefault), $values);
+        $this->{$method}($this->tvValue($alias, $cast), $values);
 
         return $this;
     }
 
-    protected function addTvBetween($tv, $from, $to, string $boolean, bool $not, ?string $cast, bool $withDefault): self
+    protected function addTvBetween($tv, $from, $to, string $boolean, bool $not, ?string $cast): self
     {
         $this->normalizeCast($cast);
 
@@ -483,19 +457,19 @@ class SiteContentBuilder extends Builder
             ? ($not ? 'orWhereNotBetween' : 'orWhereBetween')
             : ($not ? 'whereNotBetween' : 'whereBetween');
 
-        $this->{$method}($this->tvValue($alias, $cast, $tvId, $withDefault), [$from, $to]);
+        $this->{$method}($this->tvValue($alias, $cast), [$from, $to]);
 
         return $this;
     }
 
-    protected function addTvLike($tv, $value, string $boolean, bool $not, bool $withDefault): self
+    protected function addTvLike($tv, $value, string $boolean, bool $not): self
     {
         $root = $this->root();
         $tvId = $root->resolveTvId($tv);
         $alias = $root->joinTvId($tvId);
 
         $this->where(
-            $this->tvValue($alias, null, $tvId, $withDefault),
+            $alias . '.value',
             $not ? 'not like' : 'like',
             $value,
             $boolean
@@ -518,12 +492,12 @@ class SiteContentBuilder extends Builder
         return $this;
     }
 
-    protected function addTvNull($tv, string $boolean, bool $not, bool $withDefault): self
+    protected function addTvNull($tv, string $boolean, bool $not): self
     {
         $root = $this->root();
         $tvId = $root->resolveTvId($tv);
         $alias = $root->joinTvId($tvId);
-        $column = $this->tvValue($alias, null, $tvId, $withDefault);
+        $column = $alias . '.value';
 
         if ($not) {
             $this->getQuery()->whereNotNull($column, $boolean);
@@ -575,10 +549,10 @@ class SiteContentBuilder extends Builder
                 !is_array($condition) ||
                 !array_is_list($condition) ||
                 count($condition) < 2 ||
-                count($condition) > 5
+                count($condition) > 4
             ) {
                 throw new InvalidArgumentException(
-                    'Each TV condition must be [tv, value] or [tv, operator, value, cast, withDefault].'
+                    'Each TV condition must be [tv, value] or [tv, operator, value, cast].'
                 );
             }
         }
@@ -711,17 +685,6 @@ class SiteContentBuilder extends Builder
             return;
         }
 
-        $defaults = [];
-        if ($this->tvLoadDefaults) {
-            $allDefaults = $this->tvDefaultsById();
-
-            foreach (array_keys($namesById) as $tvId) {
-                if (($allDefaults[$tvId] ?? null) !== null) {
-                    $defaults[$tvId] = (string) $allDefaults[$tvId];
-                }
-            }
-        }
-
         $connection = $this->getQuery()->getConnection()->getName();
 
         $query = SiteTmplvarContentvalue::on($connection)
@@ -742,7 +705,7 @@ class SiteContentBuilder extends Builder
             $grouped[(int) $row->contentid][$namesById[$tvId]] = $row->value;
         }
 
-        if (empty($grouped) && empty($defaults)) {
+        if (empty($grouped)) {
             return;
         }
 
@@ -753,25 +716,11 @@ class SiteContentBuilder extends Builder
 
             $id = $model->getKey();
 
-            if ($id === null || $id === '') {
+            if ($id === null || $id === '' || !isset($grouped[(int) $id])) {
                 continue;
             }
 
-            $values = $grouped[(int) $id] ?? [];
-
-            // Дефолт только при отсутствии строки значения. Пустая строка
-            // остаётся пустой — так же ведёт себя COALESCE в фильтрах.
-            foreach ($defaults as $tvId => $default) {
-                $name = $namesById[$tvId];
-
-                if (!array_key_exists($name, $values)) {
-                    $values[$name] = $default;
-                }
-            }
-
-            if (empty($values)) {
-                continue;
-            }
+            $values = $grouped[(int) $id];
 
             // syncOriginal, иначе save() попытается записать TV-колонки
             // в site_content. array_replace, чтобы не потерять числовые
@@ -797,20 +746,6 @@ class SiteContentBuilder extends Builder
         return $this->tvNamesById = SiteContent::tvIdToName($connection);
     }
 
-    /**
-     * @return array<int, string|null>
-     */
-    protected function tvDefaultsById(): array
-    {
-        if ($this->tvDefaultsById !== null) {
-            return $this->tvDefaultsById;
-        }
-
-        $connection = $this->getQuery()->getConnection()->getName();
-
-        return $this->tvDefaultsById = SiteContent::tvIdToDefaultText($connection);
-    }
-
     protected function tvBaseAlias(): string
     {
         $root = $this->root();
@@ -831,56 +766,21 @@ class SiteContentBuilder extends Builder
     /**
      * SQL-выражение значения TV.
      *
-     * При $withDefault отсутствующая строка значения заменяется на
-     * default_text. Литерал подставляется через PDO::quote(), поэтому
-     * дополнительный join или скалярный подзапрос не нужны, а СУБД
-     * сворачивает COALESCE с константой.
-     *
      * @return string|\Illuminate\Database\Query\Expression
      */
-    protected function tvValue(string $alias, ?string $cast = null, ?int $tvId = null, bool $withDefault = false)
+    protected function tvValue(string $alias, ?string $cast = null)
     {
         $query = $this->getQuery();
         $column = $alias . '.value';
-        $coalesce = false;
-
-        if ($withDefault && $tvId !== null) {
-            $default = $this->tvDefaultText($tvId);
-
-            if ($default !== null) {
-                $column = 'COALESCE(' . $query->getGrammar()->wrap($column) . ', '
-                    . $query->getConnection()->getPdo()->quote($default) . ')';
-                $coalesce = true;
-            }
-        }
 
         if ($cast === null || trim($cast) === '') {
-            return $coalesce ? $query->raw($column) : $column;
-        }
-
-        if (!$coalesce) {
-            $column = $query->getGrammar()->wrap($column);
+            return $column;
         }
 
         return $query->raw(
-            'CAST(' . $column . ' AS ' . $this->normalizeCast($cast) . ')'
+            'CAST(' . $query->getGrammar()->wrap($column) . ' AS '
+            . $this->normalizeCast($cast) . ')'
         );
-    }
-
-    /**
-     * default_text для TV; null означает отсутствие значения по умолчанию.
-     */
-    protected function tvDefaultText(int $tvId): ?string
-    {
-        $root = $this->root();
-
-        if ($root->tvDefaultsById === null) {
-            $root->tvDefaultsById = SiteContent::tvIdToDefaultText(
-                $root->getQuery()->getConnection()->getName()
-            );
-        }
-
-        return $root->tvDefaultsById[$tvId] ?? null;
     }
 
     protected function isTvOperator($operator): bool
@@ -930,9 +830,9 @@ class SiteContentBuilder extends Builder
         return $direction;
     }
 
-    protected function tvKey(int $tvId, ?string $cast, bool $withDefault = false): string
+    protected function tvKey(int $tvId, ?string $cast): string
     {
-        return $tvId . '|' . ($this->normalizeCast($cast) ?? '') . '|' . (int) $withDefault;
+        return $tvId . '|' . ($this->normalizeCast($cast) ?? '');
     }
 
     protected function defaultTvAlias($tv, int $tvId): string
@@ -1030,7 +930,7 @@ class SiteContentBuilder extends Builder
         foreach (array_keys($this->tvOrders) as $key) {
             if (!isset($this->tvGroups[$key])) {
                 throw new LogicException(
-                    'orderByTv() requires groupByTv() with the same cast and default flag when GROUP BY is used.'
+                    'orderByTv() requires groupByTv() with the same cast when GROUP BY is used.'
                 );
             }
         }

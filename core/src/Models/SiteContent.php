@@ -76,33 +76,33 @@ use Illuminate\Support\Arr;
  * TV query builder
  * @method static SiteContentBuilder query()
  * @method static SiteContentBuilder tvBase(string $alias)
- * @method static SiteContentBuilder whereTv($tv, $operator = null, $value = null, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTv($tv, $operator = null, $value = null, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder whereTvIn($tv, array $values, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvIn($tv, array $values, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder whereTvNotIn($tv, array $values, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvNotIn($tv, array $values, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder whereTvBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder whereTvNotBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvNotBetween($tv, $from, $to, ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder whereTvLike($tv, $value, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvLike($tv, $value, bool $withDefault = false)
- * @method static SiteContentBuilder whereTvNotLike($tv, $value, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvNotLike($tv, $value, bool $withDefault = false)
+ * @method static SiteContentBuilder whereTv($tv, $operator = null, $value = null, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTv($tv, $operator = null, $value = null, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvNotIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvNotIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvNotBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvNotBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvLike($tv, $value)
+ * @method static SiteContentBuilder orWhereTvLike($tv, $value)
+ * @method static SiteContentBuilder whereTvNotLike($tv, $value)
+ * @method static SiteContentBuilder orWhereTvNotLike($tv, $value)
  * @method static SiteContentBuilder whereTvFullText($tv, $value, array $options = [])
  * @method static SiteContentBuilder orWhereTvFullText($tv, $value, array $options = [])
- * @method static SiteContentBuilder whereTvNull($tv, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvNull($tv, bool $withDefault = false)
- * @method static SiteContentBuilder whereTvNotNull($tv, bool $withDefault = false)
- * @method static SiteContentBuilder orWhereTvNotNull($tv, bool $withDefault = false)
+ * @method static SiteContentBuilder whereTvNull($tv)
+ * @method static SiteContentBuilder orWhereTvNull($tv)
+ * @method static SiteContentBuilder whereTvNotNull($tv)
+ * @method static SiteContentBuilder orWhereTvNotNull($tv)
  * @method static SiteContentBuilder whereAnyTv(array $conditions)
  * @method static SiteContentBuilder whereAllTv(array $conditions)
  * @method static SiteContentBuilder whereTvGroup(\Closure $callback)
  * @method static SiteContentBuilder orWhereTvGroup(\Closure $callback)
- * @method static SiteContentBuilder orderByTv($tv, string $direction = 'asc', ?string $cast = null, bool $withDefault = false)
- * @method static SiteContentBuilder groupByTv($tv, ?string $cast = null, ?string $as = null, bool $withDefault = false)
- * @method static SiteContentBuilder withTv($tvs = '*', bool $withDefault = false)
+ * @method static SiteContentBuilder orderByTv($tv, string $direction = 'asc', ?string $cast = null)
+ * @method static SiteContentBuilder groupByTv($tv, ?string $cast = null, ?string $as = null)
+ * @method static SiteContentBuilder withTv($tvs = '*')
  *
  * Scope
  * @method static Eloquent\Builder publishDocuments($time)
@@ -557,15 +557,10 @@ class SiteContent extends Eloquent\Model
 
     /**
      * Сохраняет документ и синхронизирует TV-атрибуты с site_tmplvar_contentvalues.
-     *
-     * Значения по умолчанию не создаются, а при редактировании удаляются —
-     * как в текущем save_content.processor.php.
      */
     public function save(array $options = [])
     {
-        $extracted = $this->extractTvAttributes();
-        $tvValues = $extracted['values'];
-        $wasExists = $this->exists;
+        $tvValues = $this->extractTvAttributes();
 
         try {
             $saved = parent::save($options);
@@ -574,7 +569,7 @@ class SiteContent extends Eloquent\Model
         }
 
         if ($saved && !empty($tvValues)) {
-            $this->persistTvAttributes($tvValues, $wasExists, $extracted['defaults']);
+            $this->persistTvAttributes($tvValues);
 
             // TV-атрибуты либо сохранены, либо осознанно проигнорированы
             // (не привязаны к шаблону). В обоих случаях модель остаётся чистой.
@@ -589,30 +584,20 @@ class SiteContent extends Eloquent\Model
      * site_content. На редактировании сохраняются только изменённые TV.
      * Атрибуты, не привязанные к шаблону документа, не сохраняются.
      *
-     * @return array{
-     *     values: array<string, array{id: int, value: mixed, persist: bool}>,
-     *     defaults: array<int, string|null>
-     * }
+     * @return array<string, array{id: int, value: mixed, persist: bool}>
      */
     protected function extractTvAttributes(): array
     {
         $attributes = $this->getAttributes();
 
         if (empty($attributes)) {
-            return ['values' => [], 'defaults' => []];
+            return [];
         }
 
-        // Быстрый путь: у существующего документа без изменений TV
-        // сохранять нечего, лишние запросы справочников не нужны.
-        if ($this->exists && empty($this->getDirty())) {
-            return ['values' => [], 'defaults' => []];
-        }
-
-        $maps = static::tvMaps($this->getConnectionName());
-        $nameToId = $maps['name_to_id'];
+        $connection = $this->getConnectionName();
+        $nameToId = static::tvNameToId($connection);
         $templateId = (int) ($attributes['template'] ?? 0);
-        $templateTvIds = $maps['template_to_ids'][$templateId] ?? [];
-        $allowed = array_flip($templateTvIds);
+        $allowed = array_flip(static::templateIdToTvIds($connection)[$templateId] ?? []);
 
         $tvValues = [];
 
@@ -622,23 +607,20 @@ class SiteContent extends Eloquent\Model
             }
 
             $tvId = $nameToId[$key];
-            $persist = isset($allowed[$tvId])
-                && (!$this->exists || $this->isDirty($key));
+            $value = $value === null ? '' : $value;
 
             $tvValues[$key] = [
                 'id' => $tvId,
                 'value' => $value,
-                'persist' => $persist,
+                'persist' => isset($allowed[$tvId])
+                    && (!$this->exists || $this->isDirty($key)),
             ];
 
             // TV-полей нет в site_content, иначе INSERT/UPDATE упадёт.
             unset($this->attributes[$key]);
         }
 
-        return [
-            'values' => $tvValues,
-            'defaults' => $maps['id_to_default'],
-        ];
+        return $tvValues;
     }
 
     /**
@@ -665,9 +647,8 @@ class SiteContent extends Eloquent\Model
 
     /**
      * @param array<string, array{id: int, value: mixed, persist: bool}> $tvValues
-     * @param array<int, string|null> $defaults
      */
-    protected function persistTvAttributes(array $tvValues, bool $wasExists, array $defaults): void
+    protected function persistTvAttributes(array $tvValues): void
     {
         $contentId = $this->getKey();
 
@@ -682,28 +663,9 @@ class SiteContent extends Eloquent\Model
                 continue;
             }
 
-            $tvId = $tv['id'];
-            $value = $tv['value'];
-            $default = $defaults[$tvId] ?? null;
-
-            $isEmptyOrDefault = $value === null
-                || $value === ''
-                || (string) $value === (string) $default;
-
-            if ($isEmptyOrDefault) {
-                if ($wasExists) {
-                    SiteTmplvarContentvalue::on($connection)
-                        ->where('contentid', $contentId)
-                        ->where('tmplvarid', $tvId)
-                        ->delete();
-                }
-
-                continue;
-            }
-
             SiteTmplvarContentvalue::on($connection)->updateOrCreate(
-                ['contentid' => $contentId, 'tmplvarid' => $tvId],
-                ['value' => $value]
+                ['contentid' => $contentId, 'tmplvarid' => $tv['id']],
+                ['value' => $tv['value']]
             );
         }
     }
