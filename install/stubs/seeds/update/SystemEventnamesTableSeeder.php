@@ -59,5 +59,11 @@ class SystemEventnamesTableSeeder extends Seeder
         \DB::table('system_eventnames')->insertOrIgnore([
             'name' => 'OnBeforeMailSend', 'service' => '1', 'groupname' => '',
         ]);
+        \DB::table('system_eventnames')->insertOrIgnore([
+            ['name' => 'OnBeforeCategoryDelete', 'service' => '1', 'groupname' => 'Categories'],
+            ['name' => 'OnBeforeCategorySave', 'service' => '1', 'groupname' => 'Categories'],
+            ['name' => 'OnCategoryDelete', 'service' => '1', 'groupname' => 'Categories'],
+            ['name' => 'OnCategorySave', 'service' => '1', 'groupname' => 'Categories'],
+        ]);
     }
 }
