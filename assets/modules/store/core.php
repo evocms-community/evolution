@@ -235,28 +235,15 @@ class Store{
 	public function downloadFile ($url, $path) {
 		$newfname = $path;
 		try {
-			if (ini_get('allow_url_fopen') == true) {
-				$file = fopen ($url, "rb");
-				if (! $file) {
-					throw new Exception("Could not open the file!");
-				}
-				if ($file) {
-					$newf = fopen ($newfname, "wb");
-					if ($newf)
-					while(!feof($file)) {
-						fwrite($newf, fread($file, 1024 * 8 ), 1024 * 8 );
-					}
-				}
-				if ($file) fclose($file);
-				if ($newf) fclose($newf);
-				return true;
-			} else if (function_exists('curl_init')) {
+			if (function_exists('curl_init')) {
+                    $userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 					$ch = curl_init();
 					curl_setopt($ch, CURLOPT_URL, $url);
 					curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
 					curl_setopt($ch, CURLOPT_HEADER, 0);
 					curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
 					curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
+                    curl_setopt($ch, CURLOPT_USERAGENT, $userAgent);
 					$content = curl_exec ($ch);
 					file_put_contents($newfname,$content);
 				return true;
