@@ -15,8 +15,10 @@
 <?php ENDIF ?>
 <script type="text/javascript">
 browser.version = "<?php echo self::VERSION ?>";
+browser.csrfToken = <?= json_encode(csrf_token()) ?>;
+$.ajaxSetup({headers: {'X-CSRF-TOKEN': browser.csrfToken}});
 browser.support.chromeFrame = <?php echo (strpos(strtolower($_SERVER['HTTP_USER_AGENT']), " chromeframe") !== false) ? "true" : "false" ?>;
-browser.support.zip = <?php echo (class_exists('ZipArchive') && !$this->config['denyZipDownload']) ? "true" : "false" ?>;
+browser.support.zip = false; // Архивы будут переведены на API отдельным этапом.
 browser.lang = "<?php echo text::jsValue($this->lang) ?>";
 browser.type = "<?php echo text::jsValue($this->type) ?>";
 browser.theme = "<?php echo text::jsValue($this->config['theme']) ?>";

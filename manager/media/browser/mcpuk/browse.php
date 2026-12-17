@@ -20,8 +20,16 @@ function returnNoPermissionsMessage($role) {
 	exit;
 }
 
-if( $_GET['type'] == 'images' && !$modx->hasPermission('file_manager') && !$modx->hasPermission('assets_images')) returnNoPermissionsMessage('assets_images');
-if( $_GET['type'] == 'files'  && !$modx->hasPermission('file_manager') && !$modx->hasPermission('assets_files'))  returnNoPermissionsMessage('assets_files');
-
-$browser = new browser($modx);
-$browser->action();
+try {
+    $browser = new browser($modx);
+    $browser->action();
+} catch (\EvolutionCMS\Services\ManagerFiles\FileException $error) {
+    http_response_code($error->status);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['success' => false, 'error' => $error->getMessage(), 'message' => $error->getMessage()]);
+} catch (\Throwable $error) {
+    error_log('MCPUK file API: ' . $error->getMessage());
+    http_response_code(503);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['success' => false, 'error' => 'Файловая операция не завершена.', 'message' => 'Файловая операция не завершена.']);
+}
