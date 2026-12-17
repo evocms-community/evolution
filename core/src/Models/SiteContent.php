@@ -1,6 +1,7 @@
 <?php namespace EvolutionCMS\Models;
 
 use EvolutionCMS\Extensions\Collection;
+use EvolutionCMS\Models\Builders\SiteContentBuilder;
 use EvolutionCMS\Traits;
 use Illuminate\Database\Eloquent;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,6 +72,37 @@ use Illuminate\Support\Arr;
  * @property-read mixed $node_name
  * @property-read mixed $un_pub_at
  * @property-read bool $wasNull
+ *
+ * TV query builder
+ * @method static SiteContentBuilder query()
+ * @method static SiteContentBuilder tvBase(string $alias)
+ * @method static SiteContentBuilder whereTv($tv, $operator = null, $value = null, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTv($tv, $operator = null, $value = null, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvNotIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvNotIn($tv, array $values, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvNotBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder orWhereTvNotBetween($tv, $from, $to, ?string $cast = null)
+ * @method static SiteContentBuilder whereTvLike($tv, $value)
+ * @method static SiteContentBuilder orWhereTvLike($tv, $value)
+ * @method static SiteContentBuilder whereTvNotLike($tv, $value)
+ * @method static SiteContentBuilder orWhereTvNotLike($tv, $value)
+ * @method static SiteContentBuilder whereTvFullText($tv, $value, array $options = [])
+ * @method static SiteContentBuilder orWhereTvFullText($tv, $value, array $options = [])
+ * @method static SiteContentBuilder whereTvNull($tv)
+ * @method static SiteContentBuilder orWhereTvNull($tv)
+ * @method static SiteContentBuilder whereTvNotNull($tv)
+ * @method static SiteContentBuilder orWhereTvNotNull($tv)
+ * @method static SiteContentBuilder whereAnyTv(array $conditions)
+ * @method static SiteContentBuilder whereAllTv(array $conditions)
+ * @method static SiteContentBuilder whereTvGroup(\Closure $callback)
+ * @method static SiteContentBuilder orWhereTvGroup(\Closure $callback)
+ * @method static SiteContentBuilder orderByTv($tv, string $direction = 'asc', ?string $cast = null)
+ * @method static SiteContentBuilder groupByTv($tv, ?string $cast = null, ?string $as = null)
+ * @method static SiteContentBuilder withTv($tvs = '*')
  *
  * Scope
  * @method static Eloquent\Builder publishDocuments($time)
@@ -158,6 +190,17 @@ class SiteContent extends Eloquent\Model
         }
 
         parent::__construct($attributes);
+    }
+
+    /**
+     * Create a custom Eloquent query builder with TV support.
+     *
+     * @param \Illuminate\Database\Query\Builder $query
+     * @return SiteContentBuilder
+     */
+    public function newEloquentBuilder($query)
+    {
+        return new SiteContentBuilder($query);
     }
 
     // adjust boot function
@@ -378,6 +421,253 @@ class SiteContent extends Eloquent\Model
         return $builder->where('unpub_date', '<=', $time)
             ->where('unpub_date', '>', 0)
             ->where('published', '=', 1);
+    }
+
+    /*
+     * TODO: вынести получение сопоставлений TV в отдельный репозиторий/сервис.
+     * Пока держим его в модели, чтобы не менять публичный API.
+     */
+
+    /**
+     * tmplvarid => name
+     *
+     * @return array<int, string>
+     */
+    public static function tvIdToName(?string $connection = null): array
+    {
+        return static::tvDefinitionMap($connection)['id_to_name'];
+    }
+
+    /**
+     * name => tmplvarid
+     *
+     * @return array<string, int>
+     */
+    public static function tvNameToId(?string $connection = null): array
+    {
+        return static::tvDefinitionMap($connection)['name_to_id'];
+    }
+
+    /**
+     * tmplvarid => default_text
+     *
+     * @return array<int, string|null>
+     */
+    public static function tvIdToDefaultText(?string $connection = null): array
+    {
+        return static::tvDefinitionMap($connection)['id_to_default'];
+    }
+
+    /**
+     * templateid => [tmplvarid, ...]
+     *
+     * @return array<int, array<int, int>>
+     */
+    public static function templateIdToTvIds(?string $connection = null): array
+    {
+        $map = [];
+
+        foreach (SiteTmplvarTemplate::on($connection)->get(['templateid', 'tmplvarid']) as $row) {
+            $map[(int) $row->templateid][] = (int) $row->tmplvarid;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Все сопоставления разом.
+     *
+     * @return array{
+     *     id_to_name: array<int, string>,
+     *     name_to_id: array<string, int>,
+     *     id_to_default: array<int, string|null>,
+     *     template_to_ids: array<int, array<int, int>>
+     * }
+     */
+    public static function tvMaps(?string $connection = null): array
+    {
+        return array_merge(
+            static::tvDefinitionMap($connection),
+            ['template_to_ids' => static::templateIdToTvIds($connection)]
+        );
+    }
+
+    /**
+     * @return array{
+     *     id_to_name: array<int, string>,
+     *     name_to_id: array<string, int>,
+     *     id_to_default: array<int, string|null>
+     * }
+     */
+    protected static function tvDefinitionMap(?string $connection = null): array
+    {
+        $idToName = [];
+        $nameToId = [];
+        $idToDefault = [];
+
+        foreach (SiteTmplvar::on($connection)->get(['id', 'name', 'default_text']) as $tmplvar) {
+            $id = (int) $tmplvar->id;
+            $name = (string) $tmplvar->name;
+
+            $idToDefault[$id] = $tmplvar->default_text;
+
+            if ($name !== '') {
+                $idToName[$id] = $name;
+
+                if (!isset($nameToId[$name])) {
+                    $nameToId[$name] = $id;
+                }
+            }
+        }
+
+        return [
+            'id_to_name' => $idToName,
+            'name_to_id' => $nameToId,
+            'id_to_default' => $idToDefault,
+        ];
+    }
+
+    /**
+     * Разрешает TV-атрибуты при массовом заполнении: имена TV не входят
+     * в $fillable, но должны приниматься наравне с обычными атрибутами.
+     */
+    public function fill(array $attributes)
+    {
+        if (empty($attributes)) {
+            return parent::fill($attributes);
+        }
+
+        // Не-fillable ключи — единственные кандидаты в TV. Если их нет,
+        // справочник TV не нужен.
+        $unknown = array_diff_key($attributes, $this->fillableFromArray($attributes));
+
+        if (!empty($unknown)) {
+            $nameToId = static::tvNameToId($this->getConnectionName());
+
+            foreach ($unknown as $key => $value) {
+                if (isset($nameToId[$key]) && !$this->isModelColumn($key)) {
+                    $this->setAttribute($key, $value);
+                    unset($attributes[$key]);
+                }
+            }
+        }
+
+        return parent::fill($attributes);
+    }
+
+    /**
+     * Сохраняет документ и синхронизирует TV-атрибуты с site_tmplvar_contentvalues.
+     */
+    public function save(array $options = [])
+    {
+        $tvValues = $this->extractTvAttributes();
+
+        try {
+            $saved = parent::save($options);
+        } finally {
+            $this->restoreTvAttributes($tvValues);
+        }
+
+        if ($saved && !empty($tvValues)) {
+            $this->persistTvAttributes($tvValues);
+
+            // TV-атрибуты либо сохранены, либо осознанно проигнорированы
+            // (не привязаны к шаблону). В обоих случаях модель остаётся чистой.
+            $this->syncOriginalAttributes(array_keys($tvValues));
+        }
+
+        return $saved;
+    }
+
+    /**
+     * Забирает TV-атрибуты из модели, чтобы они не попали в INSERT/UPDATE
+     * site_content. На редактировании сохраняются только изменённые TV.
+     * Атрибуты, не привязанные к шаблону документа, не сохраняются.
+     *
+     * @return array<string, array{id: int, value: mixed, persist: bool}>
+     */
+    protected function extractTvAttributes(): array
+    {
+        $attributes = $this->getAttributes();
+
+        if (empty($attributes)) {
+            return [];
+        }
+
+        $connection = $this->getConnectionName();
+        $nameToId = static::tvNameToId($connection);
+        $templateId = (int) ($attributes['template'] ?? 0);
+        $allowed = array_flip(static::templateIdToTvIds($connection)[$templateId] ?? []);
+
+        $tvValues = [];
+
+        foreach ($attributes as $key => $value) {
+            if (!isset($nameToId[$key]) || $this->isModelColumn($key)) {
+                continue;
+            }
+
+            $tvId = $nameToId[$key];
+            $value = $value === null ? '' : $value;
+
+            $tvValues[$key] = [
+                'id' => $tvId,
+                'value' => $value,
+                'persist' => isset($allowed[$tvId])
+                    && (!$this->exists || $this->isDirty($key)),
+            ];
+
+            // TV-полей нет в site_content, иначе INSERT/UPDATE упадёт.
+            unset($this->attributes[$key]);
+        }
+
+        return $tvValues;
+    }
+
+    /**
+     * Колонка модели имеет приоритет над одноимённым TV при сохранении.
+     */
+    protected function isModelColumn(string $key): bool
+    {
+        return $key === $this->getKeyName()
+            || $key === static::CREATED_AT
+            || $key === static::UPDATED_AT
+            || $key === static::DELETED_AT
+            || in_array($key, $this->getFillable(), true);
+    }
+
+    /**
+     * @param array<string, array{id: int, value: mixed, persist: bool}> $tvValues
+     */
+    protected function restoreTvAttributes(array $tvValues): void
+    {
+        foreach ($tvValues as $name => $tv) {
+            $this->attributes[$name] = $tv['value'];
+        }
+    }
+
+    /**
+     * @param array<string, array{id: int, value: mixed, persist: bool}> $tvValues
+     */
+    protected function persistTvAttributes(array $tvValues): void
+    {
+        $contentId = $this->getKey();
+
+        if ($contentId === null || $contentId === '') {
+            return;
+        }
+
+        $connection = $this->getConnectionName();
+
+        foreach ($tvValues as $tv) {
+            if (!$tv['persist']) {
+                continue;
+            }
+
+            SiteTmplvarContentvalue::on($connection)->updateOrCreate(
+                ['contentid' => $contentId, 'tmplvarid' => $tv['id']],
+                ['value' => $tv['value']]
+            );
+        }
     }
 
     /**
@@ -2113,138 +2403,6 @@ class SiteContent extends Eloquent\Model
         return $query;
     }
 
-    public function scopeWithTVs($query, $tvList = array(), $sep = ':', $tree = false)
-    {
-        $main_table = 'site_content';
-        if ($tree) {
-            $main_table = 't2';
-        }
-        if (!empty($tvList)) {
-            $query->addSelect($main_table . '.*');
-            $tvList = array_unique($tvList);
-            $tvListWithDefaults = [];
-            foreach ($tvList as $v) {
-                $tmp = explode($sep, $v, 2);
-                $tvListWithDefaults[$tmp[0]] = !empty($tmp[1]) ? trim($tmp[1]) : '';
-            }
-            $tvs = SiteTmplvar::whereIn('name', array_keys($tvListWithDefaults))->get()->pluck('id', 'name')->toArray();
-            foreach ($tvs as $tvname => $tvid) {
-                $query = $query->leftJoin('site_tmplvar_contentvalues as tv_' . $tvname, function ($join) use ($main_table, $tvid, $tvname) {
-                    $join->on($main_table . '.id', '=', 'tv_' . $tvname . '.contentid')->where('tv_' . $tvname . '.tmplvarid', '=', $tvid);
-                });
-                $query = $query->addSelect('tv_' . $tvname . '.value as ' . $tvname);
-                $query = $query->groupBy('tv_' . $tvname . '.value');
-                if (!empty($tvListWithDefaults[$tvname]) && $tvListWithDefaults[$tvname] == 'd') {
-                    $query = $query->leftJoin('site_tmplvars as tvd_' . $tvname, function ($join) use ($tvid, $tvname) {
-                        $join->where('tvd_' . $tvname . '.id', '=', $tvid);
-                    });
-                }
-            }
-            $query->groupBy($main_table . '.id');
-        }
-        return $query;
-    }
-
-    public function scopeTvFilter($query, $filters = '', $outerSep = ';', $innerSep = ':')
-    {
-        $prefix = EvolutionCMS()->getDatabase()->getConfig('prefix');
-        $filters = explode($outerSep, trim($filters));
-        foreach ($filters as $filter) {
-            if (empty($filter)) {
-                break;
-            }
-
-            $parts = explode($innerSep, $filter, 5);
-            $type = $parts[0];
-            $tvname = $parts[1];
-            $op = $parts[2];
-            $value = $parts[3] ?? '';
-            $cast = !empty($parts[4]) ? $parts[4] : '';
-            $field = 'tv_' . $tvname . '.value';
-            if ($type == 'tvd') {
-                $field = \DB::Raw("IFNULL(`" . $prefix . "tv_" . $tvname . "`.`value`, `" . $prefix . "tvd_" . $tvname . "`.`default_text`)");
-            }
-            switch (true) {
-                case ($op == 'in'):
-                    $query = $query->whereIn($field, explode(',', $value));
-                    break;
-                case ($op == 'not_in'):
-                    $query = $query->whereNotIn($field, explode(',', $value));
-                    break;
-                case ($op == 'like'):
-                    $query = $query->where($field, $op, '%' . $value . '%');
-                    break;
-                case ($op == 'like-r'):
-                    $query = $query->where($field, 'like', $value . '%');
-                    break;
-                case ($op == 'like-l'):
-                    $query = $query->where($field, 'like', '%' . $value);
-                    break;
-                case ($op == 'isnull'):
-                case ($op == 'null'):
-                    $query = $query->whereNull($field);
-                    break;
-                case ($op == 'isnotnull'):
-                case ($op == '!null'):
-                    $query = $query->whereNotNull($field);
-                    break;
-                case ($cast == 'UNSIGNED'):
-                case ($cast == 'SIGNED'):
-                case (strpos($cast, 'DECIMAL') !== false):
-                    if ($type == 'tvd') {
-                        $query = $query->whereRaw("CAST(IFNULL(`" . $prefix . "tv_" . $tvname . "`.`value`, `" . $prefix . "tvd_" . $tvname . "`.`default_text`) AS " . $cast . " ) " . $op . " " . $value);
-                    } else {
-                        $query = $query->whereRaw("CAST(`" . $prefix . 'tv_' . $tvname . "`.`value` AS " . $cast . " ) " . $op . " " . $value);
-                    }
-                    break;
-                default:
-                    $query = $query->where($field, $op, $value);
-                    break;
-            }
-        }
-        return $query;
-    }
-
-    public function scopeTvOrderBy($query, $orderBy = '', $sep = ':')
-    {
-        $prefix = EvolutionCMS()->getDatabase()->getConfig('prefix');
-        $orderBy = explode(',', trim($orderBy));
-        foreach ($orderBy as $parts) {
-            if (empty(trim($parts))) {
-                return;
-            }
-
-            $part = array_map('trim', explode(' ', trim($parts), 3));
-            $tvname = $part[0];
-            $sortDir = !empty($part[1]) ? $part[1] : 'desc';
-            $cast = !empty($part[2]) ? $part[2] : '';
-            $withDefaults = false;
-            if (strpos($tvname, $sep) !== false) {
-                list($tvname, $withDefaults) = explode($sep, $tvname, 2);
-                $withDefaults = !empty($withDefaults) && $withDefaults == 'd';
-            }
-            $field = 'tv_' . $tvname . ".value";
-            if ($withDefaults === true) {
-                $field = DB::Raw("IFNULL(`" . $prefix . "tv_" . $tvname . "`.`value`, `" . $prefix . "tvd_" . $tvname . "`.`default_text`)");
-            }
-            switch (true) {
-                case ($cast == 'UNSIGNED'):
-                case ($cast == 'SIGNED'):
-                case (strpos($cast, 'DECIMAL') !== false):
-                    if ($withDefaults === false) {
-                        $query = $query->orderByRaw("CAST(`" . $prefix . 'tv_' . $tvname . "`.`value` AS " . $cast . ") " . $sortDir);
-                    } else {
-                        $query = $query->orderByRaw("CAST(IFNULL(`" . $prefix . "tv_" . $tvname . "`.`value`, `" . $prefix . "tvd_" . $tvname . "`.`default_text`) AS " . $cast . ") " . $sortDir);
-                    }
-                    break;
-                default:
-                    $query = $query->orderBy($field, $sortDir);
-                    break;
-            }
-        }
-        return $query;
-    }
-
     /**
      * @param $query
      * @param int $depth
@@ -2279,65 +2437,6 @@ class SiteContent extends Eloquent\Model
         }
 
         return $this->applyIdsConstraint($query, $resultIds);
-    }
-
-    //return tvs array [$docid => tvs array()]
-    public static function getTvList($docs, $tvList = array())
-    {
-        $docsTV = array();
-        if (empty($docs)) {
-            return array();
-        } else if (empty($tvList)) {
-            return array();
-        } else {
-            $ids = $docs->pluck('id')->toArray();
-            $tvs = SiteTmplvar::whereIn('name', $tvList)->get();
-            $tvNames = $tvs->pluck('default_text', 'name')->toArray();
-            $tvIds = $tvs->pluck('name', 'id')->toArray();
-            $tvValues = SiteTmplvarContentvalue::whereIn('contentid', $ids)->whereIn('tmplvarid', array_keys($tvIds))->get()->toArray();
-            foreach ($tvValues as $tv) {
-                if (empty($tv['value']) && !empty($tvNames[$tvIds[$tv['tmplvarid']]])) {
-                    $tv['value'] = $tvNames[$tvIds[$tv['tmplvarid']]];
-                }
-                unset($tv['id']);
-                $docsTV[$tv['contentid']][$tv['tmplvarid']] = $tv;
-            }
-            foreach ($ids as $docid) {
-                foreach ($tvIds as $tvid => $tvname) {
-                    if (empty($docsTV[$docid][$tvid])) {
-                        $docsTV[$docid][$tvid] = array('tmplvarid' => $tvid, 'contentid' => $docid, 'value' => $tvNames[$tvIds[$tvid]]);
-                    }
-                }
-            }
-        }
-        if (!empty($docsTV)) {
-            $tmp = array();
-            foreach ($docsTV as $docid => $tvs) {
-                foreach ($tvs as $tvid => $tv) {
-                    $tmp[$docid][$tvIds[$tvid]] = $tv['value'];
-                }
-            }
-            $docsTV = $tmp;
-        }
-        return $docsTV;
-    }
-
-    //return docs array with tvs
-    public static function tvList($docs, $tvList = array())
-    {
-        if (empty($docs)) {
-            return array();
-        } else {
-            $docsTV = static::getTvList($docs, $tvList);
-            $docs = $docs->toArray();
-            $tmp = $docs;
-            foreach ($docs as $key => $doc) {
-                $tmp[$key]['tvs'] = !empty($docsTV[$doc['id']]) ? $docsTV[$doc['id']] : array();
-            }
-            $docs = $tmp;
-            unset($tmp);
-            return $docs;
-        }
     }
 
     public function scopeOrderByDate($query, $sortDir = 'desc')
