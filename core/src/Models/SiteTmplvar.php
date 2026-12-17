@@ -1,5 +1,6 @@
 <?php namespace EvolutionCMS\Models;
 
+use EvolutionCMS\Services\TvRegistry;
 use Illuminate\Database\Eloquent;
 use EvolutionCMS\Traits;
 
@@ -173,6 +174,12 @@ class SiteTmplvar extends Eloquent\Model
     public function tmplvarUservalue()
     {
         return $this->hasMany(UserValue::class, 'tmplvarid', 'id');
+    }
+
+    protected static function booted()
+    {
+        static::saved(fn () => TvRegistry::flush());
+        static::deleted(fn () => TvRegistry::flush());
     }
 
     public function delete()
