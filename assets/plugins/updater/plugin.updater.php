@@ -127,11 +127,12 @@ if ($role != 1 && $wdgVisibility == 'AdminOnly') {
         }
     }
 
-    if ($e->name == 'OnPageNotFound' && isset($_GET['q'])) {
-        if (empty($_SESSION['mgrInternalKey']) || empty($_SESSION['updatelink']) || empty($_SESSION['updatedata'])) {
+    if ($e->name == 'OnPageNotFound') {
+        $q = $modx->getRequestPath();
+        if ($q === '' || empty($_SESSION['mgrInternalKey']) || empty($_SESSION['updatelink']) || empty($_SESSION['updatedata'])) {
             return;
         }
-        if ($_GET['q'] == $_SESSION['updatelink']) {
+        if ($q == $_SESSION['updatelink']) {
             $tpl = file_get_contents(MODX_BASE_PATH . 'assets/plugins/updater/updater.tpl');
             $tpl = str_replace(['[+update_url+]', '[+site_url+]'], [$_SESSION['updatedata']['url'], MODX_SITE_URL], $tpl);
             $result = file_put_contents(MODX_BASE_PATH . 'update.php', $tpl);
