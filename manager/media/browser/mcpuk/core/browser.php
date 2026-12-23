@@ -49,7 +49,7 @@ class browser extends uploader
             ) ||
 
             !is_readable($thumbsDir) ||
-            !dir::isWritable($thumbsDir) ||
+            !is_writable($thumbsDir) ||
             (
                 !is_dir("$thumbsDir/{$this->type}") &&
                 !@mkdir("$thumbsDir/{$this->type}", $this->config['dirPerms'])
@@ -97,6 +97,14 @@ class browser extends uploader
             $act = "browser";
         }
         $this->action = $act;
+        if (in_array($act, ['downloadDir', 'downloadSelected', 'downloadClipboard'], true)) {
+            throw new \EvolutionCMS\Services\ManagerFiles\FileException('UNSUPPORTED_OPERATION', 'Архивные операции пока не входят в прототип.');
+        }
+        $mutations = ['upload', 'newDir', 'renameDir', 'deleteDir', 'rename', 'delete', 'cp_cbd', 'mv_cbd', 'rm_cbd'];
+        if (in_array($act, $mutations, true) && ($_SERVER['REQUEST_METHOD'] !== 'POST'
+            || !isset($_SESSION['_token']) || !hash_equals($_SESSION['_token'], (string) ($_POST['_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')))) {
+            throw new \EvolutionCMS\Services\ManagerFiles\FileException('FORBIDDEN', 'Неверный CSRF-токен.', 403);
+        }
         $method = "act_$act";
         if ($this->config['disabled']) {
             $message = $this->label("You don't have permissions to browse server.");
@@ -163,7 +171,7 @@ class browser extends uploader
             unset($tree['dirs']);
         }
         $files = $this->getFiles($this->session['dir']);
-        $dirWritable = dir::isWritable("{$this->config['uploadDir']}/{$this->session['dir']}");
+        $dirWritable = is_writable("{$this->config['uploadDir']}/{$this->session['dir']}");
         $data = array(
             'tree'        => &$tree,
             'files'       => &$files,
@@ -178,6 +186,8 @@ class browser extends uploader
      */
     protected function act_thumb()
     {
+        $source = $this->typeDir . '/' . ($this->get['dir'] ?? '') . '/' . ($this->get['file'] ?? '');
+        $this->fileApi->path($this->fileApi->relative($source));
         $this->getDir($this->get['dir'], true);
         if (!isset($this->get['file']) || !isset($this->get['dir'])) {
             $this->sendDefaultThumb();
@@ -228,7 +238,7 @@ class browser extends uploader
     {
         $this->postDir(); // Just for existing check
         $this->session['dir'] = $this->type . "/" . $this->post['dir'];
-        $dirWritable = dir::isWritable("{$this->config['uploadDir']}/{$this->session['dir']}");
+        $dirWritable = is_writable("{$this->config['uploadDir']}/{$this->session['dir']}");
 
         return json_encode(array(
             'files'       => $this->getFiles($this->session['dir']),
@@ -241,31 +251,8 @@ class browser extends uploader
      */
     protected function act_newDir()
     {
-        if (!$this->config['access']['dirs']['create'] ||
-            !isset($this->post['dir']) ||
-            !isset($this->post['newDir'])
-        ) {
-            $this->errorMsg("Unknown error.");
-        }
-
         $dir = $this->postDir();
-        $newDir = $this->normalizeDirname(trim($this->post['newDir']));
-        if (!strlen($newDir)) {
-            $this->errorMsg("Please enter new folder name.");
-        }
-        if (preg_match('/[\/\\\\]/s', $newDir)) {
-            $this->errorMsg("Unallowable characters in folder name.");
-        }
-        if (substr($newDir, 0, 1) == ".") {
-            $this->errorMsg("Folder name shouldn't begins with '.'");
-        }
-        if (file_exists("$dir/$newDir")) {
-            $this->errorMsg("A file or folder with that name already exists.");
-        }
-        if (!@mkdir("$dir/$newDir", $this->config['dirPerms'])) {
-            $this->errorMsg("Cannot create {dir} folder.", array('dir' => $newDir));
-        }
-
+        $this->fileApi->createDirectory($this->fileApi->relative($dir), $this->normalizeDirname(trim($this->post['newDir'] ?? '')));
         return true;
     }
 
@@ -274,46 +261,11 @@ class browser extends uploader
      */
     protected function act_renameDir()
     {
-        if (!$this->config['access']['dirs']['rename'] ||
-            !isset($this->post['dir']) ||
-            !isset($this->post['newName'])
-        ) {
-            $this->errorMsg("Unknown error.");
-        }
-
         $dir = $this->postDir();
-        $newName = $this->normalizeDirname(trim($this->post['newName']));
-        $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserRename', array(
-            'element' => 'dir',
-            'filepath' => realpath($dir),
-            'newname' => &$newName
-        ));
-        if (!strlen($newName)) {
-            $this->errorMsg("Please enter new folder name.");
-        }
-        if (preg_match('/[\/\\\\]/s', $newName)) {
-            $this->errorMsg("Unallowable characters in folder name.");
-        }
-        if (substr($newName, 0, 1) == ".") {
-            $this->errorMsg("Folder name shouldn't begins with '.'");
-        }
-        if (is_array($evtOut) && !empty($evtOut)) {
-            $this->errorMsg(implode('\n', $evtOut));
-        }
-        if (!@rename($dir, dirname($dir) . "/$newName")) {
-            $this->errorMsg("Cannot rename the folder.");
-        }
+        $entry = $this->fileApi->rename($this->fileApi->relative($dir), $this->normalizeDirname(trim($this->post['newName'] ?? '')));
         $thumbDir = "$this->thumbsTypeDir/{$this->post['dir']}";
-        if (is_dir($thumbDir)) {
-            @rename($thumbDir, dirname($thumbDir) . "/$newName");
-        }
-
-        $this->modx->invokeEvent('OnFileBrowserRename', array(
-            'element' => 'dir',
-            'filepath' => realpath($dir),
-            'newname' => $newName
-        ));
-        return json_encode(array('name' => $newName));
+        if (is_dir($thumbDir)) @rename($thumbDir, dirname($thumbDir) . '/' . $entry['name']);
+        return json_encode(['name' => $entry['name']]);
     }
 
     /**
@@ -321,41 +273,10 @@ class browser extends uploader
      */
     protected function act_deleteDir()
     {
-        if (!$this->config['access']['dirs']['delete'] ||
-            !isset($this->post['dir']) ||
-            !strlen(trim($this->post['dir']))
-        ) {
-            $this->errorMsg("Unknown error.");
-        }
-
         $dir = $this->postDir();
-
-        if (!dir::isWritable($dir)) {
-            $this->errorMsg("Cannot delete the folder.");
-        }
-
-        $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserDelete', array(
-            'element'  => 'dir',
-            'filepath' => realpath($dir)
-        ));
-        if (is_array($evtOut) && !empty($evtOut)) {
-            die(json_encode(array('error' => $evtOut)));
-        }
-
-        $result = !dir::prune($dir, false);
-        if (is_array($result) && count($result)) {
-            $this->errorMsg("Failed to delete {count} files/folders.",
-                array('count' => count($result)));
-        }
+        $this->fileApi->delete($this->fileApi->relative($dir), true);
         $thumbDir = "$this->thumbsTypeDir/{$this->post['dir']}";
-        if (is_dir($thumbDir)) {
-            dir::prune($thumbDir);
-        }
-        $this->modx->invokeEvent('OnFileBrowserDelete', array(
-            'element'  => 'dir',
-            'filepath' => realpath($dir)
-        ));
-
+        if (is_dir($thumbDir)) dir::prune($thumbDir);
         return true;
     }
 
@@ -371,11 +292,6 @@ class browser extends uploader
             return json_encode($response);
         }
         $dir = $this->postDir();
-        if (!dir::isWritable($dir)) {
-            $response['message'] = $this->label("Cannot access or write to upload folder.");
-
-            return json_encode($response);
-        }
         $response = $this->moveUploadFile($this->file, $dir);
 
         return json_encode($response);
@@ -386,26 +302,14 @@ class browser extends uploader
      */
     protected function act_download()
     {
-        $dir = $this->postDir();
-        if (!isset($this->post['dir']) ||
-            !isset($this->post['file']) ||
-            strpos($this->post['file'], '../') !== false ||
-            (false === ($file = "$dir/{$this->post['file']}")) ||
-            !file_exists($file) || !is_readable($file)
-        ) {
-            $this->errorMsg("Unknown error.");
-        }
-
-        header("Pragma: public");
-        header("Expires: 0");
-        header("Cache-Control: must-revalidate, post-check=0, pre-check=0");
-        header("Cache-Control: private", false);
-        header("Content-Type: application/octet-stream");
-        header('Content-Disposition: attachment; filename="' . str_replace('"', "_", $this->post['file']) . '"');
-        header("Content-Transfer-Encoding:­ binary");
-        header("Content-Length: " . filesize($file));
-        readfile($file);
-        die;
+        $relative = $this->fileApi->relative($this->postDir() . '/' . ($this->post['file'] ?? ''));
+        $entry = $this->fileApi->stat($relative);
+        $stream = $this->fileApi->readStream($relative);
+        header('Content-Type: application/octet-stream');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: attachment; filename="' . rawurlencode($entry['name']) . '"');
+        try { fpassthru($stream); } finally { fclose($stream); }
+        exit;
     }
 
     /**
@@ -414,70 +318,10 @@ class browser extends uploader
     protected function act_rename()
     {
         $dir = $this->postDir();
-        if (!$this->config['access']['files']['rename'] ||
-            !isset($this->post['dir']) ||
-            !isset($this->post['file']) ||
-            strpos($this->post['file'], '../') !== false ||
-            !isset($this->post['newName']) ||
-            (false === ($file = "$dir/{$this->post['file']}")) ||
-            !file_exists($file) || !is_readable($file) || !file::isWritable($file)
-        ) {
-            $this->errorMsg("Unknown error.");
-        }
-
-        if (isset($this->config['denyExtensionRename']) &&
-            $this->config['denyExtensionRename'] &&
-            (file::getExtension($this->post['file'], true) !==
-                file::getExtension($this->post['newName'], true)
-            )
-        ) {
-            $this->errorMsg("You cannot rename the extension of files!");
-        }
-
-        $newName = $this->normalizeFilename(trim($this->post['newName']));
-        $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserRename', array(
-            'element' => 'file',
-            'filepath' => $dir,
-            'filename' => $this->post['file'],
-            'newname' => &$newName
-        ));
-        if (!strlen($newName)) {
-            $this->errorMsg("Please enter new file name.");
-        }
-        if (preg_match('/[\/\\\\]/s', $newName)) {
-            $this->errorMsg("Unallowable characters in file name.");
-        }
-        if (substr($newName, 0, 1) == ".") {
-            $this->errorMsg("File name shouldn't begins with '.'");
-        }
-        $_newName = $newName;
-        $newName = "$dir/$newName";
-        if (file_exists($newName)) {
-            $this->errorMsg("A file or folder with that name already exists.");
-        }
-        $ext = file::getExtension($newName);
-        if (!$this->validateExtension($ext, $this->type)) {
-            $this->errorMsg("Denied file extension.");
-        }
-        if (is_array($evtOut) && !empty($evtOut)) {
-            $this->errorMsg(implode('\n', $evtOut));
-        }
-        if (!@rename($file, $newName)) {
-            $this->errorMsg("Unknown error.");
-        }
-        $this->modx->invokeEvent('OnFileBrowserRename', array(
-            'element' => 'file',
-            'filepath' => $dir,
-            'filename' => $this->post['file'],
-            'newname' => $_newName
-        ));
-        $thumbDir = "{$this->thumbsTypeDir}/{$this->post['dir']}";
-        $thumbFile = "$thumbDir/{$this->post['file']}";
-
-        if (file_exists($thumbFile)) {
-            @rename($thumbFile, "$thumbDir/" . basename($newName));
-        }
-
+        $filename = $this->post['file'] ?? '';
+        $entry = $this->fileApi->rename($this->fileApi->relative($dir . '/' . $filename), $this->normalizeFilename(trim($this->post['newName'] ?? '')));
+        $thumb = "$this->thumbsTypeDir/{$this->post['dir']}/$filename";
+        if (is_file($thumb)) @rename($thumb, dirname($thumb) . '/' . $entry['name']);
         return true;
     }
 
@@ -487,40 +331,10 @@ class browser extends uploader
     protected function act_delete()
     {
         $dir = $this->postDir();
-
-        if (!$this->config['access']['files']['delete'] ||
-            !isset($this->post['dir']) ||
-            !isset($this->post['file']) ||
-            strpos($this->post['file'], '../') !== false ||
-            (false === ($file = "$dir/{$this->post['file']}")) ||
-            !file_exists($file) || !is_readable($file) || !file::isWritable($file)
-        ) {
-            $this->errorMsg("Cannot delete '{file}'.", array('file' => basename($file)));
-        }
-
-        $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserDelete', array(
-            'element'  => 'file',
-            'filename' => $this->post['file'],
-            'filepath' => realpath($dir)
-        ));
-
-        if (is_array($evtOut) && !empty($evtOut)) {
-            die(json_encode(array('error' => $evtOut)));
-        }
-
-        @unlink($file);
-
-        $thumb = "{$this->thumbsTypeDir}/{$this->post['dir']}/{$this->post['file']}";
-        if (file_exists($thumb)) {
-            @unlink($thumb);
-        }
-
-        $this->modx->invokeEvent('OnFileBrowserDelete', array(
-            'element'  => 'file',
-            'filename' => $this->post['file'],
-            'filepath' => realpath($dir)
-        ));
-
+        $filename = $this->post['file'] ?? '';
+        $this->fileApi->delete($this->fileApi->relative($dir . '/' . $filename));
+        $thumb = "$this->thumbsTypeDir/{$this->post['dir']}/$filename";
+        if (is_file($thumb)) @unlink($thumb);
         return true;
     }
 
@@ -529,75 +343,22 @@ class browser extends uploader
      */
     protected function act_cp_cbd()
     {
-        $dir = $this->postDir();
-        if (!$this->config['access']['files']['copy'] ||
-            !isset($this->post['dir']) ||
-            !is_dir($dir) || !is_readable($dir) || !dir::isWritable($dir) ||
-            !isset($this->post['files']) || !is_array($this->post['files']) ||
-            !count($this->post['files'])
-        ) {
-            $this->errorMsg("Unknown error.");
-        }
+        return $this->transferClipboard(false);
+    }
 
-        $error = array();
-        foreach ($this->post['files'] as $file) {
-            $file = path::normalize($file);
-            if (substr($file, 0, 1) == ".") {
-                continue;
-            }
-            $type = explode("/", $file);
-            $type = $type[0];
-            if ($type != $this->type) {
-                continue;
-            }
-            $path = "{$this->config['uploadDir']}/$file";
-            $base = basename($file);
-            $replace = array('file' => $base);
-            $ext = file::getExtension($base);
-            $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserCopy', array(
-                'oldpath'  => $path,
-                'filename' => $base,
-                'newpath' => realpath($dir)
-            ));
-            if (is_array($evtOut) && !empty($evtOut)) {
-                $error[] = implode("\n", $evtOut);
-            } elseif (!file_exists($path)) {
-                $error[] = $this->label("The file '{file}' does not exist.", $replace);
-            } elseif (substr($base, 0, 1) == ".") {
-                $error[] = "$base: " . $this->label("File name shouldn't begins with '.'");
-            } elseif (!$this->validateExtension($ext, $type)) {
-                $error[] = "$base: " . $this->label("Denied file extension.");
-            } elseif (file_exists("$dir/$base")) {
-                $error[] = "$base: " . $this->label("A file or folder with that name already exists.");
-            } elseif (!is_readable($path) || !is_file($path)) {
-                $error[] = $this->label("Cannot read '{file}'.", $replace);
-            } elseif (!@copy($path, "$dir/$base")) {
-                $error[] = $this->label("Cannot copy '{file}'.", $replace);
-            } else {
-                if (function_exists("chmod")) {
-                    @chmod("$dir/$base", $this->config['filePerms']);
-                }
-                $this->modx->invokeEvent('OnFileBrowserCopy', array(
-                    'oldpath'  => $path,
-                    'filename' => $base,
-                    'newpath' => realpath($dir)
-                ));
-                $fromThumb = "{$this->thumbsDir}/$file";
-                if (is_file($fromThumb) && is_readable($fromThumb)) {
-                    $toThumb = "{$this->thumbsTypeDir}/{$this->post['dir']}";
-                    if (!is_dir($toThumb)) {
-                        @mkdir($toThumb, $this->config['dirPerms'], true);
-                    }
-                    $toThumb .= "/$base";
-                    @copy($fromThumb, $toThumb);
-                }
+    protected function transferClipboard($move)
+    {
+        $destination = $this->fileApi->relative($this->postDir());
+        $errors = [];
+        foreach ($this->post['files'] ?? [] as $filename) {
+            try {
+                $source = $this->fileApi->relative($this->config['uploadDir'] . '/' . $filename);
+                $this->fileApi->transfer($source, ($destination === '' ? '' : $destination . '/') . basename($source), $move);
+            } catch (\EvolutionCMS\Services\ManagerFiles\FileException $error) {
+                $errors[] = $error->getMessage();
             }
         }
-        if (count($error)) {
-            return json_encode(array('error' => $error));
-        }
-
-        return true;
+        return $errors ? json_encode(['error' => $errors]) : true;
     }
 
     /**
@@ -605,75 +366,7 @@ class browser extends uploader
      */
     protected function act_mv_cbd()
     {
-        $dir = $this->postDir();
-        if (!$this->config['access']['files']['move'] ||
-            !isset($this->post['dir']) ||
-            !is_dir($dir) || !is_readable($dir) || !dir::isWritable($dir) ||
-            !isset($this->post['files']) || !is_array($this->post['files']) ||
-            !count($this->post['files'])
-        ) {
-            $this->errorMsg("Unknown error.");
-        }
-
-        $error = array();
-        foreach ($this->post['files'] as $file) {
-            $file = path::normalize($file);
-            if (substr($file, 0, 1) == ".") {
-                continue;
-            }
-            $type = explode("/", $file);
-            $type = $type[0];
-            if ($type != $this->type) {
-                continue;
-            }
-            $path = "{$this->config['uploadDir']}/$file";
-            $base = basename($file);
-            $replace = array('file' => $base);
-            $ext = file::getExtension($base);
-            $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserMove', array(
-                'oldpath'  => $path,
-                'filename' => $base,
-                'newpath' => realpath($dir)
-            ));
-            if (is_array($evtOut) && !empty($evtOut)) {
-                $error[] = implode("\n", $evtOut);
-            } elseif (!file_exists($path)) {
-                $error[] = $this->label("The file '{file}' does not exist.", $replace);
-            } elseif (substr($base, 0, 1) == ".") {
-                $error[] = "$base: " . $this->label("File name shouldn't begins with '.'");
-            } elseif (!$this->validateExtension($ext, $type)) {
-                $error[] = "$base: " . $this->label("Denied file extension.");
-            } elseif (file_exists("$dir/$base")) {
-                $error[] = "$base: " . $this->label("A file or folder with that name already exists.");
-            } elseif (!is_readable($path) || !is_file($path)) {
-                $error[] = $this->label("Cannot read '{file}'.", $replace);
-            } elseif (!file::isWritable($path) || !@rename($path, "$dir/$base")) {
-                $error[] = $this->label("Cannot move '{file}'.", $replace);
-            } else {
-                if (function_exists("chmod")) {
-                    @chmod("$dir/$base", $this->config['filePerms']);
-                }
-                $fromThumb = "{$this->thumbsDir}/$file";
-                if (is_file($fromThumb) && is_readable($fromThumb)) {
-                    $toThumb = "{$this->thumbsTypeDir}/{$this->post['dir']}";
-                    if (!is_dir($toThumb)) {
-                        @mkdir($toThumb, $this->config['dirPerms'], true);
-                    }
-                    $toThumb .= "/$base";
-                    @rename($fromThumb, $toThumb);
-                }
-                $this->modx->invokeEvent('OnFileBrowserMove', array(
-                    'oldpath'  => $path,
-                    'filename' => $base,
-                    'newpath' => realpath($dir)
-                ));
-            }
-        }
-        if (count($error)) {
-            return json_encode(array('error' => $error));
-        }
-
-        return true;
+        return $this->transferClipboard(true);
     }
 
     /**
@@ -681,61 +374,9 @@ class browser extends uploader
      */
     protected function act_rm_cbd()
     {
-        if (!$this->config['access']['files']['delete'] ||
-            !isset($this->post['files']) ||
-            !is_array($this->post['files']) ||
-            !count($this->post['files'])
-        ) {
-            $this->errorMsg("Unknown error.");
+        foreach ($this->post['files'] ?? [] as $filename) {
+            $this->fileApi->delete($this->fileApi->relative($this->config['uploadDir'] . '/' . $filename));
         }
-
-        $error = array();
-        foreach ($this->post['files'] as $file) {
-            $file = path::normalize($file);
-            if (substr($file, 0, 1) == ".") {
-                continue;
-            }
-            $type = explode("/", $file);
-            $type = $type[0];
-            if ($type != $this->type) {
-                continue;
-            }
-            $path = "{$this->config['uploadDir']}/$file";
-            $base = basename($file);
-            $filepath = str_replace('/' . $base, '', $path);
-            $replace = array('file' => $base);
-            if (!is_file($path)) {
-                $error[] = $this->label("The file '{file}' does not exist.", $replace);
-            } else {
-                $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserDelete', array(
-                    'element'  => 'file',
-                    'filename' => $base,
-                    'filepath' => $filepath
-                ));
-
-                if (is_array($evtOut) && !empty($evtOut)) {
-                    $error[] = implode("\n", $evtOut);
-                } else {
-                    if (!@unlink($path)) {
-                        $error[] = $this->label("Cannot delete '{file}'.", $replace);
-                    } else {
-                        $this->modx->invokeEvent('OnFileBrowserDelete', array(
-                            'element'  => 'file',
-                            'filename' => $base,
-                            'filepath' => $filepath
-                        ));
-                        $thumb = "{$this->thumbsDir}/$file";
-                        if (is_file($thumb)) {
-                            @unlink($thumb);
-                        }
-                    }
-                }
-            }
-        }
-        if (count($error)) {
-            return json_encode(array('error' => $error));
-        }
-
         return true;
     }
 
@@ -868,53 +509,11 @@ class browser extends uploader
      */
     protected function moveUploadFile($file, $dir)
     {
-        $response = array('success' => false, 'message' => $this->label('Unknown error.'));
         $message = $this->checkUploadedFile($file);
-
-        if ($message !== true) {
-            if (isset($file['tmp_name'])) {
-                @unlink($file['tmp_name']);
-            }
-            $response['message'] = $message;
-
-            return $response;
-        }
-
-        $evtOut = $this->modx->invokeEvent('OnBeforeFileBrowserUpload', array(
-            'file'     => &$file,
-            'filepath' => realpath($dir)
-        ));
-
-        if (is_array($evtOut) && !empty($evtOut)) {
-            $response['message'] = $evtOut;
-
-            return $response;
-        }
-        $filename = $this->normalizeFilename($file['name']);
-        $target = "$dir/" . file::getInexistantFilename($filename, $dir);
-
-        if (!@move_uploaded_file($file['tmp_name'], $target) &&
-            !@rename($file['tmp_name'], $target) &&
-            !@copy($file['tmp_name'], $target)
-        ) {
-            @unlink($file['tmp_name']);
-
-            $response['message'] = $this->label("Cannot move uploaded file to target folder.");
-
-            return $response;
-        } elseif (function_exists('chmod')) {
-            chmod($target, $this->config['filePerms']);
-        }
-
-        $this->modx->invokeEvent('OnFileBrowserUpload', array(
-            'filepath' => realpath($dir),
-            'filename' => str_replace("/", "", str_replace($dir, "", realpath($target)))
-        ));
-
-        $this->makeThumb($target);
-        $response['success'] = true;
-
-        return $response;
+        if ($message !== true) return ['success' => false, 'message' => $message];
+        $entry = $this->fileApi->upload($this->fileApi->relative($dir), $file, null, fn ($name) => $this->normalizeFilename($name));
+        $this->makeThumb($dir . '/' . $entry['name']);
+        return ['success' => true, 'message' => '', 'warnings' => $entry['warnings']];
     }
 
     /**
@@ -943,7 +542,7 @@ class browser extends uploader
         $thumbDir = "{$this->config['uploadDir']}/{$this->config['thumbsDir']}/$dir";
         $dir = "{$this->config['uploadDir']}/$dir";
         $return = array();
-        $files = dir::content($dir, array('types' => "file"));
+        $files = array_map(fn ($entry) => $dir . '/' . $entry['name'], array_filter($this->fileApi->listing($this->fileApi->relative($dir)), fn ($entry) => $entry['kind'] === 'file'));
         if ($files === false) {
             return $return;
         }
@@ -1058,6 +657,7 @@ class browser extends uploader
         if (isset($this->post['dir'])) {
             $dir .= "/" . $this->post['dir'];
         }
+        $this->fileApi->path($this->fileApi->relative($dir));
         if ($existent && (!is_dir($dir) || !is_readable($dir))) {
             $this->errorMsg("Inexistant or inaccessible folder.");
         }
@@ -1088,10 +688,10 @@ class browser extends uploader
      */
     protected function getDirs($dir)
     {
-        $dirs = dir::content($dir, array('types' => "dir"));
+        $dirs = array_map(fn ($entry) => $dir . '/' . $entry['name'], array_filter($this->fileApi->listing($this->fileApi->relative($dir)), fn ($entry) => $entry['kind'] === 'directory'));
         $return = array();
         if (is_array($dirs)) {
-            $writable = dir::isWritable($dir);
+            $writable = is_writable($dir);
             foreach ($dirs as $cdir) {
                 $info = $this->getDirInfo($cdir);
                 if ($info === false) {
@@ -1116,15 +716,15 @@ class browser extends uploader
             return false;
         }
 
-        $dirs  = glob($dir.'/*',GLOB_ONLYDIR);
+        $dirs = array_filter($this->fileApi->listing($this->fileApi->relative($dir)), fn ($entry) => $entry['kind'] === 'directory');
         $hasDirs = !empty($dirs);
 
-        $writable = dir::isWritable($dir);
+        $writable = is_writable($dir);
         $info = array(
             'name'      => stripslashes(basename($dir)),
             'readable'  => is_readable($dir),
             'writable'  => $writable,
-            'removable' => $removable && $writable && dir::isWritable(dirname($dir)),
+            'removable' => $removable && $writable && is_writable(dirname($dir)),
             'hasDirs'   => $hasDirs
         );
 
