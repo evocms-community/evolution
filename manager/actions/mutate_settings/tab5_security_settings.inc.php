@@ -75,17 +75,6 @@
     <tr>
       <td colspan="2"><div class="split"></div></td>
     </tr>
-    <tr>
-      <td nowrap class="warning"><?php echo $_lang['rss_url_security_title'] ?><br><small>[(rss_url_security)]</small></td>
-      <td ><input onchange="documentDirty=true;" type="text" maxlength="350" style="width: 350px;" name="rss_url_security" value="<?php echo $rss_url_security; ?>" /></td>
-    </tr>
-    <tr>
-      <td width="200">&nbsp;</td>
-      <td class="comment"><?php echo $_lang['rss_url_security_message'] ?></td>
-    </tr>
-    <tr>
-      <td colspan="2"><div class="split"></div></td>
-    </tr>
   <tr>
 <th><?php echo $_lang['a17_error_reporting_title']; ?><br><small>[(error_reporting)]</small></th>
 <td>

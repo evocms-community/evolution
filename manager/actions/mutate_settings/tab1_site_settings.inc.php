@@ -312,12 +312,6 @@ table.sysSettings tr.noborder td {border:none;}
       </td>
     </tr>
     <tr>
-      <th><?php echo $_lang['rss_url_news_title'] ?><br><small>[(rss_url_news)]</small></th>
-      <td ><input onchange="documentDirty=true;" type="text" maxlength="350" style="width: 350px;" name="rss_url_news" value="<?php echo $rss_url_news; ?>" />
-        <div class="comment"><?php echo $_lang['rss_url_news_message'] ?></div>
-      </td>
-    </tr>
-    <tr>
      <th><?php echo $_lang['track_visitors_title'] ?><br><small>[(track_visitors)]</small></th>
      <td>
          <?php echo wrap_label($_lang['yes'],form_radio('track_visitors', 1));?><br />

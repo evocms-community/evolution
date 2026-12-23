@@ -178,7 +178,7 @@ if($modx->db->getRecordCount($rs) < 1) {
     $timetocheck = ($now - (60 * 20)); //+$server_offset_time;
     $html = '
     <div class="card-body">
-        [%onlineusers_message%] 
+        [%onlineusers_message%]
         <b>[+now+]</b>):
     </div>
     <div class="table-responsive">
@@ -228,11 +228,6 @@ if($modx->db->getRecordCount($rs) < 1) {
 }
 $ph['OnlineInfo'] = $html;
 
-// include rss feeds for important forum topics
-include_once(MODX_MANAGER_PATH . 'includes/rss.inc.php');
-$ph['modx_security_notices_content'] = $feedData['modx_security_notices_content'];
-$ph['modx_news_content'] = $feedData['modx_news_content'];
-
 $ph['theme'] = $modx->config['manager_theme'];
 $ph['site_name'] = $modx->config['site_name'];
 $ph['home'] = $_lang['home'];
@@ -247,11 +242,6 @@ $ph['recent_docs'] = $_lang['recent_docs'];
 $ph['activity_title'] = $_lang['activity_title'];
 $ph['info'] = $_lang['info'];
 $ph['yourinfo_title'] = $_lang['yourinfo_title'];
-
-$ph['modx_security_notices'] = $_lang['security_notices_tab'];
-$ph['modx_security_notices_title'] = $_lang['security_notices_title'];
-$ph['modx_news'] = $_lang['modx_news_tab'];
-$ph['modx_news_title'] = $_lang['modx_news_title'];
 
 $modx->toPlaceholders($ph);
 
@@ -273,7 +263,7 @@ if($modx->hasPermission('new_document')) {
                         <i class="[&icons_resource_large&]"></i>
                         <span>[%add_resource%]</span>
                     </a>
-                </span> 
+                </span>
                 <span class="wm_button">
                     <a target="main" href="index.php?a=72">
                         <i class="[&icons_weblink_large&]"></i>
@@ -312,14 +302,14 @@ if($modx->hasPermission('bk_manager')) {
                         <span>[%backup%]</span>
                     </a>
                 </span>';
-} 
+}
 if($modx->hasPermission('change_password')) {
     $buttons .='<span class="wm_button">
                     <a target="main" href="index.php?a=28">
                         <i class="[&icons_password_large&]"></i>
                         <span>[%change_password%]</span>
                     </a>
-                </span>'; 
+                </span>';
 }
 $buttons .='<span class="wm_button">
                 <a target="_top" href="index.php?a=8">
@@ -346,7 +336,7 @@ $widgets['welcome'] = array(
     'icon' => 'fa-home',
     'title' => '[%welcome_title%]',
     'body' => '
-                <div class="wm_buttons card-body"> 
+                <div class="wm_buttons card-body">
                     '.$buttons.'
                 </div>
                 <div class="userprofiletable card-body">
@@ -391,28 +381,6 @@ $widgets['recentinfo'] = array(
     'body' => '<div class="widget-stage">[+RecentInfo+]</div>',
     'hide'=>'0'
 );
-if ($modx->config['rss_url_news']) {
-    $widgets['news'] = array(
-        'menuindex' => '40',
-        'id' => 'news',
-        'cols' => 'col-sm-6',
-        'icon' => 'fa-rss',
-        'title' => '[%modx_news_title%]',
-        'body' => '<div style="max-height:200px;overflow-y: scroll;padding: 1rem .5rem">[+modx_news_content+]</div>',
-        'hide'=>'0'
-    );
-}
-if ($modx->config['rss_url_security']) {
-    $widgets['security'] = array(
-        'menuindex' => '50',
-        'id' => 'security',
-        'cols' => 'col-sm-6',
-        'icon' => 'fa-exclamation-triangle',
-        'title' => '[%security_notices_title%]',
-        'body' => '<div style="max-height:200px;overflow-y: scroll;padding: 1rem .5rem">[+modx_security_notices_content+]</div>',
-        'hide'=>'0'
-    );
-}
 
 // invoke OnManagerWelcomeHome event
 $sitewidgets = $modx->invokeEvent("OnManagerWelcomeHome", array('widgets' => $widgets));
@@ -651,7 +619,7 @@ function getStartUpScript() {
                     $($(this).data("target")).toggleClass("in")
                 }
             });
-        })(jQuery);        
+        })(jQuery);
         </script>
 ';
     return $script;
