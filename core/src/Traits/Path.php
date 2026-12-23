@@ -164,10 +164,19 @@ trait Path
 
     /**
      * @param $key
+     * @param int|string|null $id
      * @return string
      */
-    public function getHashFile($key)
+    public function getHashFile($key, $id = null)
     {
+        if ($id !== null) {
+            $id = (string) $id;
+            $key = (string) $key;
+            if ($key !== $id && strpos($key, $id . '_') !== 0) {
+                $key = $id . '_custom_' . md5($key);
+            }
+        }
+
         return $this->bootstrapPath('docid_' . $key . '.pageCache.php');
     }
 
