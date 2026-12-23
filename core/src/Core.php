@@ -665,7 +665,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $this->cacheKey = $key;
         }
 
-        $cache_path = $this->getHashFile($key);
+        $cache_path = $this->getHashFile($key, $id);
 
         if (!is_file($cache_path)) {
             $this->documentGenerated = 1;
@@ -1039,7 +1039,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
                 $docObjSerial = serialize($this->documentObject);
                 $cacheContent = $docObjSerial . "<!--__MODxCacheSpliter__-->" . $this->documentContent;
-                $page_cache_path = $this->getHashFile($this->cacheKey);
+                $page_cache_path = $this->getHashFile($this->cacheKey, $this->documentIdentifier);
                 file_put_contents($page_cache_path, "<?php die('Unauthorized access.'); ?>$cacheContent");
             }
         }
@@ -4214,7 +4214,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function clearCache($type = '', $report = false)
     {
-        $cache_dir = $this->bootstrapPath();
+        $cache_dir = $this->bootstrapPath() . DIRECTORY_SEPARATOR;
 
         /*$this['command.view.clear']->handle();*/
         if (is_array($type)) {
@@ -4227,11 +4227,10 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
             $sync->setReport($report);
             $sync->emptyCache();
         } elseif (preg_match('@^[1-9]\d*$@', $type)) {
-            $key = ($this->getConfig('cache_type') == 2) ? $this->makePageCacheKey($type) : $type;
-            $file_name = "docid_" . $key . "_*.pageCache.php";
+            $file_name = "docid_" . $type . "_*.pageCache.php";
             $cache_path = $cache_dir . $file_name;
             $files = $this['files']->glob($cache_path);
-            $files[] = $cache_dir . "docid_" . $key . ".pageCache.php";
+            $files[] = $cache_dir . "docid_" . $type . ".pageCache.php";
             foreach ($files as $file) {
                 if ($this['files']->isFile($file)) {
                     $this['files']->delete($file);
