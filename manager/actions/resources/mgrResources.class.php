@@ -58,28 +58,32 @@ class mgrResources
         $this->types['site_htmlsnippets'] = [
             'title'       => $_lang["manage_htmlsnippets"],
             'actions'     => [
-                'edit' => [78, 'edit_chunk'], 'duplicate' => [97, 'new_chunk'], 'remove' => [80, 'delete_chunk']
+                'edit' => [78, 'edit_chunk'], 'duplicate' => [97, 'new_chunk'], 'remove' => [80, 'delete_chunk'],
+                'toggle' => [79, 'save_chunk']
             ],
             'permissions' => ['new_chunk', 'edit_chunk'],
         ];
         $this->types['site_snippets'] = [
             'title'       => $_lang["manage_snippets"],
             'actions'     => [
-                'edit' => [22, 'edit_snippet'], 'duplicate' => [98, 'new_snippet'], 'remove' => [25, 'delete_snippet']
+                'edit' => [22, 'edit_snippet'], 'duplicate' => [98, 'new_snippet'], 'remove' => [25, 'delete_snippet'],
+                'toggle' => [24, 'save_snippet']
             ],
             'permissions' => ['new_snippet', 'edit_snippet'],
         ];
         $this->types['site_plugins'] = [
             'title'       => $_lang["manage_plugins"],
             'actions'     => [
-                'edit' => [102, 'edit_plugin'], 'duplicate' => [105, 'new_plugin'], 'remove' => [104, 'delete_plugin']
+                'edit' => [102, 'edit_plugin'], 'duplicate' => [105, 'new_plugin'], 'remove' => [104, 'delete_plugin'],
+                'toggle' => [103, 'save_plugin']
             ],
             'permissions' => ['new_plugin', 'edit_plugin'],
         ];
         $this->types['site_modules'] = [
             'title'       => $_lang["manage_modules"],
             'actions'     => [
-                'edit' => [108, 'edit_module'], 'duplicate' => [111, 'new_module'], 'remove' => [110, 'delete_module']
+                'edit' => [108, 'edit_module'], 'duplicate' => [111, 'new_module'], 'remove' => [110, 'delete_module'],
+                'toggle' => [109, 'save_module'], 'run' => [112, 'exec_module']
             ],
             'permissions' => ['new_module', 'edit_module'],
         ];

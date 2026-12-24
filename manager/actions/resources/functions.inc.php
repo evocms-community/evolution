@@ -152,6 +152,26 @@ function createCombinedView($resources)
 }
 
 /**
+ * Enable/disable button, handled by media/script/element-toggle.js
+ *
+ * @param  int  $action
+ * @param  int  $id
+ * @param  int  $disabled
+ * @return string
+ */
+function renderToggleButton($action, $id, $disabled)
+{
+    $modx = evolutionCMS();
+    global $_lang;
+
+    return '<a class="element-toggle" href="index.php?a=' . $action . '" data-id="' . $id . '" data-disabled="' . ($disabled ? 1 : 0) . '"'
+        . ' data-enable-title="' . $modx->htmlspecialchars($_lang['enable']) . '" data-disable-title="' . $modx->htmlspecialchars($_lang['disable']) . '"'
+        . ' data-yes="' . $modx->htmlspecialchars($_lang['yes']) . '" data-error="' . $modx->htmlspecialchars($_lang['toggle_element_error']) . '"'
+        . ' title="' . $modx->htmlspecialchars($disabled ? $_lang['enable'] : $_lang['disable']) . '">'
+        . '<i class="fa ' . ($disabled ? 'fa-check-circle-o' : 'fa-times-circle-o') . ' fa-fw"></i></a>';
+}
+
+/**
  * @param  array  $row
  * @param  string  $resourceTable
  * @param  mgrResources  $resources
@@ -194,7 +214,7 @@ function prepareElementRowPh($row, $resourceTable, $resources)
             $_lang["confirm_delete"] = $_lang["confirm_delete_plugin"];
             break;
         case 'site_modules':
-            $class = $row['disabled'] ? '' : 'disabledPlugin';
+            $class = $row['disabled'] ? 'disabledPlugin' : '';
             $_lang["confirm_delete"] = $_lang["confirm_delete_module"];
             break;
         default:
@@ -247,8 +267,14 @@ function prepareElementRowPh($row, $resourceTable, $resources)
 
     /* row buttons */
     $buttons = '';
+    if (isset($types['actions']['run']) && $modx->hasPermission($types['actions']['run'][1])) {
+        $buttons .= '<li><a target="main" title="' . $_lang["run_module"] . '" href="index.php?a=' . $types['actions']['run'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-play fa-fw"></i></a></li>';
+    }
     if ($modx->hasPermission($types['actions']['edit'][1])) {
         $buttons .= '<li><a target="main" title="' . $_lang["edit_resource"] . '" href="index.php?a=' . $types['actions']['edit'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-edit fa-fw"></i></a></li>';
+    }
+    if (isset($types['actions']['toggle']) && $modx->hasPermission($types['actions']['edit'][1]) && $modx->hasPermission($types['actions']['toggle'][1]) && (!$row['locked'] || $_SESSION['mgrRole'] == 1)) {
+        $buttons .= '<li>' . renderToggleButton($types['actions']['toggle'][0], $row['id'], $row['disabled']) . '</li>';
     }
     if ($modx->hasPermission($types['actions']['duplicate'][1])) {
         $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_duplicate_record"] . '\')" title="' . $_lang["resource_duplicate"] . '" href="index.php?a=' . $types['actions']['duplicate'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-clone fa-fw"></i></a></li>';

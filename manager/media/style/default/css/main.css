@@ -145,7 +145,7 @@ div#tabCategory.tab-page ul li ul li { padding-top: 7px; padding-bottom: 7px; }
 .lockCell, .mainCell, .btnCell, .rTableHead { display: table-cell; padding: 0; }
 .lockCell { width: 2.5em; padding-left: 10px; }
 .mainCell { width: auto; }
-.btnCell { width: 6em; text-align: right; padding-right: 1rem; }
+.btnCell { width: 8em; text-align: right; padding-right: 1rem; }
 .mainCell > span { display: block }
 /* Manage elements general styles */
 a.man_el_name { display: block; padding: .1em 0 .1em 1.25rem; }
@@ -165,6 +165,7 @@ ul.resourceTable .category_name { float: none; display: block; clear: both; marg
 ul.elements_buttonbar { list-style: none; margin: 0; padding: 0; display: table; table-layout: fixed; }
 ul.elements_buttonbar li { display: table-cell; padding: 0 !important; width: 2em; }
 ul.elements_buttonbar li a { display: block; width: 2em; padding: 4px 2px 2px 2px; margin: 1px; min-width: 22px; }
+#modulesList ul.elements_buttonbar { margin-left: auto; }
 ul.elements_buttonbar .fa { font-size: 0.875rem; padding: 1px 1px 0; }
 /* Checkbox "Icons" */
 .noicons.tab-page ul li ul li a:before, .noicons .elements_description a:before { display: none !important; }

@@ -51,9 +51,9 @@ echo $cm->render();
         return false;
     };
 
-    function menuAction(a)
+    function menuAction(a, id)
     {
-        var id = selectedItem;
+        id = id || selectedItem;
         switch (a) {
             case 1:		// run module
                 dontShowWorker = true; // prevent worker from being displayed
@@ -73,6 +73,7 @@ echo $cm->render();
                 }
                 break;
         }
+        return false;
     }
 
     document.addEventListener('click', function() {
@@ -104,10 +105,39 @@ echo $cm->render();
     <div class="alert alert-info"><?= $_lang['module_management_msg'] ?></div>
 </div>
 
+<script type="text/javascript" src="media/script/element-toggle.js"></script>
 <div class="tab-page">
-    <div class="table-responsive">
+    <div class="table-responsive" id="modulesList">
         <?php
+        include_once MODX_MANAGER_PATH . 'actions/resources/functions.inc.php';
+
+        // row buttons
+        $rowButtons = '';
+        $toggleSql = "''";
+        if ($modx->hasPermission('exec_module')) {
+            $rowButtons .= "<li><a target='main' title='" . $modx->htmlspecialchars($_lang['run_module'], ENT_QUOTES) . "' href='index.php?a=112&amp;id=[+id+]'><i class='" . $_style['actions_run'] . " fa-fw'></i></a></li>";
+        }
+        if ($modx->hasPermission('edit_module')) {
+            $rowButtons .= "<li><a target='main' title='" . $modx->htmlspecialchars($_lang['edit'], ENT_QUOTES) . "' href='index.php?a=108&amp;id=[+id+]'><i class='" . $_style['actions_edit'] . " fa-fw'></i></a></li>";
+        }
+        if ($modx->hasPermission('edit_module') && $modx->hasPermission('save_module')) {
+            // [+toggle+] depends on the row, so it comes from the query. It contains [+id+]: select it before id
+            $toggleSql = "IF(disabled=1,'" . $modx->db->escape('<li>' . renderToggleButton(109, '[+id+]', 1) . '</li>') . "','" . $modx->db->escape('<li>' . renderToggleButton(109, '[+id+]', 0) . '</li>') . "')";
+            if ($_SESSION['mgrRole'] != 1) {
+                $toggleSql = "IF(locked=1,'',{$toggleSql})";
+            }
+            $rowButtons .= '[+toggle+]';
+        }
+        if ($modx->hasPermission('new_module')) {
+            $rowButtons .= "<li><a onclick='return menuAction(3, [+id+]);' title='" . $modx->htmlspecialchars($_lang['duplicate'], ENT_QUOTES) . "' href='javascript:;'><i class='" . $_style['actions_duplicate'] . " fa-fw'></i></a></li>";
+        }
+        if ($modx->hasPermission('delete_module')) {
+            $rowButtons .= "<li><a onclick='return menuAction(4, [+id+]);' title='" . $modx->htmlspecialchars($_lang['delete'], ENT_QUOTES) . "' href='javascript:;'><i class='" . $_style['actions_delete'] . " fa-fw'></i></a></li>";
+        }
+
         if ($_SESSION['mgrRole'] != 1 && !empty($modx->config['use_udperms'])) {
+            // disabled modules are not listed for these users, so there is nothing to toggle back
+            $rowButtons = str_replace('[+toggle+]', '', $rowButtons);
             $rs = $modx->db->query('SELECT DISTINCT sm.id, sm.name, sm.description, mg.member, IF(disabled,"' . $_lang['yes'] . '","-") as disabled, IF(sm.icon<>"",sm.icon,"' . $_style['icons_modules'] . '") as icon
 				FROM ' . $modx->getFullTableName('site_modules') . ' AS sm
 				LEFT JOIN ' . $modx->getFullTableName('site_module_access') . ' AS sma ON sma.module = sm.id
@@ -122,7 +152,7 @@ echo $cm->render();
                 $title = '[+value+]';
             }
         } else {
-            $rs = $modx->db->select("id, name, description, IF(locked,'{$_lang['yes']}','-') as locked, IF(disabled,'{$_lang['yes']}','-') as disabled, IF(icon<>'',icon,'{$_style['icons_module']}') as icon", $modx->getFullTableName("site_modules"), (!empty($sqlQuery) ? "(name LIKE '%{$sqlQuery}%') OR (description LIKE '%{$sqlQuery}%')" : ""), "name");
+            $rs = $modx->db->select("{$toggleSql} as toggle, id, name, description, IF(locked,'{$_lang['yes']}','-') as locked, IF(disabled,'{$_lang['yes']}','-') as disabled, IF(icon<>'',icon,'{$_style['icons_module']}') as icon", $modx->getFullTableName("site_modules"), (!empty($sqlQuery) ? "(name LIKE '%{$sqlQuery}%') OR (description LIKE '%{$sqlQuery}%')" : ""), "name");
             $title = "<a href='index.php?a=108&id=[+id+]' title='" . $_lang["module_edit_click_title"] . "'>[+value+]</a>";
         }
         include_once MODX_MANAGER_PATH . "includes/controls/datagrid.class.php";
@@ -132,11 +162,11 @@ echo $cm->render();
         $grd->columnHeaderClass = "tableHeader";
         $grd->itemClass = "tableItem";
         $grd->altItemClass = "tableAltItem";
-        $grd->fields = "icon,name,description,locked,disabled";
-        $grd->columns = $_lang["icon"] . " ," . $_lang["name"] . " ," . $_lang["description"] . " ," . $_lang["locked"] . " ," . $_lang["disabled"];
-        $grd->colWidths = "34,,,60,60";
-        $grd->colAligns = "center,,,center,center";
-        $grd->colTypes = "template:<a class='tableRowIcon' href='javascript:;' onclick='return showContentMenu([+id+],event);' title='" . $_lang["click_to_context"] . "'><i class='[+value+]'></i></a>||template:[+e.name+]||template:[+e.description+]";
+        $grd->fields = "icon,name,description,locked,disabled,id";
+        $grd->columns = $_lang["icon"] . " ," . $_lang["name"] . " ," . $_lang["description"] . " ," . $_lang["locked"] . " ," . $_lang["disabled"] . " ,";
+        $grd->colWidths = "34,,,60,60,170";
+        $grd->colAligns = "center,,,center,center,right";
+        $grd->colTypes = "template:<a class='tableRowIcon' href='javascript:;' onclick='return showContentMenu([+id+],event);' title='" . $_lang["click_to_context"] . "'><i class='[+value+]'></i></a>||template:[+e.name+]||template:[+e.description+]||||template:<span class='element-disabled-state'>[+value+]</span>||template:<ul class='elements_buttonbar'>{$rowButtons}</ul>";
         if ($listmode == '1') {
             $grd->pageSize = 0;
         }

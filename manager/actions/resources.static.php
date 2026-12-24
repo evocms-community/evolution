@@ -53,6 +53,7 @@ foreach($mraTranslations as $key => $value) $mraTranslations[$key] = iconv($modx
 <script type="text/javascript" src="media/script/jquery.nucontextmenu.js"></script>
 <script type="text/javascript" src="media/script/bootstrap/js/bootstrap.min.js?v4.3.1"></script>
 <script type="text/javascript" src="actions/resources/functions.js"></script>
+<script type="text/javascript" src="media/script/element-toggle.js"></script>
 
 <h1>
 	<i class="fa fa-th"></i><?php echo $_lang['element_management']; ?>

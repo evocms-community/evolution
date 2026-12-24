@@ -6,6 +6,18 @@ if (!$modx->hasPermission('save_module')) {
     $modx->webAlertAndQuit($_lang["error_no_privileges"]);
 }
 
+// enable/disable from the lists
+if (isset($_POST['toggle_disabled'])) {
+    $toggle = array(
+        'table' => 'site_modules',
+        'lockType' => 6,
+        'beforeEvent' => 'OnBeforeModFormSave',
+        'afterEvent' => 'OnModFormSave'
+    );
+    include MODX_MANAGER_PATH . 'processors/toggle_element.inc.php';
+    return;
+}
+
 $id = (int)$_POST['id'];
 $name = $modx->db->escape(trim($_POST['name']));
 $description = $modx->db->escape($_POST['description']);

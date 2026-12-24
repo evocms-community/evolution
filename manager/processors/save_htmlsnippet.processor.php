@@ -6,6 +6,18 @@ if (!$modx->hasPermission('save_chunk')) {
     $modx->webAlertAndQuit($_lang["error_no_privileges"]);
 }
 
+// enable/disable from the lists
+if (isset($_POST['toggle_disabled'])) {
+    $toggle = array(
+        'table' => 'site_htmlsnippets',
+        'lockType' => 3,
+        'beforeEvent' => 'OnBeforeChunkFormSave',
+        'afterEvent' => 'OnChunkFormSave'
+    );
+    include MODX_MANAGER_PATH . 'processors/toggle_element.inc.php';
+    return;
+}
+
 $id = (int)$_POST['id'];
 $snippet = $modx->db->escape($_POST['post']);
 $name = $modx->db->escape(trim($_POST['name']));
