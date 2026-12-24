@@ -241,6 +241,28 @@ class ManagerTheme implements ManagerThemeInterface
         return $lang;
     }
 
+    /**
+     * Switch the manager language after the theme has been created,
+     * e.g. when the user settings are merged into the configuration
+     *
+     * @param string|null $lang
+     * @return bool
+     */
+    public function reloadLang($lang): bool
+    {
+        if (empty($lang) || $lang === $this->getLangName() || !is_file(EVO_CORE_PATH . 'lang/' . $lang . '/global.php')) {
+            return false;
+        }
+
+        $this->loadLang($lang);
+        if (IN_INSTALL_MODE === false) {
+            // style.php builds the action buttons with the lexicon
+            $this->loadStyle(true);
+        }
+
+        return true;
+    }
+
     public function getTheme(): string
     {
         return $this->theme;
@@ -294,12 +316,18 @@ class ManagerTheme implements ManagerThemeInterface
     /**
      * @deprecated
      */
-    protected function loadStyle()
+    protected function loadStyle(bool $reload = false)
     {
         $_style = [];
         $modx = $this->core;
         $_lang = $this->getLexicon();
-        include_once $this->getThemeDir(true) . 'style.php';
+        $file = $this->getThemeDir(true) . 'style.php';
+        if ($reload) {
+            include $file;
+        } else {
+            // style.php calls the ManagerTheme facade: include_once prevents endless recursion here
+            include_once $file;
+        }
         $this->style = $_style;
     }
 

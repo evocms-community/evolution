@@ -6098,6 +6098,10 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         $this->getUserSettings();
         $this->setLocale($this->getConfig('lang_code'));
         $this->invokeEvent('OnLoadSettings', ['config' => &$this->config]);
+        // ManagerTheme is created by the factory settings, before the user settings are known
+        if ($this->isBackend() && $this->resolved('ManagerTheme')) {
+            $this->make('ManagerTheme')->reloadLang($this->getConfig('manager_language'));
+        }
         $this->setConfig('locale', $this->getLocale());
     }
 
