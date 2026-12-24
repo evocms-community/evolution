@@ -317,8 +317,8 @@ if (count($moduleModules )>0) {
                 $category = getCreateDbCategory($categoryName, $sqlParser);
                 $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
                 $module = end($tmp);
-                // remove installer docblock
-                $module = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $module, 1);
+                // keep the docblock for the Information tab (removed only with a file binding)
+                $module = storeRemoveDocblock($module, 'module');
                 $module = $modx->db->escape((string)$module);
                 $rs = $modx->db->query("SELECT * FROM `" . $table_prefix . "site_modules` WHERE name='$name'");
                 if ($modx->db->getRecordCount($rs)) {
@@ -378,8 +378,8 @@ if (count($modulePlugins )>0) {
                 $category = getCreateDbCategory($categoryName, $sqlParser);
                 $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
                 $plugin = end($tmp);
-                // remove installer docblock
-                $plugin = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $plugin, 1);
+                // keep the docblock for the Information tab (removed only with a file binding)
+                $plugin = storeRemoveDocblock($plugin, 'plugin');
                 $plugin = $modx->db->escape((string)$plugin);
                 $rs = $modx->db->query("SELECT * FROM `" . $table_prefix . "site_plugins` WHERE name='$name' ORDER BY id");
                 $prev_id = null;
@@ -478,8 +478,8 @@ if (count($moduleSnippets ) > 0) {
                 $category = getCreateDbCategory($categoryName, $sqlParser);
                 $tmp = preg_split("/(\/\/)?\s*\<\?php/", file_get_contents($filecontent), 2);
                 $snippet = end($tmp);
-                // remove installer docblock
-                $snippet = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $snippet, 1);
+                // keep the docblock for the Information tab (removed only with a file binding)
+                $snippet = storeRemoveDocblock($snippet, 'snippet');
                 $snippet = $modx->db->escape((string)$snippet);
                 $rs = $modx->db->query("SELECT * FROM `" . $table_prefix . "site_snippets` WHERE name='$name'");
 
@@ -540,6 +540,27 @@ $sync->emptyCache(); // first empty the cache
 // setup completed!
 echo "<p><b>" . $_lang['installation_successful'] . "</b></p>";
 
+
+/**
+ * Keeps the element docblock, as the core installer does (removeDocblock()): the manager reads it from the saved
+ * code for the Information tab (@documentation, @reportissues, @lastupdate, @author...).
+ * Removed only from snippets and plugins with a file binding; modules always keep it.
+ */
+function storeRemoveDocblock($code, $type)
+{
+    $cleaned = preg_replace("/^.*?\/\*\*.*?\*\/\s+/s", '', $code, 1);
+    switch ($type) {
+        case 'snippet':
+            $include = "return require MODX_BASE_PATH.'assets/snippets/";
+            break;
+        case 'plugin':
+            $include = "require MODX_BASE_PATH.'assets/plugins/";
+            break;
+        default:
+            return $code; // modules have no file binding
+    }
+    return strpos(trim($cleaned), $include) === 0 ? $cleaned : $code;
+}
 
 // Property Update function
 function propUpdate($new,$old){
