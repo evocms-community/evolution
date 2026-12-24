@@ -212,13 +212,10 @@ function prepareElementRowPh($row, $resourceTable, $resources)
     // Modules can have their own icon, and users who can only run them get the run action on the name
     $icon = !empty($row['icon']) ? '<i class="' . $row['icon'] . ' fa-fw"></i>' : '';
     $actionEdit = $types['actions']['edit'][0];
-    $removeParams = '';
     if ($resourceTable == 'site_modules') {
         if (!$modx->hasPermission('edit_module') && $modx->hasPermission('exec_module')) {
             $actionEdit = $types['actions']['run'][0];
         }
-        // Return to this page after deleting, instead of the modules page
-        $removeParams = '&amp;from=elements';
         if ($resources->hasRestrictedModules()) {
             // disabled modules are not listed for these users, so there is nothing to toggle back
             unset($types['actions']['toggle']);
@@ -240,7 +237,7 @@ function prepareElementRowPh($row, $resourceTable, $resources)
         $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_duplicate_record"] . '\')" title="' . $_lang["resource_duplicate"] . '" href="index.php?a=' . $types['actions']['duplicate'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-clone fa-fw"></i></a></li>';
     }
     if ($modx->hasPermission($types['actions']['remove'][1])) {
-        $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_delete"] . '\')" title="' . $_lang["delete"] . '" href="index.php?a=' . $types['actions']['remove'][0] . '&amp;id=' . $row['id'] . $removeParams . '"><i class="fa fa-trash fa-fw"></i></a></li>';
+        $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_delete"] . '\')" title="' . $_lang["delete"] . '" href="index.php?a=' . $types['actions']['remove'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-trash fa-fw"></i></a></li>';
     }
     $buttons = $buttons ? '<div class="btnCell"><ul class="elements_buttonbar">' . $buttons . '</ul></div>' : '';
 

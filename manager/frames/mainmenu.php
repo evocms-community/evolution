@@ -173,18 +173,11 @@ if($modx->hasPermission('edit_plugin')) {
 	);
 }
 if($modx->hasPermission('new_module') || $modx->hasPermission('edit_module')) {
-	// Modules are the last tab: count the tabs shown before it (templates and TVs share the same permissions)
-	$tab = 0;
-	foreach(array('template' => 2, 'chunk' => 1, 'snippet' => 1, 'plugin' => 1) as $type => $count) {
-		if($modx->hasPermission('new_' . $type) || $modx->hasPermission('edit_' . $type)) {
-			$tab += $count;
-		}
-	}
 	$sitemenu['element_modules'] = array(
 		'element_modules',
 		'elements',
 		'<i class="' . $_style['icons_modules'] . '"></i>' . $_lang['manage_modules'] . '<i class="fa fa-angle-right toggle"></i>',
-		'index.php?a=76&tab=' . $tab,
+		'index.php?a=76&tab=modules',
 		$_lang['manage_modules'],
 		'',
 		'new_module,edit_module',

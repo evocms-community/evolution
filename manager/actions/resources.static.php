@@ -105,6 +105,9 @@ foreach($mraTranslations as $key => $value) $mraTranslations[$key] = iconv($modx
 
 		if(isset($_GET['tab']) && is_numeric($_GET['tab'])) {
 			echo '<script type="text/javascript"> tpResources.setSelectedIndex( ' . $_GET['tab'] . ' );</script>';
+		} elseif(isset($_GET['tab']) && $_GET['tab'] === 'modules' && isset($resources->items['site_modules'])) {
+			// modules are the last tab, its index depends on the permissions of the user
+			echo '<script type="text/javascript"> tpResources.setSelectedIndex(tpResources.pages.length - 1);</script>';
 		}
 		?>
 	</div>
