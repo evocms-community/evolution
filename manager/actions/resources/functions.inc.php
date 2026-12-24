@@ -210,7 +210,7 @@ function prepareElementRowPh($row, $resourceTable, $resources)
     $marks = !empty($tplInfo) ? ' <em>(' . implode(', ', $tplInfo) . ')</em>' : '';
 
     // Modules can have their own icon, and users who can only run them get the run action on the name
-    $icon = !empty($row['icon']) ? '<i class="' . $row['icon'] . ' fa-fw"></i>' : '';
+    $icon = $resourceTable == 'site_modules' ? '<i class="' . ($row['icon'] ?: $_style['icons_module']) . '"></i> ' : '';
     $actionEdit = $types['actions']['edit'][0];
     if ($resourceTable == 'site_modules') {
         if (!$modx->hasPermission('edit_module') && $modx->hasPermission('exec_module')) {
