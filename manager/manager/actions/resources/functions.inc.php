@@ -1,0 +1,262 @@
+<?php
+if (!defined('IN_MANAGER_MODE') || IN_MANAGER_MODE !== true) {
+    die("<b>INCLUDE_ORDERING_ERROR</b><br /><br />Please use the EVO Content Manager instead of accessing this file directly.");
+}
+
+$tpl = [
+    'viewForm'      => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_viewForm.tpl'),
+    'panelGroup'    => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_panelGroup.tpl'),
+    'panelHeading'  => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_panelHeading.tpl'),
+    'panelCollapse' => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_panelCollapse.tpl'),
+    'elementsRow'   => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_elementsRow.tpl')
+];
+
+/**
+ * @param  string  $tpl
+ * @param  array  $ph
+ * @return string
+ */
+function parsePh($tpl, $ph)
+{
+    $modx = evolutionCMS();
+    global $_lang;
+    $tpl = $modx->parseText($tpl, $_lang, '[%', '%]');
+    return $modx->parseText($tpl, $ph);
+}
+
+/**
+ * @param  string|int  $cssId
+ * @return string
+ */
+function renderViewSwitchButtons($cssId)
+{
+    $modx = evolutionCMS();
+    global $_lang, $tpl;
+
+    return parsePh($tpl['viewForm'], [
+        'cssId' => $cssId
+    ]);
+}
+
+/**
+ * @param  string  $resourceTable
+ * @param  mgrResources  $resources
+ * @return string
+ */
+function createResourceList($resourceTable, $resources)
+{
+    $modx = evolutionCMS();
+    global $_lang, $_style, $modx_textdir, $tpl;
+
+    $items = isset($resources->items[$resourceTable]) ? $resources->items[$resourceTable] : false;
+
+    if (!is_array($items) || empty($items)) {
+        return $_lang['no_results'];
+    }
+
+    // Prepare elements- and categories-list
+    $elements = [];
+    $categories = [];
+    foreach ($items as $row) {
+        $catid = $row['catid'] ? $row['catid'] : 0;
+        $categories[$catid] = ['name' => stripslashes($row['category'])];
+        $elements[$catid][] = prepareElementRowPh($row, $resourceTable, $resources);
+    }
+
+    // Now render categories / panel-collapse
+    $panelGroup = '';
+    foreach ($elements as $catid => $elList) {
+        // Add panel-heading / category-collapse to output
+        $panelGroup .= parsePh($tpl['panelHeading'], [
+            'tab'        => $resourceTable,
+            'category'   => $categories[$catid]['name'],
+            'categoryid' => $catid != '' ? ' <small>(' . $catid . ')</small>' : '',
+            'catid'      => $catid,
+        ]);
+
+        // Prepare content for panel-collapse
+        $panelCollapse = '';
+        foreach ($elList as $el) {
+            $panelCollapse .= parsePh($tpl['elementsRow'], $el);
+        }
+
+        // Add panel-collapse with elements to output
+        $panelGroup .= parsePh($tpl['panelCollapse'], [
+            'tab'     => $resourceTable,
+            'catid'   => $catid,
+            'wrapper' => $panelCollapse,
+        ]);
+    }
+
+    return parsePh($tpl['panelGroup'], [
+        'resourceTable' => $resourceTable,
+        'wrapper'       => $panelGroup
+    ]);
+}
+
+/**
+ * Enable/disable button, handled by media/script/element-toggle.js
+ *
+ * @param  int  $action
+ * @param  int  $id
+ * @param  int  $disabled
+ * @return string
+ */
+function renderToggleButton($action, $id, $disabled)
+{
+    $modx = evolutionCMS();
+    global $_lang;
+
+    return '<a class="element-toggle" href="index.php?a=' . $action . '" data-id="' . $id . '" data-disabled="' . ($disabled ? 1 : 0) . '"'
+        . ' data-enable-title="' . $modx->htmlspecialchars($_lang['enable']) . '" data-disable-title="' . $modx->htmlspecialchars($_lang['disable']) . '"'
+        . ' data-yes="' . $modx->htmlspecialchars($_lang['yes']) . '" data-error="' . $modx->htmlspecialchars($_lang['toggle_element_error']) . '"'
+        . ' title="' . $modx->htmlspecialchars($disabled ? $_lang['enable'] : $_lang['disable']) . '">'
+        . '<i class="fa ' . ($disabled ? 'fa-check-circle-o' : 'fa-times-circle-o') . ' fa-fw"></i></a>';
+}
+
+/**
+ * @param  array  $row
+ * @param  string  $resourceTable
+ * @param  mgrResources  $resources
+ * @return array
+ */
+function prepareElementRowPh($row, $resourceTable, $resources)
+{
+    $modx = evolutionCMS();
+    global $modx_textdir, $_style, $_lang;
+
+    $types = isset($resources->types[$resourceTable]) ? $resources->types[$resourceTable] : false;
+
+    $_lang["confirm_delete"] = $_lang["delete"];
+    $lockElementType = '';
+
+    switch ($resourceTable) {
+        case 'site_templates':
+            $class = $row['selectable'] ? '' : 'disabledPlugin';
+            $lockElementType = 1;
+            $_lang["confirm_delete"] = $_lang["confirm_delete_template"];
+            break;
+        case 'site_tmplvars':
+            $class = $row['reltpl'] ? '' : 'disabledPlugin';
+            $lockElementType = 2;
+            $_lang["confirm_delete"] = $_lang["confirm_delete_tmplvars"];
+            break;
+        case 'site_htmlsnippets':
+            $class = $row['disabled'] ? 'disabledPlugin' : '';
+            $lockElementType = 3;
+            $_lang["confirm_delete"] = $_lang["confirm_delete_htmlsnippet"];
+            break;
+        case 'site_snippets':
+            $class = $row['disabled'] ? 'disabledPlugin' : '';
+            $lockElementType = 4;
+            $_lang["confirm_delete"] = $_lang["confirm_delete_snippet"];
+            break;
+        case 'site_plugins':
+            $class = $row['disabled'] ? 'disabledPlugin' : '';
+            $lockElementType = 5;
+            $_lang["confirm_delete"] = $_lang["confirm_delete_plugin"];
+            break;
+        case 'site_modules':
+            $class = $row['disabled'] ? 'disabledPlugin' : '';
+            $lockElementType = 6;
+            $_lang["confirm_delete"] = $_lang["confirm_delete_module"];
+            break;
+        default:
+            return [];
+    }
+
+    // Prepare displaying user-locks
+    $lockedByUser = '';
+    $rowLock = $lockElementType ? $modx->elementIsLocked($lockElementType, $row['id'], true) : null;
+    if ($rowLock && $modx->hasPermission('display_locks')) {
+        if ($rowLock['sid'] == $modx->sid) {
+            $title = $modx->parseText($_lang["lock_element_editing"], [
+                'element_type' => $_lang["lock_element_type_" . $lockElementType],
+                'lasthit_df'   => $rowLock['lasthit_df']
+            ]);
+            $lockedByUser = '<span title="' . $title . '" class="editResource" style="cursor:context-menu;">' . $_style['tree_preview_resource'] . '</span>&nbsp;';
+        } else {
+            $title = $modx->parseText($_lang["lock_element_locked_by"], [
+                'element_type' => $_lang["lock_element_type_" . $lockElementType],
+                'username'     => $modx->htmlspecialchars($rowLock['username']),
+                'lasthit_df'   => $rowLock['lasthit_df']
+            ]);
+            if ($modx->hasPermission('remove_locks')) {
+                $lockedByUser = '<a href="javascript:;" onclick="unlockElement(' . $lockElementType . ', ' . $row['id'] . ', this);return false;" title="' . $title . '" class="lockedResource">' . $_style['icons_secured'] . '</a>';
+            } else {
+                $lockedByUser = '<span title="' . $title . '" class="lockedResource" style="cursor:context-menu;">' . $_style['icons_secured'] . '</span>';
+            }
+        }
+    }
+    if ($lockedByUser) {
+        $lockedByUser = '<div class="lockCell">' . $lockedByUser . '</div>';
+    }
+
+    // Caption
+    if ($resourceTable == 'site_tmplvars') {
+        $caption = !empty($row['description']) ? ' ' . $row['caption'] . ' &nbsp; <small>(' . $row['description'] . ')</small>' : ' ' . $row['caption'];
+    } else {
+        $caption = !empty($row['description']) ? ' ' . $row['description'] : '';
+    }
+
+    // Special marks
+    $tplInfo = [];
+    if ($row['locked']) {
+        $tplInfo[] = $_lang['locked'];
+    }
+    if ($row['id'] == $modx->config['default_template'] && $resourceTable == 'site_templates') {
+        $tplInfo[] = $_lang['defaulttemplate_title'];
+    }
+    $marks = !empty($tplInfo) ? ' <em>(' . implode(', ', $tplInfo) . ')</em>' : '';
+
+    // Modules can have their own icon, and users who can only run them get the run action on the name
+    $icon = !empty($row['icon']) ? '<i class="' . $row['icon'] . ' fa-fw"></i>' : '';
+    $actionEdit = $types['actions']['edit'][0];
+    if ($resourceTable == 'site_modules') {
+        if (!$modx->hasPermission('edit_module') && $modx->hasPermission('exec_module')) {
+            $actionEdit = $types['actions']['run'][0];
+        }
+        if ($resources->hasRestrictedModules()) {
+            // disabled modules are not listed for these users, so there is nothing to toggle back
+            unset($types['actions']['toggle']);
+        }
+    }
+
+    /* row buttons */
+    $buttons = '';
+    if (isset($types['actions']['run']) && $modx->hasPermission($types['actions']['run'][1])) {
+        $buttons .= '<li><a target="main" title="' . $_lang["run_module"] . '" href="index.php?a=' . $types['actions']['run'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-play fa-fw"></i></a></li>';
+    }
+    if ($modx->hasPermission($types['actions']['edit'][1])) {
+        $buttons .= '<li><a target="main" title="' . $_lang["edit_resource"] . '" href="index.php?a=' . $types['actions']['edit'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-edit fa-fw"></i></a></li>';
+    }
+    if (isset($types['actions']['toggle']) && $modx->hasPermission($types['actions']['edit'][1]) && $modx->hasPermission($types['actions']['toggle'][1]) && (!$row['locked'] || $_SESSION['mgrRole'] == 1)) {
+        $buttons .= '<li>' . renderToggleButton($types['actions']['toggle'][0], $row['id'], $row['disabled']) . '</li>';
+    }
+    if ($modx->hasPermission($types['actions']['duplicate'][1])) {
+        $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_duplicate_record"] . '\')" title="' . $_lang["resource_duplicate"] . '" href="index.php?a=' . $types['actions']['duplicate'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-clone fa-fw"></i></a></li>';
+    }
+    if ($modx->hasPermission($types['actions']['remove'][1])) {
+        $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_delete"] . '\')" title="' . $_lang["delete"] . '" href="index.php?a=' . $types['actions']['remove'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-trash fa-fw"></i></a></li>';
+    }
+    $buttons = $buttons ? '<div class="btnCell"><ul class="elements_buttonbar">' . $buttons . '</ul></div>' : '';
+
+    $catid = $row['catid'] ? $row['catid'] : 0;
+
+    // Placeholders for elements-row
+    return [
+        'icon'          => $icon,
+        'iconClass'     => $icon ? ' has_icon' : '',
+        'class'         => $class ? ' class="' . $class . '"' : '',
+        'lockedByUser'  => $lockedByUser,
+        'name'          => $row['name'],
+        'caption'       => $caption,
+        'buttons'       => $buttons,
+        'marks'         => $marks,
+        'id'            => $row['id'],
+        'resourceTable' => $resourceTable,
+        'actionEdit'    => $actionEdit,
+        'catid'         => $catid,
+        'textdir'       => $modx_textdir ? '&rlm;' : '',
+    ];
+}
