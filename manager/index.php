@@ -591,10 +591,11 @@ switch ($action) {
 /* Module management                                                */
 /********************************************************************/
 	case 106:
-		// get module management
-		include_once(includeFileProcessor("includes/header.inc.php",$manager_theme));
-		include_once(includeFileProcessor("actions/modules.static.php",$manager_theme));
-		include_once(includeFileProcessor("includes/footer.inc.php",$manager_theme));
+		// module management is a tab of the elements page: modules and plugins still link here to close themselves
+		if(!($modx->hasPermission('new_module') || $modx->hasPermission('edit_module') || $modx->hasPermission('exec_module'))) {
+			$modx->webAlertAndQuit($_lang["error_no_privileges"]);
+		}
+		header('Location: index.php?a=76&tab=modules&r=2');
 	break;
 	case 107:
 		// get the new module action

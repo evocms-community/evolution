@@ -40,6 +40,5 @@ $modx->invokeEvent("OnModFormDelete",
 $modx->clearCache('full');
 
 // finished emptying cache - redirect
-$a = isset($_GET['from']) && $_GET['from'] === 'elements' ? 76 : 106;
-$header="Location: index.php?a={$a}&r=2";
+$header="Location: index.php?a=106&r=2";
 header($header);
