@@ -61,13 +61,14 @@
 
           function resetSortOrder()
           {
-            if (confirm('{{ ManagerTheme::getLexicon('confirm_reset_sort_order') }}') === true) {
+            if (confirm({!! json_encode(stripslashes(ManagerTheme::getLexicon('confirm_reset_sort_order'))) !!}) === true) {
               documentDirty = false;
               var input = document.createElement('input');
               input.type = 'hidden';
               input.name = 'reset';
               input.value = 'true';
               document.sortableListForm.appendChild(input);
+              renderList();
               actions.save();
             }
           }
