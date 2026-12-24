@@ -32,7 +32,7 @@ $sitemenu['site'] = array(
 	'active'
 );
 
-if($modx->hasPermission('edit_template') || $modx->hasPermission('edit_snippet') || $modx->hasPermission('edit_chunk') || $modx->hasPermission('edit_plugin') || $modx->hasPermission('file_manager')) {
+if($modx->hasPermission('edit_template') || $modx->hasPermission('edit_snippet') || $modx->hasPermission('edit_chunk') || $modx->hasPermission('edit_plugin') || $modx->hasPermission('new_module') || $modx->hasPermission('edit_module') || $modx->hasPermission('file_manager')) {
 	$sitemenu['elements'] = array(
 		'elements',
 		'main',
@@ -172,7 +172,28 @@ if($modx->hasPermission('edit_plugin')) {
 		'dropdown-toggle'
 	);
 }
-//$sitemenu['element_categories']     = array('element_categories','elements',$_lang['element_categories'],'index.php?a=76&tab=5',$_lang['element_categories'],'','new_template,edit_template,new_snippet,edit_snippet,new_chunk,edit_chunk,new_plugin,edit_plugin','main',1,60,'');
+if($modx->hasPermission('new_module') || $modx->hasPermission('edit_module')) {
+	// Modules are the last tab: count the tabs shown before it (templates and TVs share the same permissions)
+	$tab = 0;
+	foreach(array('template' => 2, 'chunk' => 1, 'snippet' => 1, 'plugin' => 1) as $type => $count) {
+		if($modx->hasPermission('new_' . $type) || $modx->hasPermission('edit_' . $type)) {
+			$tab += $count;
+		}
+	}
+	$sitemenu['element_modules'] = array(
+		'element_modules',
+		'elements',
+		'<i class="' . $_style['icons_modules'] . '"></i>' . $_lang['manage_modules'] . '<i class="fa fa-angle-right toggle"></i>',
+		'index.php?a=76&tab=' . $tab,
+		$_lang['manage_modules'],
+		'',
+		'new_module,edit_module',
+		'main',
+		0,
+		60,
+		'dropdown-toggle'
+	);
+}
 
 if($modx->hasPermission('file_manager')) {
 	$sitemenu['manage_files'] = array(
@@ -206,22 +227,6 @@ if($modx->hasPermission('category_manager')) {
 }
 
 // Modules Menu Items
-if($modx->hasPermission('new_module') || $modx->hasPermission('edit_module') || $modx->hasPermission('save_module')) {
-	$sitemenu['new_module'] = array(
-		'new_module',
-		'modules',
-		'<i class="'.$_style['icons_modules'] .'"></i>' . $_lang['module_management'],
-		'index.php?a=106',
-		$_lang['module_management'],
-		'',
-		'new_module,edit_module',
-		'main',
-		1,
-		0,
-		''
-	);
-}
-
 if($modx->hasPermission('exec_module')) {
 	if($_SESSION['mgrRole'] != 1 && !empty($modx->config['use_udperms'])) {
 		$rs = $modx->db->query('SELECT DISTINCT sm.id, sm.name, sm.icon, mg.member
@@ -249,6 +254,9 @@ if($modx->hasPermission('exec_module')) {
                 ''
             );
         }
+    } else {
+        // no modules to run: do not show an empty menu
+        unset($sitemenu['modules']);
     }
 }
 

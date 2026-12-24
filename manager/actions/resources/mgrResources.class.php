@@ -13,14 +13,6 @@ class mgrResources
      * @var array
      */
     public $items = [];
-    /**
-     * @var array
-     */
-    public $categories = [];
-    /**
-     * @var array
-     */
-    public $itemsPerCategory = [];
 
     /**
      * mgrResources constructor.
@@ -29,7 +21,6 @@ class mgrResources
     {
         $this->setTypes();
         $this->queryItemsFromDB();
-        $this->prepareCategoryArrays();
     }
 
     /**
@@ -85,7 +76,7 @@ class mgrResources
                 'edit' => [108, 'edit_module'], 'duplicate' => [111, 'new_module'], 'remove' => [110, 'delete_module'],
                 'toggle' => [109, 'save_module'], 'run' => [112, 'exec_module']
             ],
-            'permissions' => ['new_module', 'edit_module'],
+            'permissions' => ['new_module', 'edit_module', 'exec_module'],
         ];
     }
 
@@ -148,13 +139,28 @@ class mgrResources
             $sttfield = '';
         }
 
+        $iconsql = '';
+        $where = '';
+        if ($resourceTable === 'site_modules') {
+            $iconsql = 'site_modules.icon, ';
+            if ($this->hasRestrictedModules()) {
+                // same rule as the modules page: only enabled and unlocked modules the user has access to
+                $access = $modx->getFullTableName('site_module_access');
+                $where = "site_modules.disabled != 1 AND site_modules.locked != 1 AND (
+                    NOT EXISTS (SELECT 1 FROM {$access} AS sma WHERE sma.module = site_modules.id)
+                    OR EXISTS (SELECT 1 FROM {$access} AS sma
+                        INNER JOIN " . $modx->getFullTableName('member_groups') . " AS mg ON mg.user_group = sma.usergroup
+                        WHERE sma.module = site_modules.id AND mg.member = " . (int) $modx->getLoginUserID() . "))";
+            }
+        }
+
         $selectableTemplates = $resourceTable === 'site_templates' ? "{$resourceTable}.selectable, " : "";
 
         $rs = $modx->db->select(
-            "{$sttfield} {$pluginsql} {$tvsql} {$resourceTable}.{$nameField} as name, {$resourceTable}.id, {$resourceTable}.description, {$resourceTable}.locked, {$selectableTemplates}IF(isnull(categories.category),'{$_lang['no_category']}',categories.category) as category, categories.id as catid",
+            "{$sttfield} {$pluginsql} {$tvsql} {$iconsql} {$resourceTable}.{$nameField} as name, {$resourceTable}.id, {$resourceTable}.description, {$resourceTable}.locked, {$selectableTemplates}IF(isnull(categories.category),'{$_lang['no_category']}',categories.category) as category, categories.id as catid",
             $modx->getFullTableName($resourceTable) . " AS {$resourceTable}
 	            LEFT JOIN " . $modx->getFullTableName('categories') . " AS categories ON {$resourceTable}.category = categories.id {$tvjoin}",
-            "",
+            $where,
             "category,name"
         );
         $limit = $modx->db->getRecordCount($rs);
@@ -174,31 +180,14 @@ class mgrResources
     }
 
     /**
-     * @return void
+     * Modules are limited by user groups for everyone except administrators
+     *
+     * @return bool
      */
-    public function prepareCategoryArrays()
+    public function hasRestrictedModules()
     {
-        foreach ($this->items as $type => $items) {
-            foreach ((array) $items as $item) {
-                if (empty($item['catid'])) {
-                    continue;
-                }
-                $catid = $item['catid'] ? $item['catid'] : 0;
-                $this->categories[$catid] = $item['category'];
+        $modx = evolutionCMS();
 
-                $item['type'] = $type;
-                $this->itemsPerCategory[$catid][] = $item;
-            }
-        }
-
-        // Sort categories by name
-        natcasesort($this->categories);
-
-        // Now sort by name
-        foreach ($this->itemsPerCategory as $catid => $items) {
-            usort($this->itemsPerCategory[$catid], function ($a, $b) {
-                return strcasecmp($a['name'], $b['name']);
-            });
-        }
+        return $_SESSION['mgrRole'] != 1 && !empty($modx->config['use_udperms']);
     }
 }

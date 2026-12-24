@@ -128,13 +128,16 @@ a.man_el_name.site_tmplvars:before { content: '\f022'; }
 a.man_el_name.site_htmlsnippets:before { content: '\f009'; }
 a.man_el_name.site_snippets:before { content: '\f121'; }
 a.man_el_name.site_plugins:before { content: '\f1e6'; }
+a.man_el_name.site_modules:before { content: '\f1b3'; }
 a.man_el_name.site_htmlsnippets:before,
 a.man_el_name.site_snippets:before,
-a.man_el_name.site_plugins:before { font-weight: 900; }
-div#tabCategory.tab-page ul li ul li { padding-top: 7px; padding-bottom: 7px; }
-#site_templates, #site_tmplvars, #site_htmlsnippets, #site_snippets, #site_plugins { padding-left: 0; }
-#site_templates li, #site_tmplvars li, #site_htmlsnippets li, #site_snippets li, #site_modules li, #site_plugins li, #categories_list li { list-style: none; margin-left: -21px; }
-#site_templates li strong:before, #site_tmplvars li strong:before, #site_htmlsnippets li strong:before, #site_snippets li strong:before, #site_modules li strong:before, #site_plugins li strong:before, #categories_list li strong:before { font-family: "Font Awesome 5 Free"; font-style: normal; font-weight: 600; color: #5b6f7a; padding: 0 5px 0 5px; content: '\f105'; }
+a.man_el_name.site_plugins:before,
+a.man_el_name.site_modules:before { font-weight: 900; }
+a.man_el_name.has_icon:before { display: none; }
+a.man_el_name > i { font-size: 0.875rem; color: #5b6f7a; }
+#site_templates, #site_tmplvars, #site_htmlsnippets, #site_snippets, #site_plugins, #site_modules { padding-left: 0; }
+#site_templates li, #site_tmplvars li, #site_htmlsnippets li, #site_snippets li, #site_modules li, #site_plugins li { list-style: none; margin-left: -21px; }
+#site_templates li strong:before, #site_tmplvars li strong:before, #site_htmlsnippets li strong:before, #site_snippets li strong:before, #site_modules li strong:before, #site_plugins li strong:before { font-family: "Font Awesome 5 Free"; font-style: normal; font-weight: 600; color: #5b6f7a; padding: 0 5px 0 5px; content: '\f105'; }
 .tab-pane ul li ul li strong:before { content: ''; }
 /*Fake tables for providing dynamic amount of cells per row*/
 .rTable { display: table; width: 100%; padding: 0; }
@@ -168,7 +171,7 @@ ul.elements_buttonbar li a { display: block; width: 2em; padding: 4px 2px 2px 2p
 #modulesList ul.elements_buttonbar { margin-left: auto; }
 ul.elements_buttonbar .fa { font-size: 0.875rem; padding: 1px 1px 0; }
 /* Checkbox "Icons" */
-.noicons.tab-page ul li ul li a:before, .noicons .elements_description a:before { display: none !important; }
+.noicons.tab-page ul li ul li a:before, .noicons .elements_description a:before, .noicons .elements_description a > i { display: none !important; }
 /* View-dependent styles */
 /* List-view */
 .resourceTable.list li { }

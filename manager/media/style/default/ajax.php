@@ -136,6 +136,29 @@ if (isset($action)) {
                         }
 
                         break;
+
+                    case 'element_modules':
+                        $a = 108;
+                        if ($role != 1 && !empty($modx->config['use_udperms'])) {
+                            // only modules without user groups or with a group of the current user
+                            $access = $modx->getFullTableName('site_module_access');
+                            $sqlLike .= ($sqlLike ? ' AND ' : 'WHERE ') . '(
+                            NOT EXISTS (SELECT 1 FROM ' . $access . ' AS sma WHERE sma.module = t1.id)
+                            OR EXISTS (SELECT 1 FROM ' . $access . ' AS sma
+                                INNER JOIN ' . $modx->getFullTableName('member_groups') . ' AS mg ON mg.user_group = sma.usergroup
+                                WHERE sma.module = t1.id AND mg.member = ' . (int) $modx->getLoginUserID() . '))';
+                        }
+                        $sql = $modx->db->query('SELECT t1.id, t1.name, t1.locked, t1.disabled
+                        FROM ' . $modx->getFullTableName('site_modules') . ' AS t1
+                        ' . $sqlLike . '
+                        ORDER BY t1.name ASC
+                        ' . $sqlLimit);
+
+                        if ($modx->hasPermission('new_module')) {
+                            $output .= '<li><a id="a_107" href="index.php?a=107" target="main"><i class="fa fa-plus"></i>' . $_lang['new_module'] . '</a></li>';
+                        }
+
+                        break;
                 }
 
                 if ($count = $modx->db->getRecordCount($sql)) {

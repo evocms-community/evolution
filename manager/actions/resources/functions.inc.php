@@ -95,63 +95,6 @@ function createResourceList($resourceTable, $resources)
 }
 
 /**
- * @param  mgrResources  $resources
- * @return string
- */
-function createCombinedView($resources)
-{
-    $modx = evolutionCMS();
-    global $_lang, $_style, $modx_textdir;
-
-    $itemsPerCategory = isset($resources->itemsPerCategory) ? $resources->itemsPerCategory : false;
-    $types = isset($resources->types) ? $resources->types : false;
-    $categories = isset($resources->categories) ? $resources->categories : false;
-
-    if (!$itemsPerCategory) {
-        return $_lang['no_results'];
-    }
-
-    $tpl = [
-        'panelGroup'    => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_panelGroup.tpl'),
-        'panelHeading'  => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_panelHeading.tpl'),
-        'panelCollapse' => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_panelCollapse.tpl'),
-        'elementsRow'   => file_get_contents(MODX_MANAGER_PATH . 'actions/resources/tpl_elementsRow.tpl'),
-    ];
-
-    // Easily loop through $itemsPerCategory-Array
-    $panelGroup = '';
-    foreach ($categories as $catid => $category) {
-        // Prepare collapse content / elements-list
-        $panelCollapse = '';
-        foreach ($itemsPerCategory[$catid] as $el) {
-            $resourceTable = $el['type'];
-            $ph = prepareElementRowPh($el, $resourceTable, $resources);
-            $panelCollapse .= parsePh($tpl['elementsRow'], $ph);
-        }
-
-        // Add panel-heading / button
-        $panelGroup .= parsePh($tpl['panelHeading'], [
-            'tab'        => 'categories_list',
-            'category'   => $categories[$catid],
-            'categoryid' => $catid != '' ? ' <small>(' . $catid . ')</small>' : '',
-            'catid'      => $catid,
-        ]);
-
-        // Add panel
-        $panelGroup .= parsePh($tpl['panelCollapse'], [
-            'tab'     => 'categories_list',
-            'catid'   => $catid,
-            'wrapper' => $panelCollapse,
-        ]);
-    }
-
-    return parsePh($tpl['panelGroup'], [
-        'resourceTable' => 'categories_list',
-        'wrapper'       => $panelGroup
-    ]);
-}
-
-/**
  * Enable/disable button, handled by media/script/element-toggle.js
  *
  * @param  int  $action
@@ -215,6 +158,7 @@ function prepareElementRowPh($row, $resourceTable, $resources)
             break;
         case 'site_modules':
             $class = $row['disabled'] ? 'disabledPlugin' : '';
+            $lockElementType = 6;
             $_lang["confirm_delete"] = $_lang["confirm_delete_module"];
             break;
         default:
@@ -265,6 +209,22 @@ function prepareElementRowPh($row, $resourceTable, $resources)
     }
     $marks = !empty($tplInfo) ? ' <em>(' . implode(', ', $tplInfo) . ')</em>' : '';
 
+    // Modules can have their own icon, and users who can only run them get the run action on the name
+    $icon = !empty($row['icon']) ? '<i class="' . $row['icon'] . ' fa-fw"></i>' : '';
+    $actionEdit = $types['actions']['edit'][0];
+    $removeParams = '';
+    if ($resourceTable == 'site_modules') {
+        if (!$modx->hasPermission('edit_module') && $modx->hasPermission('exec_module')) {
+            $actionEdit = $types['actions']['run'][0];
+        }
+        // Return to this page after deleting, instead of the modules page
+        $removeParams = '&amp;from=elements';
+        if ($resources->hasRestrictedModules()) {
+            // disabled modules are not listed for these users, so there is nothing to toggle back
+            unset($types['actions']['toggle']);
+        }
+    }
+
     /* row buttons */
     $buttons = '';
     if (isset($types['actions']['run']) && $modx->hasPermission($types['actions']['run'][1])) {
@@ -280,7 +240,7 @@ function prepareElementRowPh($row, $resourceTable, $resources)
         $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_duplicate_record"] . '\')" title="' . $_lang["resource_duplicate"] . '" href="index.php?a=' . $types['actions']['duplicate'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-clone fa-fw"></i></a></li>';
     }
     if ($modx->hasPermission($types['actions']['remove'][1])) {
-        $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_delete"] . '\')" title="' . $_lang["delete"] . '" href="index.php?a=' . $types['actions']['remove'][0] . '&amp;id=' . $row['id'] . '"><i class="fa fa-trash fa-fw"></i></a></li>';
+        $buttons .= '<li><a onclick="return confirm(\'' . $_lang["confirm_delete"] . '\')" title="' . $_lang["delete"] . '" href="index.php?a=' . $types['actions']['remove'][0] . '&amp;id=' . $row['id'] . $removeParams . '"><i class="fa fa-trash fa-fw"></i></a></li>';
     }
     $buttons = $buttons ? '<div class="btnCell"><ul class="elements_buttonbar">' . $buttons . '</ul></div>' : '';
 
@@ -288,6 +248,8 @@ function prepareElementRowPh($row, $resourceTable, $resources)
 
     // Placeholders for elements-row
     return [
+        'icon'          => $icon,
+        'iconClass'     => $icon ? ' has_icon' : '',
         'class'         => $class ? ' class="' . $class . '"' : '',
         'lockedByUser'  => $lockedByUser,
         'name'          => $row['name'],
@@ -296,7 +258,7 @@ function prepareElementRowPh($row, $resourceTable, $resources)
         'marks'         => $marks,
         'id'            => $row['id'],
         'resourceTable' => $resourceTable,
-        'actionEdit'    => $types['actions']['edit'][0],
+        'actionEdit'    => $actionEdit,
         'catid'         => $catid,
         'textdir'       => $modx_textdir ? '&rlm;' : '',
     ];
