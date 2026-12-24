@@ -6,6 +6,18 @@ if (!$modx->hasPermission('save_snippet')) {
     $modx->webAlertAndQuit($_lang["error_no_privileges"]);
 }
 
+// enable/disable from the lists
+if (isset($_POST['toggle_disabled'])) {
+    $toggle = array(
+        'table' => 'site_snippets',
+        'lockType' => 4,
+        'beforeEvent' => 'OnBeforeSnipFormSave',
+        'afterEvent' => 'OnSnipFormSave'
+    );
+    include MODX_MANAGER_PATH . 'processors/toggle_element.inc.php';
+    return;
+}
+
 $id = (int)$_POST['id'];
 $snippet = trim($_POST['post']);
 $name = $modx->db->escape(trim($_POST['name']));

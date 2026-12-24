@@ -53,6 +53,7 @@ foreach($mraTranslations as $key => $value) $mraTranslations[$key] = iconv($modx
 <script type="text/javascript" src="media/script/jquery.nucontextmenu.js"></script>
 <script type="text/javascript" src="media/script/bootstrap/js/bootstrap.min.js?v4.3.1"></script>
 <script type="text/javascript" src="actions/resources/functions.js"></script>
+<script type="text/javascript" src="media/script/element-toggle.js"></script>
 
 <h1>
 	<i class="fa fa-th"></i><?php echo $_lang['element_management']; ?>
@@ -95,10 +96,10 @@ foreach($mraTranslations as $key => $value) $mraTranslations[$key] = iconv($modx
 			include_once(MODX_MANAGER_PATH . '/actions/resources/tab5_plugins.inc.php');
 		}
 
-		if(file_exists(MODX_MANAGER_PATH . '/media/style/' . $modx->config['manager_theme'] . '/actions/resources/tab6_categoryview.inc.php')) {
-			include_once(MODX_MANAGER_PATH . '/media/style/' . $modx->config['manager_theme'] . '/actions/resources/tab6_categoryview.inc.php');
+		if(file_exists(MODX_MANAGER_PATH . '/media/style/' . $modx->config['manager_theme'] . '/actions/resources/tab6_modules.inc.php')) {
+			include_once(MODX_MANAGER_PATH . '/media/style/' . $modx->config['manager_theme'] . '/actions/resources/tab6_modules.inc.php');
 		} else {
-			include_once(MODX_MANAGER_PATH . '/actions/resources/tab6_categoryview.inc.php');
+			include_once(MODX_MANAGER_PATH . '/actions/resources/tab6_modules.inc.php');
 		}
 
 

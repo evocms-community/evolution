@@ -245,6 +245,8 @@ jQuery( document ).ready(function() {
         }
 
         var target = "index.php?a="+actionsIds[action]+ (id ? "&id="+id : "")+ (catid ? "&catid="+catid : "");
+        // Return to this page after deleting a module, instead of the modules page
+        if(type === "site_modules" && action === "remove") target += "&from=elements";
         
         if(top.main) top.main.document.location.href=target;
         else document.location.href=target;
