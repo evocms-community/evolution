@@ -447,7 +447,7 @@ class PackageCreateCommand extends Command
                 continue;
             }
 
-            if (!$this->isValidControllerName($controller)) {
+            if (!$this->isValidClassName($controller)) {
                 $this->warn(
                     'Warning: ignoring template #' . $template->id . ' with invalid templatecontroller "'
                     . $template->templatecontroller . '".'
@@ -536,29 +536,34 @@ class PackageCreateCommand extends Command
     }
 
     /**
-     * Check whether a template controller name is valid.
+     * Check whether a template controller name is a valid PHP class name.
      *
      * @param string $name
      * @return bool
      */
-    private function isValidControllerName(string $name): bool
+    private function isValidClassName(string $name): bool
     {
-        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+        if (!preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/', $name)) {
             return false;
         }
 
-        $keywords = [
-            'abstract', 'and', 'array', 'as', 'break', 'callable', 'case', 'catch', 'class', 'clone',
-            'const', 'continue', 'declare', 'default', 'die', 'do', 'echo', 'else', 'elseif', 'empty',
-            'enddeclare', 'endfor', 'endforeach', 'endif', 'endswitch', 'endwhile', 'eval', 'exit',
-            'extends', 'final', 'finally', 'fn', 'for', 'foreach', 'function', 'global', 'goto', 'if',
-            'implements', 'include', 'include_once', 'instanceof', 'insteadof', 'interface', 'isset',
-            'list', 'match', 'namespace', 'new', 'or', 'print', 'private', 'protected', 'public',
-            'readonly', 'require', 'require_once', 'return', 'static', 'switch', 'throw', 'trait',
-            'try', 'unset', 'use', 'var', 'while', 'xor', 'yield',
+        $forbiddenNames = [
+            'int', 'float', 'bool', 'string', 'true', 'false', 'null',
+            'void', 'iterable', 'object', 'mixed', 'never', 'enum',
+            'self', 'parent', 'static', 'resource', 'numeric',
         ];
 
-        return !in_array(strtolower($name), $keywords, true);
+        if (in_array(strtolower($name), $forbiddenNames, true)) {
+            return false;
+        }
+
+        $tokens = token_get_all('<?php ' . $name);
+
+        if (count($tokens) !== 2 || !is_array($tokens[1])) {
+            return false;
+        }
+
+        return $tokens[1][0] === T_STRING;
     }
 
     /**
