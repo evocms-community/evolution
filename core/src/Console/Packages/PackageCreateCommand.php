@@ -2,8 +2,8 @@
 
 namespace EvolutionCMS\Console\Packages;
 
-use FilesystemIterator;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use RuntimeException;
 use Throwable;
 
@@ -44,7 +44,7 @@ class PackageCreateCommand extends Command
             $packageDir = $basePath . DIRECTORY_SEPARATOR . $package['folder'];
             $composerPath = $corePath . DIRECTORY_SEPARATOR . 'custom' . DIRECTORY_SEPARATOR . 'composer.json';
 
-            if (file_exists($packageDir) || is_link($packageDir)) {
+            if (File::exists($packageDir)) {
                 throw new RuntimeException('Package directory already exists: ' . $packageDir);
             }
 
@@ -56,8 +56,8 @@ class PackageCreateCommand extends Command
                 $packageDirCreated = true;
                 $this->writeCustomComposer($composerPath, $customComposer);
             } catch (Throwable $e) {
-                if ($packageDirCreated || is_dir($packageDir)) {
-                    $this->deleteDirectory($packageDir);
+                if ($packageDirCreated || File::isDirectory($packageDir)) {
+                    File::deleteDirectory($packageDir);
                 }
 
                 throw $e;
@@ -252,7 +252,7 @@ class PackageCreateCommand extends Command
      */
     private function isInteractiveMode(): bool
     {
-        return (bool)$this->option('interactive') && $this->input->isInteractive();
+        return (bool)$this->option('interactive');
     }
 
     /**
@@ -297,10 +297,10 @@ class PackageCreateCommand extends Command
      */
     private function createPackage(string $packageDir, array $package, array $author): void
     {
-        $this->makeDirectory($packageDir);
+        File::ensureDirectoryExists($packageDir);
 
         foreach (['src', 'plugins', 'snippets', 'views'] as $subdirectory) {
-            $this->makeDirectory($packageDir . DIRECTORY_SEPARATOR . $subdirectory);
+            File::ensureDirectoryExists($packageDir . DIRECTORY_SEPARATOR . $subdirectory);
         }
 
         $composer = [
@@ -321,12 +321,15 @@ class PackageCreateCommand extends Command
             ],
         ];
 
-        $this->writeFile(
+        if (File::put(
             $packageDir . DIRECTORY_SEPARATOR . 'composer.json',
-            json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"
-        );
+            json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n",
+            true
+        ) === false) {
+            throw new RuntimeException('Unable to write file: ' . $packageDir . DIRECTORY_SEPARATOR . 'composer.json');
+        }
 
-        $this->writeFile(
+        if (File::put(
             $packageDir . DIRECTORY_SEPARATOR . 'routes.php',
             <<<'PHP'
 <?php
@@ -335,8 +338,11 @@ use Illuminate\Support\Facades\Route;
 
 // Define package routes here.
 PHP
-            . "\n"
-        );
+            . "\n",
+            true
+        ) === false) {
+            throw new RuntimeException('Unable to write file: ' . $packageDir . DIRECTORY_SEPARATOR . 'routes.php');
+        }
 
         $provider = <<<'PHP'
 <?php
@@ -365,10 +371,11 @@ PHP;
             '{{viewNamespace}}' => $package['view_namespace'],
         ]);
 
-        $this->writeFile(
-            $packageDir . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . $package['provider'] . '.php',
-            $provider . "\n"
-        );
+        $providerPath = $packageDir . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . $package['provider'] . '.php';
+
+        if (File::put($providerPath, $provider . "\n", true) === false) {
+            throw new RuntimeException('Unable to write file: ' . $providerPath);
+        }
     }
 
     /**
@@ -381,19 +388,14 @@ PHP;
      */
     private function prepareCustomComposer(string $composerPath, string $packageName, string $packageDir): string
     {
-        if (is_file($composerPath)) {
-            $contents = @file_get_contents($composerPath);
-
-            if ($contents === false) {
-                throw new RuntimeException('Unable to read ' . $composerPath);
-            }
-
+        if (File::isFile($composerPath)) {
+            $contents = File::get($composerPath);
             $data = json_decode($contents, true);
 
             if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
                 throw new RuntimeException('Invalid JSON in ' . $composerPath . ': ' . json_last_error_msg());
             }
-        } elseif (file_exists($composerPath)) {
+        } elseif (File::exists($composerPath)) {
             throw new RuntimeException('Composer path is not a file: ' . $composerPath);
         } else {
             $data = [
@@ -589,38 +591,7 @@ PHP;
     }
 
     /**
-     * Create a directory recursively.
-     *
-     * @param string $path
-     * @return void
-     */
-    private function makeDirectory(string $path): void
-    {
-        if (is_dir($path)) {
-            return;
-        }
-
-        if (!@mkdir($path, 0755, true) && !is_dir($path)) {
-            throw new RuntimeException('Unable to create directory: ' . $path);
-        }
-    }
-
-    /**
-     * Write a package file.
-     *
-     * @param string $path
-     * @param string $contents
-     * @return void
-     */
-    private function writeFile(string $path, string $contents): void
-    {
-        if (file_put_contents($path, $contents, LOCK_EX) === false) {
-            throw new RuntimeException('Unable to write file: ' . $path);
-        }
-    }
-
-    /**
-     * Write the custom composer.json file atomically.
+     * Write the custom composer.json file.
      *
      * @param string $path
      * @param string $contents
@@ -628,83 +599,10 @@ PHP;
      */
     private function writeCustomComposer(string $path, string $contents): void
     {
-        $directory = dirname($path);
-        $this->makeDirectory($directory);
+        File::ensureDirectoryExists(dirname($path));
 
-        $tempPath = null;
-        $handle = false;
-
-        for ($attempt = 0; $attempt < 10; $attempt++) {
-            $candidate = $directory . DIRECTORY_SEPARATOR . '.composer-' . bin2hex(random_bytes(8)) . '.tmp';
-            $handle = @fopen($candidate, 'x');
-
-            if ($handle !== false) {
-                $tempPath = $candidate;
-
-                break;
-            }
+        if (File::put($path, $contents, true) === false) {
+            throw new RuntimeException('Unable to write file: ' . $path);
         }
-
-        if ($tempPath === null) {
-            throw new RuntimeException('Unable to create a temporary file for ' . $path);
-        }
-
-        try {
-            $length = strlen($contents);
-            $written = 0;
-
-            while ($written < $length) {
-                $bytes = @fwrite($handle, substr($contents, $written));
-
-                if ($bytes === false || $bytes === 0) {
-                    throw new RuntimeException('Unable to write temporary file: ' . $tempPath);
-                }
-
-                $written += $bytes;
-            }
-
-            fclose($handle);
-            $handle = false;
-
-            $mode = is_file($path) ? (fileperms($path) & 0777) : 0644;
-            @chmod($tempPath, $mode);
-
-            if (!@rename($tempPath, $path)) {
-                throw new RuntimeException('Unable to replace ' . $path);
-            }
-        } catch (Throwable $e) {
-            if (is_resource($handle)) {
-                fclose($handle);
-            }
-
-            @unlink($tempPath);
-
-            throw $e;
-        }
-    }
-
-    /**
-     * Recursively delete a directory.
-     *
-     * @param string $directory
-     * @return void
-     */
-    private function deleteDirectory(string $directory): void
-    {
-        if (!is_dir($directory) || is_link($directory)) {
-            return;
-        }
-
-        $items = new FilesystemIterator($directory, FilesystemIterator::SKIP_DOTS);
-
-        foreach ($items as $item) {
-            if ($item->isDir() && !$item->isLink()) {
-                $this->deleteDirectory($item->getPathname());
-            } else {
-                @unlink($item->getPathname());
-            }
-        }
-
-        @rmdir($directory);
     }
 }
