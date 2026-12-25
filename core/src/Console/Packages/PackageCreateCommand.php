@@ -148,7 +148,7 @@ class PackageCreateCommand extends Command
                 }
             }
 
-            $this->line('Next: composer --working-dir=core update ' . $package['name']);
+            $this->line('Next: composer update ' . $package['name']);
 
             return 0;
         } catch (Throwable $e) {
