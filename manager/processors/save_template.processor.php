@@ -67,8 +67,55 @@ if ($templatename == "") {
     $templatename = "Untitled template";
 }
 
+/**
+ * Normalize template alias, preserving Laravel view namespace (package::layout.main).
+ * Alias is sanitized with stripAlias only for the view part; the namespace is validated as is.
+ *
+ * @param string $alias
+ * @param \EvolutionCMS\Core $modx
+ * @param int $mode
+ * @param int $id
+ * @return string
+ */
+function normalizeTemplateAlias($alias, $modx, $mode, $id = 0)
+{
+    $alias = trim($alias);
+
+    if (strpos($alias, '::') !== false) {
+        $parts = explode('::', $alias);
+        $namespace = trim($parts[0] ?? '');
+        $view = trim($parts[1] ?? '');
+
+        $valid = count($parts) === 2
+            && strpos($view, ':') === false
+            && preg_match('/^[A-Za-z0-9_-]+$/', $namespace);
+
+        $view = $valid ? strtolower($modx->stripAlias($view)) : '';
+
+        if (!$valid || $view === '') {
+            $modx->getManagerApi()->saveFormValues($mode);
+            $redirect = $mode == '19' ? 'index.php?a=19' : "index.php?a=16&id={$id}";
+            $modx->webAlertAndQuit(
+                sprintf(
+                    'Invalid template alias "%s". Use "layout.main" or "package::layout.main".',
+                    htmlspecialchars($alias, ENT_QUOTES, 'UTF-8')
+                ),
+                $redirect
+            );
+        }
+
+        return $namespace . '::' . $view;
+    }
+
+    return strtolower($modx->stripAlias($alias));
+}
+
 function createBladeFile($templatealias)
 {
+    if (strpos($templatealias, '::') !== false) {
+        return;
+    }
+
     $filename = $templatealias;
     $filename = preg_replace('/\s*/', '', $filename);
     $filename = preg_replace('/[^a-zA-Z0-9_-]+/', '', $filename);
@@ -108,13 +155,13 @@ switch ($_POST['mode']) {
             $templatealias = $templatename;
         }
 
-        $templatealias = strtolower($modx->stripAlias(trim($templatealias)));
+        $templatealias = normalizeTemplateAlias($templatealias, $modx, 19);
 
         $count = \EvolutionCMS\Models\SiteTemplate::where('templatealias', $templatealias)->count();
 
         if ($count > 0) {
             $modx->getManagerApi()->saveFormValues(19);
-            $modx->webAlertAndQuit(sprintf($_lang["duplicate_template_alias_found"], $docid, $templatealias), "index.php?a=19");
+            $modx->webAlertAndQuit(sprintf($_lang["duplicate_template_alias_found"], $id, $templatealias), "index.php?a=19");
         }
         //do stuff to save the new doc
         $newid = \EvolutionCMS\Models\SiteTemplate::query()->insertGetId(array(
@@ -177,13 +224,13 @@ switch ($_POST['mode']) {
             $templatealias = $templatename;
         }
 
-        $templatealias = strtolower($modx->stripAlias(trim($templatealias)));
+        $templatealias = normalizeTemplateAlias($templatealias, $modx, 16, $id);
 
         $count = \EvolutionCMS\Models\SiteTemplate::where('templatealias', $templatealias)->where('id', '!=', $id)->count();
 
         if ($count > 0) {
             $modx->getManagerApi()->saveFormValues(16);
-            $modx->webAlertAndQuit(sprintf($_lang["duplicate_template_alias_found"], $docid, $templatealias), "index.php?a=16&id={$id}");
+            $modx->webAlertAndQuit(sprintf($_lang["duplicate_template_alias_found"], $id, $templatealias), "index.php?a=16&id={$id}");
         }
         //do stuff to save the edited doc
         \EvolutionCMS\Models\SiteTemplate::find($id)->update(array(
