@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Sexe';
 $_lang["user_is_blocked"] = 'Cet Utilisateur est bloqué!';
 $_lang["user_logincount"] = 'Nombre de connexions';
 $_lang["user_male"] = 'Masculin';
+$_lang["user_management_all_roles"] = 'Tous les rôles';
 $_lang["user_management_msg"] = 'Choisissez les Utilisateurs du Gestionnaire de Contenu à modifier. Les Utilisateurs du Gestionnaire de Contenu sont les Utilisateurs qui peuvent se connecter au Gestionnaire de Contenu';
 $_lang["user_management_title"] = 'Gestion des Utilisateurs';
 $_lang["user_mobile"] = 'Téléphone mobile';

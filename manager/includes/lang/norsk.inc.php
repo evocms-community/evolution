@@ -1053,6 +1053,7 @@ $_lang["user_gender"] = 'Kjønn';
 $_lang["user_is_blocked"] = 'Denne brukeren er blokkert!';
 $_lang["user_logincount"] = 'Antall innlogginger';
 $_lang["user_male"] = 'Mann';
+$_lang["user_management_all_roles"] = 'Alle roller';
 $_lang["user_management_msg"] = 'Her kan du opprette nye brukere av innholdshåndtereren eller velge en allerede eksisterende bruker for redigering. Disse brukerne kan logge inn i innholdshåndtereren.';
 $_lang["user_management_title"] = 'Håndtere brukere';
 $_lang["user_mobile"] = 'Mobilnummer';

@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Płeć';
 $_lang["user_is_blocked"] = 'Ten użytkownik jest zablokowany!';
 $_lang["user_logincount"] = 'Liczba logowań';
 $_lang["user_male"] = 'Mężczyzna';
+$_lang["user_management_all_roles"] = 'Wszystkie role';
 $_lang["user_management_msg"] = 'Tutaj możesz wybrać, którego użytkownika administracyjnego chcesz edytować. Użytkownicy administracyjni są to użytkownicy, którzy mogą logować się do Panelu Administracyjnego';
 $_lang["user_management_title"] = 'Użytkownicy Menedżera';
 $_lang["user_mobile"] = 'Numer telefonu komórkowego';

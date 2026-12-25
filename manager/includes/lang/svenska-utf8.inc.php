@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Kön';
 $_lang["user_is_blocked"] = 'Denna användare är blockerad!';
 $_lang["user_logincount"] = 'Antal inloggningar';
 $_lang["user_male"] = 'Man';
+$_lang["user_management_all_roles"] = 'Alla roller';
 $_lang["user_management_msg"] = 'Skapa nya användare av innehållshanteraren eller välj en redan befintlig för redigering. Dessa användare kan logga in i innehållshanteraren.';
 $_lang["user_management_title"] = 'Användare av hanteraren';
 $_lang["user_mobile"] = 'Mobilnummer';

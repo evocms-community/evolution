@@ -19,10 +19,6 @@ if(isset($_REQUEST['op']) && $_REQUEST['op'] == 'reset') {
 	$_PAGE['vs']['search'] = $query;
 }
 
-// get & save listmode
-$listmode = isset($_REQUEST['listmode']) ? $_REQUEST['listmode'] : (isset($_PAGE['vs']['lm']) ? $_PAGE['vs']['lm'] : '');
-$_PAGE['vs']['lm'] = $listmode;
-
 
 // context menu
 include_once MODX_MANAGER_PATH . "includes/controls/contextmenu.php";
@@ -41,13 +37,6 @@ echo $cm->render();
 	function resetSearch() {
 		document.resource.search.value = '';
 		document.resource.op.value = "reset";
-		document.resource.submit();
-	};
-
-	function changeListMode() {
-		var m = parseInt(document.resource.listmode.value) ? 1 : 0;
-		if(m) document.resource.listmode.value = 0;
-		else document.resource.listmode.value = 1;
 		document.resource.submit();
 	};
 
@@ -91,7 +80,6 @@ echo $cm->render();
 </script>
 <form name="resource" method="post">
 	<input type="hidden" name="id" value="<?= $id ?? 0 ?>" />
-	<input type="hidden" name="listmode" value="<?= $listmode ?>" />
 	<input type="hidden" name="op" value="" />
 
 	<h1>
@@ -115,7 +103,6 @@ echo $cm->render();
                             <div class="input-group-append">
                                 <a class="btn btn-secondary btn-sm" href="javascript:;" title="<?= $_lang["search"] ?>" onclick="searchResource();return false;"><i class="<?= $_style['actions_search'] ?>"></i></a>
                                 <a class="btn btn-secondary btn-sm" href="javascript:;" title="<?= $_lang["reset"] ?>" onclick="resetSearch();return false;"><i class="<?= $_style['actions_refresh'] ?>"></i></a>
-                                <a class="btn btn-secondary btn-sm" href="javascript:;" title="<?= $_lang["list_mode"] ?>" onclick="changeListMode();return false;"><i class="<?= $_style['actions_table'] ?>"></i></a>
                             </div>
                         </div>
                     </div>
@@ -139,9 +126,6 @@ echo $cm->render();
 					$grd->colAligns = "center,,,,right' nowrap='nowrap,right,center";
 					$grd->colTypes = "template:<a class='gridRowIcon' href='javascript:;' onclick='return showContentMenu([+id+],event);' title='" . $_lang["click_to_context"] . "'><i class='" . $_style["icons_web_user"] . "'></i></a>||template:<a href='index.php?a=88&id=[+id+]' title='" . $_lang["click_to_edit_title"] . "'>[+value+]</a>||template:[+fullname+]||template:[+email+]||date: " . $modx->toDateFormat('[+thislogin+]', 'formatOnly') .
 					" H:i";
-					if($listmode == '1') {
-						$grd->pageSize = 0;
-					}
 					if(isset($_REQUEST['op']) && $_REQUEST['op'] == 'reset') {
 						$grd->pageNumber = 1;
 					}

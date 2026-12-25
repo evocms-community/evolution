@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Geschlecht';
 $_lang["user_is_blocked"] = 'Dieser Benutzer ist deaktiviert!';
 $_lang["user_logincount"] = 'Anzahl der Logins';
 $_lang["user_male"] = 'männlich';
+$_lang["user_management_all_roles"] = 'Alle Rollen';
 $_lang["user_management_msg"] = 'Hier können Sie einen Benutzer zur Bearbeitung auswählen.';
 $_lang["user_management_title"] = 'Manager-Benutzer';
 $_lang["user_mobile"] = 'Handynummer';

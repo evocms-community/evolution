@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Køn';
 $_lang["user_is_blocked"] = 'Denne bruger er blokeret!';
 $_lang["user_logincount"] = 'Antal af log ind';
 $_lang["user_male"] = 'Mand';
+$_lang["user_management_all_roles"] = 'Alle roller';
 $_lang["user_management_msg"] = 'Vælg CMS brugeren der skal redigeres. CMS brugere er dem, der har tilladelse til at logge ind i CMS\'et';
 $_lang["user_management_title"] = 'Administrer CMS\'ets brugere';
 $_lang["user_mobile"] = 'Mobiltelefon nummer';

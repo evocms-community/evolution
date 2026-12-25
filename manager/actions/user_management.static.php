@@ -13,15 +13,19 @@ $modx->manager->initPageViewState();
 if(isset($_REQUEST['op']) && $_REQUEST['op'] == 'reset') {
 	$query = '';
 	$_PAGE['vs']['search'] = '';
+	$role = $_PAGE['vs']['role'] = 0;
 } else {
 	$query = isset($_REQUEST['search']) ? $_REQUEST['search'] : (isset($_PAGE['vs']['search']) ? $_PAGE['vs']['search'] : '');
 	$sqlQuery = $modx->db->escape($query);
 	$_PAGE['vs']['search'] = $query;
+	$role = $_PAGE['vs']['role'] = (int) (isset($_REQUEST['role']) ? $_REQUEST['role'] : (isset($_PAGE['vs']['role']) ? $_PAGE['vs']['role'] : 0));
 }
 
-// get & save listmode
-$listmode = isset($_REQUEST['listmode']) ? $_REQUEST['listmode'] : (isset($_PAGE['vs']['lm']) ? $_PAGE['vs']['lm'] : '');
-$_PAGE['vs']['lm'] = $listmode;
+$role_options = '';
+$rs = $modx->db->select('id, name', $modx->getFullTableName('user_roles'), $modx->hasPermission('save_role') ? '' : 'id != 1', 'name');
+while($row = $modx->db->getRow($rs)) {
+	$role_options .= '<option value="' . $row['id'] . '"' . ($row['id'] == $role ? ' selected' : '') . '>' . $modx->htmlspecialchars($row['name']) . '</option>';
+}
 
 
 // context menu
@@ -41,13 +45,6 @@ echo $cm->render();
 	function resetSearch() {
 		document.resource.search.value = '';
 		document.resource.op.value = "reset";
-		document.resource.submit();
-	};
-
-	function changeListMode() {
-		var m = parseInt(document.resource.listmode.value) ? 1 : 0;
-		if(m) document.resource.listmode.value = 0;
-		else document.resource.listmode.value = 1;
 		document.resource.submit();
 	};
 
@@ -90,7 +87,6 @@ echo $cm->render();
 
 </script>
 <form name="resource" method="post">
-	<input type="hidden" name="listmode" value="<?= $listmode ?>" />
 	<input type="hidden" name="op" value="" />
 
 	<h1>
@@ -111,11 +107,14 @@ echo $cm->render();
                 </div>
                 <div class="col-sm-6 ">
                     <div class="input-group float-right w-auto">
+                        <select class="form-control form-control-sm" name="role" onchange="searchResource();">
+                            <option value="0"><?= $_lang['user_management_all_roles'] ?></option>
+                            <?= $role_options ?>
+                        </select>
                         <input class="form-control form-control-sm" name="search" type="text" value="<?= $query ?>" placeholder="<?= $_lang["search"] ?>" />
                         <div class="input-group-append">
                             <a class="btn btn-secondary btn-sm" href="javascript:;" title="<?= $_lang["search"] ?>" onclick="searchResource();return false;"><i class="<?= $_style['actions_search'] ?>"></i></a>
                             <a class="btn btn-secondary btn-sm" href="javascript:;" title="<?= $_lang["reset"] ?>" onclick="resetSearch();return false;"><i class="<?= $_style['actions_refresh'] ?>"></i></a>
-                            <a class="btn btn-secondary btn-sm" href="javascript:;" title="<?= $_lang["list_mode"] ?>" onclick="changeListMode();return false;"><i class="<?= $_style['actions_table'] ?>"></i></a>
                         </div>
                     </div>
                 </div>
@@ -126,6 +125,9 @@ echo $cm->render();
 					$where = "";
 					if(!$modx->hasPermission('save_role')) {
 						$where .= (empty($where) ? "" : " AND ") . "mua.role != 1";
+					}
+					if($role) {
+						$where .= (empty($where) ? "" : " AND ") . "mua.role = {$role}";
 					}
 					if(!empty($sqlQuery)) {
 						$where .= (empty($where) ? "" : " AND ") . "((mu.username LIKE '{$sqlQuery}%') OR (mua.fullname LIKE '%{$sqlQuery}%') OR (mua.email LIKE '{$sqlQuery}%'))";
@@ -164,10 +166,7 @@ echo $cm->render();
 						'template:[+logincount+]',
 						'template:[+blocked+]'
 					));
-					if($listmode == '1') {
-						$grd->pageSize = 0;
-					}
-					if(isset($_REQUEST['op']) && $_REQUEST['op'] == 'reset') {
+					if(isset($_REQUEST['op'])) {
 						$grd->pageNumber = 1;
 					}
 					// render grid

@@ -1177,6 +1177,7 @@ $_lang["user_gender"] = 'Pohlaví';
 $_lang["user_is_blocked"] = 'Tento uživatel byl zablokován!';
 $_lang["user_logincount"] = 'Počet přihlášení';
 $_lang["user_male"] = 'Muž';
+$_lang["user_management_all_roles"] = 'Všechny role';
 $_lang["user_management_msg"] = 'Zde můžete zvolit uživatele Správce obsahu, kterého chcete upravit. Uživatelé Správce obsahu jsou takový uživatelé, kteří mají povolené přihlášení do administrační části.';
 $_lang["user_management_title"] = 'Správa uživatelů';
 $_lang["user_mobile"] = 'Mobil';
