@@ -359,8 +359,8 @@ class {{provider}} extends ServiceProvider
 
     public function boot()
     {
-        $this->loadRoutesFrom(dirname(__DIR__) . '/routes.php');
-        $this->loadViewsFrom(dirname(__DIR__) . '/views', '{{viewNamespace}}');
+        $this->loadRoutesFrom(__DIR__ . '/../routes.php');
+        $this->loadViewsFrom(__DIR__ . '/../views', '{{viewNamespace}}');
         $this->loadPluginsFrom(__DIR__ . '/../plugins/');
         $this->loadSnippetsFrom(__DIR__ . '/../snippets/');
     }
