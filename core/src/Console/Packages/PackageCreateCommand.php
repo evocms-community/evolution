@@ -15,7 +15,7 @@ class PackageCreateCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'package:create {packagename? : Package name in vendor/packagename format} {--i|interactive : Ask for missing values interactively} {--parse-templates : Generate controllers and views from site templates} {--author= : Author name, optionally "Name <email>"} {--email= : Author email}';
+    protected $signature = 'package:create {packagename? : Package name in vendor/packagename format} {--i|interactive : Ask for missing values interactively} {--parse-templates : Generate controllers and views from site templates} {--update-config : Add ControllerNamespace setting to custom config} {--author= : Author name, optionally "Name <email>"} {--email= : Author email}';
 
     /**
      * The console command description.
@@ -58,20 +58,44 @@ class PackageCreateCommand extends Command
                 'views' => [],
                 'alias_updates' => [],
             ];
+            $templatesParsed = $this->shouldParseTemplates();
 
-            if ($this->shouldParseTemplates()) {
+            if ($templatesParsed) {
                 $templateFiles = $this->prepareTemplateFiles($this->loadTemplates(), $package);
             }
 
+            $controllersCreated = !empty($templateFiles['controllers']);
+            $controllerNamespace = $package['namespace'] . '\\Controllers\\';
+            $configPath = $corePath . DIRECTORY_SEPARATOR . 'custom' . DIRECTORY_SEPARATOR . 'config'
+                . DIRECTORY_SEPARATOR . 'cms' . DIRECTORY_SEPARATOR . 'settings'
+                . DIRECTORY_SEPARATOR . 'ControllerNamespace.php';
+            $configExists = File::exists($configPath);
+            $updateConfig = $this->shouldUpdateConfig($templatesParsed, $controllersCreated);
+            $writeConfig = $updateConfig && !$configExists;
+
             $packageDirCreated = false;
             $composerWritten = false;
+            $configCreated = false;
             try {
                 $this->createPackage($packageDir, $package, $author, $templateFiles);
                 $packageDirCreated = true;
                 $this->writeCustomComposer($composerPath, $customComposer);
                 $composerWritten = true;
+
+                if ($writeConfig) {
+                    $this->writeControllerNamespaceConfig($configPath, $controllerNamespace);
+                    $configCreated = true;
+                }
+
                 $this->updateTemplateAliases($templateFiles['alias_updates']);
             } catch (Throwable $e) {
+                if ($configCreated) {
+                    try {
+                        File::delete($configPath);
+                    } catch (Throwable $rollbackError) {
+                    }
+                }
+
                 if ($packageDirCreated || File::isDirectory($packageDir)) {
                     File::deleteDirectory($packageDir);
                 }
@@ -102,6 +126,26 @@ class PackageCreateCommand extends Command
 
             if (!empty($templateFiles['alias_updates'])) {
                 $this->info('Updated ' . count($templateFiles['alias_updates']) . ' template alias(es).');
+            }
+
+            if ($templatesParsed) {
+                if (!$controllersCreated) {
+                    $this->warn(
+                        'Warning: no template controllers were generated; ControllerNamespace configuration was not changed.'
+                    );
+                    $this->line($this->controllerNamespaceMessage($controllerNamespace));
+                } elseif ($updateConfig) {
+                    if ($configExists) {
+                        $this->warn(
+                            'Warning: ' . $configPath . ' already exists and was not overwritten.'
+                        );
+                        $this->line($this->controllerNamespaceMessage($controllerNamespace));
+                    } else {
+                        $this->info('Created ' . $configPath);
+                    }
+                } else {
+                    $this->line($this->controllerNamespaceMessage($controllerNamespace));
+                }
             }
 
             $this->line('Next: composer --working-dir=core update ' . $package['name']);
@@ -309,6 +353,60 @@ class PackageCreateCommand extends Command
         }
 
         return false;
+    }
+
+    /**
+     * Decide whether the ControllerNamespace setting should be added.
+     *
+     * @param bool $templatesParsed
+     * @param bool $controllersCreated
+     * @return bool
+     */
+    private function shouldUpdateConfig(bool $templatesParsed, bool $controllersCreated): bool
+    {
+        if (!$templatesParsed || !$controllersCreated) {
+            return false;
+        }
+
+        if ((bool)$this->option('update-config')) {
+            return true;
+        }
+
+        if ($this->isInteractiveMode()) {
+            return (bool)$this->confirm('Add ControllerNamespace setting to custom config?', false);
+        }
+
+        return false;
+    }
+
+    /**
+     * Build the message telling the user which ControllerNamespace to set.
+     *
+     * @param string $namespace
+     * @return string
+     */
+    private function controllerNamespaceMessage(string $namespace): string
+    {
+        return 'Set the "Controller Namespace" (ControllerNamespace) setting to: ' . $namespace;
+    }
+
+    /**
+     * Write the ControllerNamespace custom configuration file.
+     *
+     * @param string $path
+     * @param string $namespace
+     * @return void
+     */
+    private function writeControllerNamespaceConfig(string $path, string $namespace): void
+    {
+        File::ensureDirectoryExists(dirname($path));
+
+        $escapedNamespace = str_replace('\\', '\\\\', $namespace);
+        $contents = "<?php\n\nreturn \"" . $escapedNamespace . "\";\n";
+
+        if (File::put($path, $contents, true) === false) {
+            throw new RuntimeException('Unable to write file: ' . $path);
+        }
     }
 
     /**
