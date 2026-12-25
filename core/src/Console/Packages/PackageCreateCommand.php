@@ -2,6 +2,7 @@
 
 namespace EvolutionCMS\Console\Packages;
 
+use EvolutionCMS\Models\SiteTemplate;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
@@ -14,7 +15,7 @@ class PackageCreateCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'package:create {packagename? : Package name in vendor/packagename format} {--i|interactive : Ask for missing values interactively} {--author= : Author name, optionally "Name <email>"} {--email= : Author email}';
+    protected $signature = 'package:create {packagename? : Package name in vendor/packagename format} {--i|interactive : Ask for missing values interactively} {--parse-templates : Generate controllers and views from site templates} {--author= : Author name, optionally "Name <email>"} {--email= : Author email}';
 
     /**
      * The console command description.
@@ -49,15 +50,41 @@ class PackageCreateCommand extends Command
             }
 
             $customComposer = $this->prepareCustomComposer($composerPath, $package['name'], $packageDir);
+            $composerExisted = File::isFile($composerPath);
+            $originalComposer = $composerExisted ? File::get($composerPath) : null;
+
+            $templateFiles = [
+                'controllers' => [],
+                'views' => [],
+                'alias_updates' => [],
+            ];
+
+            if ($this->shouldParseTemplates()) {
+                $templateFiles = $this->prepareTemplateFiles($this->loadTemplates(), $package);
+            }
 
             $packageDirCreated = false;
+            $composerWritten = false;
             try {
-                $this->createPackage($packageDir, $package, $author);
+                $this->createPackage($packageDir, $package, $author, $templateFiles);
                 $packageDirCreated = true;
                 $this->writeCustomComposer($composerPath, $customComposer);
+                $composerWritten = true;
+                $this->updateTemplateAliases($templateFiles['alias_updates']);
             } catch (Throwable $e) {
                 if ($packageDirCreated || File::isDirectory($packageDir)) {
                     File::deleteDirectory($packageDir);
+                }
+
+                if ($composerWritten) {
+                    try {
+                        if ($composerExisted && $originalComposer !== null) {
+                            File::put($composerPath, $originalComposer, true);
+                        } else {
+                            File::delete($composerPath);
+                        }
+                    } catch (Throwable $rollbackError) {
+                    }
                 }
 
                 throw $e;
@@ -65,6 +92,18 @@ class PackageCreateCommand extends Command
 
             $this->info('Package ' . $package['name'] . ' created at ' . $packageDir);
             $this->info('Updated ' . $composerPath);
+
+            if (!empty($templateFiles['controllers']) || !empty($templateFiles['views'])) {
+                $this->info(
+                    'Generated ' . count($templateFiles['controllers']) . ' controller(s) and '
+                    . count($templateFiles['views']) . ' view(s) from templates.'
+                );
+            }
+
+            if (!empty($templateFiles['alias_updates'])) {
+                $this->info('Updated ' . count($templateFiles['alias_updates']) . ' template alias(es).');
+            }
+
             $this->line('Next: composer --working-dir=core update ' . $package['name']);
 
             return 0;
@@ -255,6 +294,213 @@ class PackageCreateCommand extends Command
     }
 
     /**
+     * Decide whether site templates should be parsed.
+     *
+     * @return bool
+     */
+    private function shouldParseTemplates(): bool
+    {
+        if ((bool)$this->option('parse-templates')) {
+            return true;
+        }
+
+        if ($this->isInteractiveMode()) {
+            return (bool)$this->confirm('Generate controllers and views from site templates?', false);
+        }
+
+        return false;
+    }
+
+    /**
+     * Load site templates from the database.
+     *
+     * @return array
+     */
+    private function loadTemplates(): array
+    {
+        try {
+            return SiteTemplate::query()
+                ->orderBy('id')
+                ->get(['id', 'templatecontroller', 'templatealias'])
+                ->all();
+        } catch (Throwable $e) {
+            throw new RuntimeException('Unable to load site templates: ' . $e->getMessage(), 0, $e);
+        }
+    }
+
+    /**
+     * Prepare template controllers, views and alias updates.
+     *
+     * @param array $templates
+     * @param array $package
+     * @return array
+     */
+    private function prepareTemplateFiles(array $templates, array $package): array
+    {
+        $controllers = [];
+        $views = [];
+        $aliasUpdates = [];
+        $prefix = $package['folder'] . '::';
+
+        foreach ($templates as $template) {
+            $controller = trim((string)$template->templatecontroller);
+
+            if ($controller === '') {
+                continue;
+            }
+
+            if (!$this->isValidControllerName($controller)) {
+                $this->warn(
+                    'Warning: ignoring template #' . $template->id . ' with invalid templatecontroller "'
+                    . $template->templatecontroller . '".'
+                );
+
+                continue;
+            }
+
+            if (strtolower($controller) === 'base') {
+                $this->warn(
+                    'Warning: ignoring template #' . $template->id
+                    . ' with templatecontroller "Base" because it conflicts with the generated Base controller.'
+                );
+
+                continue;
+            }
+
+            $controllerKey = strtolower($controller);
+
+            if (isset($controllers[$controllerKey]) && $controllers[$controllerKey] !== $controller) {
+                $this->warn(
+                    'Warning: ignoring template #' . $template->id . ' with conflicting templatecontroller "'
+                    . $template->templatecontroller . '".'
+                );
+
+                continue;
+            }
+
+            $controllers[$controllerKey] = $controller;
+
+            $alias = trim((string)$template->templatealias);
+
+            if ($alias === '') {
+                continue;
+            }
+
+            $needsAliasUpdate = true;
+
+            if (strpos($alias, '::') !== false) {
+                if (strpos($alias, $prefix) === 0) {
+                    $alias = substr($alias, strlen($prefix));
+                    $needsAliasUpdate = false;
+                } else {
+                    $this->warn(
+                        'Warning: ignoring invalid templatealias "' . $template->templatealias
+                        . '" for template #' . $template->id . '.'
+                    );
+
+                    continue;
+                }
+            }
+
+            if (!$this->isValidViewAlias($alias)) {
+                $this->warn(
+                    'Warning: ignoring invalid templatealias "' . $template->templatealias
+                    . '" for template #' . $template->id . '.'
+                );
+
+                continue;
+            }
+
+            if (strtolower($alias) === 'layout') {
+                $this->warn(
+                    'Warning: ignoring templatealias "' . $template->templatealias
+                    . '" for template #' . $template->id . ' because it conflicts with layout.blade.php.'
+                );
+
+                continue;
+            }
+
+            $views[$alias] = true;
+
+            if ($needsAliasUpdate) {
+                $aliasUpdates[] = [
+                    'id' => $template->id,
+                    'alias' => $prefix . $alias,
+                ];
+            }
+        }
+
+        return [
+            'controllers' => array_values($controllers),
+            'views' => array_keys($views),
+            'alias_updates' => $aliasUpdates,
+        ];
+    }
+
+    /**
+     * Check whether a template controller name is valid.
+     *
+     * @param string $name
+     * @return bool
+     */
+    private function isValidControllerName(string $name): bool
+    {
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+            return false;
+        }
+
+        $keywords = [
+            'abstract', 'and', 'array', 'as', 'break', 'callable', 'case', 'catch', 'class', 'clone',
+            'const', 'continue', 'declare', 'default', 'die', 'do', 'echo', 'else', 'elseif', 'empty',
+            'enddeclare', 'endfor', 'endforeach', 'endif', 'endswitch', 'endwhile', 'eval', 'exit',
+            'extends', 'final', 'finally', 'fn', 'for', 'foreach', 'function', 'global', 'goto', 'if',
+            'implements', 'include', 'include_once', 'instanceof', 'insteadof', 'interface', 'isset',
+            'list', 'match', 'namespace', 'new', 'or', 'print', 'private', 'protected', 'public',
+            'readonly', 'require', 'require_once', 'return', 'static', 'switch', 'throw', 'trait',
+            'try', 'unset', 'use', 'var', 'while', 'xor', 'yield',
+        ];
+
+        return !in_array(strtolower($name), $keywords, true);
+    }
+
+    /**
+     * Check whether a template alias is a safe view name.
+     *
+     * @param string $alias
+     * @return bool
+     */
+    private function isValidViewAlias(string $alias): bool
+    {
+        return (bool)preg_match('/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/', $alias);
+    }
+
+    /**
+     * Update template aliases in the database.
+     *
+     * @param array $updates
+     * @return void
+     */
+    private function updateTemplateAliases(array $updates): void
+    {
+        if (empty($updates)) {
+            return;
+        }
+
+        try {
+            $connection = (new SiteTemplate())->getConnection();
+            $connection->transaction(function () use ($updates) {
+                foreach ($updates as $update) {
+                    SiteTemplate::query()
+                        ->whereKey($update['id'])
+                        ->update(['templatealias' => $update['alias']]);
+                }
+            });
+        } catch (Throwable $e) {
+            throw new RuntimeException('Unable to update site templates: ' . $e->getMessage(), 0, $e);
+        }
+    }
+
+    /**
      * Get the project root path.
      *
      * @return string
@@ -292,9 +538,10 @@ class PackageCreateCommand extends Command
      * @param string $packageDir
      * @param array $package
      * @param array $author
+     * @param array $templateFiles
      * @return void
      */
-    private function createPackage(string $packageDir, array $package, array $author): void
+    private function createPackage(string $packageDir, array $package, array $author, array $templateFiles = []): void
     {
         File::ensureDirectoryExists($packageDir);
 
@@ -411,6 +658,44 @@ PHP;
 
         if (File::put($layoutPath, '', true) === false) {
             throw new RuntimeException('Unable to write file: ' . $layoutPath);
+        }
+
+        foreach ($templateFiles['controllers'] ?? [] as $controllerName) {
+            $templateController = <<<'PHP'
+<?php
+
+namespace {{namespace}}\Controllers;
+
+class {{controller}} extends Base
+{
+    public function process()
+    {
+        parent::process();
+    }
+}
+PHP;
+
+            $templateController = strtr($templateController, [
+                '{{namespace}}' => $package['namespace'],
+                '{{controller}}' => $controllerName,
+            ]);
+
+            $templateControllerPath = $controllersDir . DIRECTORY_SEPARATOR . $controllerName . '.php';
+
+            if (File::put($templateControllerPath, $templateController . "\n", true) === false) {
+                throw new RuntimeException('Unable to write file: ' . $templateControllerPath);
+            }
+        }
+
+        foreach ($templateFiles['views'] ?? [] as $viewAlias) {
+            $viewRelativePath = str_replace('.', DIRECTORY_SEPARATOR, $viewAlias) . '.blade.php';
+            $viewPath = $packageDir . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . $viewRelativePath;
+
+            File::ensureDirectoryExists(dirname($viewPath));
+
+            if (File::put($viewPath, "@extends('" . $package['folder'] . "::layout')\n", true) === false) {
+                throw new RuntimeException('Unable to write file: ' . $viewPath);
+            }
         }
     }
 
