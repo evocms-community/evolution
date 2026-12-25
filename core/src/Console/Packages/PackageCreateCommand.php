@@ -14,7 +14,7 @@ class PackageCreateCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'package:create {packagename? : Package name in vendor/packagename format} {--author= : Author name, optionally "Name <email>"} {--email= : Author email}';
+    protected $signature = 'package:create {packagename? : Package name in vendor/packagename format} {--i|interactive : Ask for missing values interactively} {--author= : Author name, optionally "Name <email>"} {--email= : Author email}';
 
     /**
      * The console command description.
@@ -88,8 +88,8 @@ class PackageCreateCommand extends Command
             return $this->parsePackageName($argument);
         }
 
-        if (!$this->input->isInteractive()) {
-            throw new RuntimeException('Package name is required in non-interactive mode.');
+        if (!$this->isInteractiveMode()) {
+            throw new RuntimeException('Package name is required. Pass it as an argument or run with --interactive (-i).');
         }
 
         while (true) {
@@ -174,8 +174,8 @@ class PackageCreateCommand extends Command
         $email = $this->option('email');
 
         if (!is_string($author) || trim($author) === '') {
-            if (!$this->input->isInteractive()) {
-                throw new RuntimeException('Author is required in non-interactive mode. Use --author.');
+            if (!$this->isInteractiveMode()) {
+                throw new RuntimeException('Author is required. Use --author or run with --interactive (-i).');
             }
 
             while (true) {
@@ -243,6 +243,16 @@ class PackageCreateCommand extends Command
         }
 
         return $data;
+    }
+
+    /**
+     * Check whether interactive mode was explicitly enabled.
+     *
+     * @return bool
+     */
+    private function isInteractiveMode(): bool
+    {
+        return (bool)$this->option('interactive') && $this->input->isInteractive();
     }
 
     /**
