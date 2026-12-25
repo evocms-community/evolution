@@ -349,7 +349,7 @@ PHP
 
 namespace {{namespace}};
 
-use Illuminate\Support\ServiceProvider;
+use EvolutionCMS\ServiceProvider;
 
 class {{provider}} extends ServiceProvider
 {
@@ -361,6 +361,8 @@ class {{provider}} extends ServiceProvider
     {
         $this->loadRoutesFrom(dirname(__DIR__) . '/routes.php');
         $this->loadViewsFrom(dirname(__DIR__) . '/views', '{{viewNamespace}}');
+        $this->loadPluginsFrom(__DIR__ . '/../plugins/');
+        $this->loadSnippetsFrom(__DIR__ . '/../snippets/');
     }
 }
 PHP;
