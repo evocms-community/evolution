@@ -657,6 +657,7 @@ class PackageCreateCommand extends Command
 
         $composer = [
             'name' => $package['name'],
+            'version' => '0.0.1',
             'type' => 'library',
             'authors' => [$author],
             'autoload' => [
