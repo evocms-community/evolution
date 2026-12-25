@@ -140,7 +140,6 @@ class PackageCreateCommand extends Command
             'namespace' => $namespace,
             'provider' => $provider,
             'provider_fqcn' => $namespace . '\\' . $provider,
-            'view_namespace' => str_replace('/', '-', $name),
         ];
     }
 
@@ -360,7 +359,7 @@ class {{provider}} extends ServiceProvider
     public function boot()
     {
         $this->loadRoutesFrom(__DIR__ . '/../routes.php');
-        $this->loadViewsFrom(__DIR__ . '/../views', '{{viewNamespace}}');
+        $this->loadViewsFrom(__DIR__ . '/../views', '{{package}}');
         $this->loadPluginsFrom(__DIR__ . '/../plugins/');
         $this->loadSnippetsFrom(__DIR__ . '/../snippets/');
     }
@@ -370,7 +369,7 @@ PHP;
         $provider = strtr($provider, [
             '{{namespace}}' => $package['namespace'],
             '{{provider}}' => $package['provider'],
-            '{{viewNamespace}}' => $package['view_namespace'],
+            '{{package}}' => $package['folder'],
         ]);
 
         $providerPath = $packageDir . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . $package['provider'] . '.php';
