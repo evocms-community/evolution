@@ -406,6 +406,12 @@ PHP;
         if (File::put($controllerPath, $controller . "\n", true) === false) {
             throw new RuntimeException('Unable to write file: ' . $controllerPath);
         }
+
+        $layoutPath = $packageDir . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . 'layout.blade.php';
+
+        if (File::put($layoutPath, '', true) === false) {
+            throw new RuntimeException('Unable to write file: ' . $layoutPath);
+        }
     }
 
     /**
