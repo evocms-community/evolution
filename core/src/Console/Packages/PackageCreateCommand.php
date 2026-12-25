@@ -302,6 +302,9 @@ class PackageCreateCommand extends Command
             File::ensureDirectoryExists($packageDir . DIRECTORY_SEPARATOR . $subdirectory);
         }
 
+        $controllersDir = $packageDir . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'Controllers';
+        File::ensureDirectoryExists($controllersDir);
+
         $composer = [
             'name' => $package['name'],
             'type' => 'library',
@@ -376,6 +379,32 @@ PHP;
 
         if (File::put($providerPath, $provider . "\n", true) === false) {
             throw new RuntimeException('Unable to write file: ' . $providerPath);
+        }
+
+        $controller = <<<'PHP'
+<?php
+
+namespace {{namespace}}\Controllers;
+
+use EvolutionCMS\TemplateController;
+
+class Base extends TemplateController
+{
+    public function process()
+    {
+        //$this->content = evo()->rewriteUrls($this->content);
+    }
+}
+PHP;
+
+        $controller = strtr($controller, [
+            '{{namespace}}' => $package['namespace'],
+        ]);
+
+        $controllerPath = $controllersDir . DIRECTORY_SEPARATOR . 'Base.php';
+
+        if (File::put($controllerPath, $controller . "\n", true) === false) {
+            throw new RuntimeException('Unable to write file: ' . $controllerPath);
         }
     }
 
