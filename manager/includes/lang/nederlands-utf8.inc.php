@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Geslacht';
 $_lang["user_is_blocked"] = 'Deze Gebruiker is geblokkeerd!';
 $_lang["user_logincount"] = 'Aantal keren aangemeld';
 $_lang["user_male"] = 'Man';
+$_lang["user_management_all_roles"] = 'Alle rollen';
 $_lang["user_management_msg"] = 'Hier kunt u Gebruikers toevoegen en bewerken.';
 $_lang["user_management_title"] = 'Gebruikers beheren';
 $_lang["user_mobile"] = 'Mobiel telefoonnummer';

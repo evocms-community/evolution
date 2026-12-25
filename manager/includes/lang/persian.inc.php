@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'جنسیت ';
 $_lang["user_is_blocked"] = 'این کاربر ممنوع شده است!';
 $_lang["user_logincount"] = 'دفعات ورود ';
 $_lang["user_male"] = 'مذکر - مرد';
+$_lang["user_management_all_roles"] = 'همه نقش‌ها';
 $_lang["user_management_msg"] = 'در اینجا شما میتوانید کاربر مدیریت محتوایی مورد نظر خود را برای ویرایش انتخاب کنید.مدیران محتوایی آن دسته از کاربرانی هستند که قابلیت و اجازه دسترسی به بخش مدیریت محتوا را دارند';
 $_lang["user_management_title"] = 'کاربران مدیریت';
 $_lang["user_mobile"] = 'شماره همراه ';

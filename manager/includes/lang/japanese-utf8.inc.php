@@ -1182,6 +1182,7 @@ $_lang["user_gender"] = '性別';
 $_lang["user_is_blocked"] = 'このアカウントは休止状態になっています。';
 $_lang["user_logincount"] = 'ログイン回数';
 $_lang["user_male"] = '男性';
+$_lang["user_management_all_roles"] = 'すべてのロール';
 $_lang["user_management_msg"] = '管理画面の操作を行なうユーザをここで作成・管理します。ロール管理とグループ管理を併用し、アクセス権限を細かく管理できます。';
 $_lang["user_management_title"] = 'ユーザー管理';
 $_lang["user_mobile"] = '携帯電話';

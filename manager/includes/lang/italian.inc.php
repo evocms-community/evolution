@@ -1181,6 +1181,7 @@ $_lang["user_gender"] = 'Sesso';
 $_lang["user_is_blocked"] = 'L\'utente è bloccato!';
 $_lang["user_logincount"] = 'Contatore login';
 $_lang["user_male"] = 'Maschio';
+$_lang["user_management_all_roles"] = 'Tutti i ruoli';
 $_lang["user_management_msg"] = 'Qui potete scegliere l\'utente da modificare o creare un nuovo utente. Questi utenti sono quelli che possono accedere al sistema di gestione dei contenuti.';
 $_lang["user_management_title"] = 'Gestione Utenti';
 $_lang["user_mobile"] = 'Numero di cellulare';

@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Gender';
 $_lang["user_is_blocked"] = 'This User is blocked!';
 $_lang["user_logincount"] = 'Login count';
 $_lang["user_male"] = 'Male';
+$_lang["user_management_all_roles"] = 'Усе ролі';
 $_lang["user_management_msg"] = 'Choose the Content Manager to edit. Content Manager Users are those Users who are allowed to log into the Content Manager';
 $_lang["user_management_title"] = 'Manager Users';
 $_lang["user_mobile"] = 'Mobile phone number';

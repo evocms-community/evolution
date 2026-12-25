@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Sukupuoli';
 $_lang["user_is_blocked"] = 'Tämä käyttäjä on estetty!';
 $_lang["user_logincount"] = 'Sisäänkirjautumisten lukumäärä';
 $_lang["user_male"] = 'Mies';
+$_lang["user_management_all_roles"] = 'Kaikki roolit';
 $_lang["user_management_msg"] = 'Muokkaa ylläpidon käyttäjiä. Kaikilla ylläpidon käyttäjillä on oikeus kirjautua sisällönhallintajärjestelmän ylläpitoon (mutta ei kuitenkaan välttämättä käyttää ylläpitoa).';
 $_lang["user_management_title"] = 'Ylläpidon käyttäjät';
 $_lang["user_mobile"] = 'Matkapuhelimen numero';

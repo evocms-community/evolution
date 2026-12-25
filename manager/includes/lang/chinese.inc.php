@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = '性别';
 $_lang["user_is_blocked"] = '这个用户被阻止了！';
 $_lang["user_logincount"] = '登陆次数';
 $_lang["user_male"] = '男';
+$_lang["user_management_all_roles"] = '所有角色';
 $_lang["user_management_msg"] = '你可以在这里选择你需要编辑的内容管理者，内容管理者就是那些可以登陆到后台管理内容的人。';
 $_lang["user_management_title"] = '管理内容管理者';
 $_lang["user_mobile"] = '移动手机号码';

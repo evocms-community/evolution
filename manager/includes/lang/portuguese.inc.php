@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Sexo';
 $_lang["user_is_blocked"] = 'Este utilizador está bloqueado!';
 $_lang["user_logincount"] = 'Número de acessos';
 $_lang["user_male"] = 'Homem';
+$_lang["user_management_all_roles"] = 'Todos os perfis';
 $_lang["user_management_msg"] = 'Aqui pode escolher que utilizador da lista de manutenção do site deseja editar. Estes utilizadores são aqueles que têm autorização para aceder ao Interface de Gestão de Conteúdos';
 $_lang["user_management_title"] = 'Utilizadores Internos';
 $_lang["user_mobile"] = 'Telemóvel';

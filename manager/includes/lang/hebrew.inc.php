@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'מין';
 $_lang["user_is_blocked"] = 'משתמש זה חסום!';
 $_lang["user_logincount"] = 'מספר התחברויות למערכת';
 $_lang["user_male"] = 'זכר';
+$_lang["user_management_all_roles"] = 'כל התפקידים';
 $_lang["user_management_msg"] = 'Choose the Content Manager to edit. Content Manager users are those users who are allowed to log into the Content Manager';
 $_lang["user_management_title"] = 'ניהול משתמשים';
 $_lang["user_mobile"] = 'טלפון נייד';

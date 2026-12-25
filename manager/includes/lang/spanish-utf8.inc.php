@@ -1173,6 +1173,7 @@ $_lang["user_gender"] = 'Género';
 $_lang["user_is_blocked"] = '¡Este usuario está bloqueado!';
 $_lang["user_logincount"] = 'Número de ingresos';
 $_lang["user_male"] = 'Masculino';
+$_lang["user_management_all_roles"] = 'Todos los roles';
 $_lang["user_management_msg"] = 'Elige el Administrador de Contenido a editar. Los usuarios del Administrador de Contenido son esos usuarios que tienen permitido ingresar al Administrador de Contenido';
 $_lang["user_management_title"] = 'Usuarios Administradores';
 $_lang["user_mobile"] = 'Celular';
