@@ -337,6 +337,9 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      */
     public function checkAccess($userId, $context = ''): bool
     {
+        if (is_cli()) {
+            return true;
+        }
         if (empty($userId)) {
             if (empty($context)) {
                 $context = $this->getContext();
