@@ -86,7 +86,8 @@ browser.uploadFiles = function(files) {
             url: browser.baseGetData('upload'),
             files: { file: files },
             data: {
-                dir: browser.dir
+                dir: browser.dir,
+                _token: browser.csrfToken
             },
             imageAutoOrientation: false,
             prepare: function (file/**Object*/, options/**Object*/){

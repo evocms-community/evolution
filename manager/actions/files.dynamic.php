@@ -81,12 +81,23 @@ $filemanager_path = evolutionCMS()->getConfig('filemanager_path', MODX_BASE_PATH
 
 // get the current work directory
 if (isset($_REQUEST['path']) && !empty($_REQUEST['path'])) {
-    $_REQUEST['path'] = str_replace('..', '', $_REQUEST['path']);
+    $_REQUEST['path'] = (string) $_REQUEST['path'];
     $startpath = is_dir($_REQUEST['path']) ? $_REQUEST['path'] : removeLastPath($_REQUEST['path']);
 } else {
     $startpath = $filemanager_path;
 }
 $startpath = rtrim($startpath, '/');
+
+$filesApi = \EvolutionCMS\Services\ManagerFiles::manager($modx);
+try {
+    $filesApi->path($filesApi->relative($startpath));
+    if (isset($_REQUEST['path'])) $filesApi->path($filesApi->relative($_REQUEST['path']));
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !in_array($_REQUEST['mode'] ?? '', ['', 'drill', 'edit', 'view'], true)) {
+        throw new \EvolutionCMS\Services\ManagerFiles\FileException('METHOD_NOT_ALLOWED', 'Для изменения файлов требуется POST.', 405);
+    }
+} catch (\EvolutionCMS\Services\ManagerFiles\FileException $error) {
+    $modx->webAlertAndQuit($error->getMessage());
+}
 
 if (!is_readable($startpath)) {
     $modx->webAlertAndQuit($_lang["not_readable_dir"]);
@@ -105,7 +116,16 @@ if (substr($webstart_path, 0, 1) == '/') {
 ?>
     <script type="text/javascript">
 
-        var current_path = '<?= $startpath;?>';
+        var current_path = <?= json_encode($startpath, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        function fileApiAction(mode, values) {
+            var form = document.createElement('form');
+            form.method = 'post'; form.action = 'index.php';
+            var data = Object.assign({a: 31, mode: mode, _token: <?= json_encode(csrf_token()) ?>}, values);
+            Object.keys(data).forEach(function (key) {
+                var input = document.createElement('input'); input.type = 'hidden'; input.name = key; input.value = data[key]; form.appendChild(input);
+            });
+            document.body.appendChild(form); form.submit();
+        }
 
         function viewfile (url)
         {
@@ -141,7 +161,7 @@ if (substr($webstart_path, 0, 1) == '/') {
         function unzipFile (file)
         {
             if (confirmUnzip()) {
-                window.location.href = "index.php?a=31&mode=unzip&path=" + current_path + '/&file=' + file + "&token=<?= $newToken;?>";
+                fileApiAction('unzip', {path: current_path, file: decodeURIComponent(file)});
                 return false;
             }
         }
@@ -149,21 +169,21 @@ if (substr($webstart_path, 0, 1) == '/') {
         function getFolderName (a)
         {
             var f = window.prompt("<?= $_lang['files_dynamic_new_file_name'] ?>", '');
-            if (f) a.href += encodeURI(f);
-            return !!(f);
+            if (f) fileApiAction('newfolder', {path: current_path, name: f});
+            return false;
         }
 
         function getFileName (a)
         {
             var f = window.prompt("<?= $_lang['files_dynamic_new_file_name'] ?>", '');
-            if (f) a.href += encodeURI(f);
-            return !!(f);
+            if (f) fileApiAction('newfile', {path: current_path, name: f});
+            return false;
         }
 
         function deleteFolder (folder, status)
         {
             if (confirmDeleteFolder(status)) {
-                window.location.href = "index.php?a=31&mode=deletefolder&path=" + current_path + "&folderpath=" + current_path + '/' + folder + "&token=<?= $newToken;?>";
+                fileApiAction('deletefolder', {path: current_path, folderpath: current_path + '/' + decodeURIComponent(folder)});
                 return false;
             }
         }
@@ -171,7 +191,7 @@ if (substr($webstart_path, 0, 1) == '/') {
         function deleteFile (file)
         {
             if (confirmDelete()) {
-                window.location.href = "index.php?a=31&mode=delete&path=" + current_path + '/' + file + "&token=<?= $newToken;?>";
+                fileApiAction('delete', {path: current_path + '/' + decodeURIComponent(file)});
                 return false;
             }
         }
@@ -180,7 +200,7 @@ if (substr($webstart_path, 0, 1) == '/') {
         {
             var newFilename = prompt("<?= $_lang["files_dynamic_new_file_name"] ?>", file);
             if (newFilename !== null && newFilename !== file) {
-                window.location.href = "index.php?a=31&mode=duplicate&path=" + current_path + '/' + file + "&newFilename=" + newFilename + "&token=<?= $newToken;?>";
+                fileApiAction('duplicate', {path: current_path + '/' + decodeURIComponent(file), newFilename: newFilename});
             }
         }
 
@@ -188,7 +208,7 @@ if (substr($webstart_path, 0, 1) == '/') {
         {
             var newDirname = prompt("<?= $_lang["files_dynamic_new_folder_name"] ?>", dir);
             if (newDirname !== null && newDirname !== dir) {
-                window.location.href = "index.php?a=31&mode=renameFolder&path=" + current_path + '&dirname=' + dir + "&newDirname=" + newDirname + "&token=<?= $newToken;?>";
+                fileApiAction('renameFolder', {path: current_path, dirname: decodeURIComponent(dir), newDirname: newDirname});
             }
         }
 
@@ -196,7 +216,7 @@ if (substr($webstart_path, 0, 1) == '/') {
         {
             var newFilename = prompt("<?= $_lang["files_dynamic_new_file_name"] ?>", file);
             if (newFilename !== null && newFilename !== file) {
-                window.location.href = "index.php?a=31&mode=renameFile&path=" + current_path + '/' + file + "&newFilename=" + newFilename + "&token=<?= $newToken;?>";
+                fileApiAction('renameFile', {path: current_path + '/' + decodeURIComponent(file), newFilename: newFilename});
             }
         }
 
@@ -244,12 +264,21 @@ if (substr($webstart_path, 0, 1) == '/') {
     <div id="ManageFiles">
         <div class="container breadcrumbs">
             <?php
-            if (!empty($_FILES['userfile'])) {
-                $information = fileupload();
-            } elseif (get_by_key($_POST, 'mode') == 'save') {
-                echo textsave();
-            } elseif (get_by_key($_REQUEST, 'mode') == 'delete') {
-                echo delete_file();
+            try {
+                if (!empty($_FILES['userfile'])) {
+                    $information = fileupload();
+                } elseif (get_by_key($_POST, 'mode') == 'save') {
+                    echo textsave();
+                } elseif (get_by_key($_REQUEST, 'mode') == 'delete') {
+                    echo delete_file();
+                }
+            } catch (\EvolutionCMS\Services\ManagerFiles\FileException $error) {
+                echo '<p class="warning">' . htmlspecialchars($error->getMessage(), ENT_QUOTES, 'UTF-8') . '</p>';
+                $_REQUEST['mode'] = 'drill';
+            } catch (\League\Flysystem\FilesystemException $error) {
+                error_log('Manager file operation: ' . $error->getMessage());
+                echo '<p class="warning">Файловая операция не завершена.</p>';
+                $_REQUEST['mode'] = 'drill';
             }
 
             if (in_array($startpath, $protected_path)) {
@@ -304,121 +333,29 @@ if (substr($webstart_path, 0, 1) == '/') {
             $modx->webAlertAndQuit($_lang["files_access_denied"]);
         }
 
-        // Unzip .zip files - by Raymond
-        if ($enablefileunzip && get_by_key($_REQUEST, 'mode') == 'unzip' && is_writable($startpath)) {
-            if (!$err = unzip(realpath("{$startpath}/" . $_REQUEST['file']), realpath($startpath))) {
-                echo '<span class="warning"><b>' . $_lang['file_unzip_fail'] . ($err === 0 ? 'Missing zip library (php_zip.dll / zip.so)' : '') . '</b></span><br /><br />';
-            } else {
-                echo '<span class="success"><b>' . $_lang['file_unzip'] . '</b></span><br /><br />';
+        try {
+            $mode = $_REQUEST['mode'] ?? '';
+            $directory = $filesApi->relative($startpath);
+            switch ($mode) {
+                case 'unzip':
+                    throw new \EvolutionCMS\Services\ManagerFiles\FileException('UNSUPPORTED_OPERATION', 'Распаковка архивов пока не входит в прототип.');
+                case 'newfolder':
+                    $filesApi->createDirectory($directory, $_REQUEST['name']); break;
+                case 'newfile':
+                    $name = \EvolutionCMS\Services\ManagerFiles\Policy::name($_REQUEST['name']);
+                    $filesApi->writeText(($directory === '' ? '' : $directory . '/') . $name, '', null); break;
+                case 'duplicate':
+                    $name = \EvolutionCMS\Services\ManagerFiles\Policy::name($_REQUEST['newFilename']);
+                    $filesApi->transfer($filesApi->relative($_REQUEST['path']), ($directory === '' ? '' : $directory . '/') . $name); break;
+                case 'renameFolder':
+                    $filesApi->rename($filesApi->relative($startpath . '/' . $_REQUEST['dirname']), $_REQUEST['newDirname']); break;
+                case 'renameFile':
+                    $filesApi->rename($filesApi->relative($_REQUEST['path']), $_REQUEST['newFilename']); break;
+                case 'deletefolder':
+                    $filesApi->delete($filesApi->relative($_REQUEST['folderpath']), true); break;
             }
-        }
-        // End Unzip - Raymond
-
-
-        // New Folder & Delete Folder option - Raymond
-        if (is_writable($startpath)) {
-            // Delete Folder
-            if (get_by_key($_REQUEST, 'mode') == 'deletefolder') {
-                $folder = $_REQUEST['folderpath'];
-                if (!$token_check || !@rrmdir($folder)) {
-                    echo '<span class="warning"><b>' . $_lang['file_folder_not_deleted'] . '</b></span><br /><br />';
-                } else {
-                    echo '<span class="success"><b>' . $_lang['file_folder_deleted'] . '</b></span><br /><br />';
-                }
-            }
-
-            // Create folder here
-            if (get_by_key($_REQUEST, 'mode') == 'newfolder') {
-                $old_umask = umask(0);
-                $foldername = str_replace('..\\', '', str_replace('../', '', $_REQUEST['name']));
-                if (!mkdirs("{$startpath}/{$foldername}", 0777)) {
-                    echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
-                } else {
-                    if (!@chmod($startpath . '/' . $foldername, $newfolderaccessmode)) {
-                        echo '<span class="warning"><b>' . $_lang['file_folder_chmod_error'] . '</b></span><br /><br />';
-                    } else {
-                        echo '<span class="success"><b>' . $_lang['file_folder_created'] . '</b></span><br /><br />';
-                    }
-                }
-                umask($old_umask);
-            }
-            // Create file here
-            if (get_by_key($_REQUEST, 'mode') == 'newfile') {
-                $old_umask = umask(0);
-                $filename = str_replace('..\\', '', str_replace('../', '', $_REQUEST['name']));
-
-                if (!checkExtension($filename)) {
-                    echo '<span class="warning"><b>' . $_lang['files_filetype_notok'] . '</b></span><br /><br />';
-                } elseif (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $filename) !== 0) {
-                    echo $_lang['files.dynamic.php3'];
-                } else {
-                    $rs = file_put_contents("{$startpath}/{$filename}", '');
-                    if ($rs === false) {
-                        echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
-                    } else {
-                        echo $_lang['files.dynamic.php4'];
-                    }
-                    umask($old_umask);
-                }
-            }
-            // Duplicate file here
-            if (get_by_key($_REQUEST, 'mode') == 'duplicate') {
-                $old_umask = umask(0);
-                $filename = $_REQUEST['path'];
-                $newFilename = str_replace('..\\', '', str_replace('../', '', $_REQUEST['newFilename']));
-
-                if (!checkExtension($newFilename)) {
-                    echo '<span class="warning"><b>' . $_lang['files_filetype_notok'] . '</b></span><br /><br />';
-                } elseif (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newFilename) !== 0) {
-                    echo $_lang['files.dynamic.php3'];
-                } else {
-                    if (!copy($filename, MODX_BASE_PATH . $newFilename)) {
-                        echo $_lang['files.dynamic.php5'];
-                    }
-                    umask($old_umask);
-                }
-            }
-            // Rename folder here
-            if (get_by_key($_REQUEST, 'mode') == 'renameFolder') {
-                $old_umask = umask(0);
-                $dirname = $_REQUEST['path'] . '/' . $_REQUEST['dirname'];
-                $newDirname = str_replace(array(
-                    '..\\',
-                    '../',
-                    '\\',
-                    '/'
-                ), '', $_REQUEST['newDirname']);
-
-                if (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newDirname) !== 0) {
-                    echo $_lang['files.dynamic.php3'];
-                } else if (!rename($dirname, $_REQUEST['path'] . '/' . $newDirname)) {
-                    echo '<span class="warning"><b>', $_lang['file_folder_not_created'], '</b></span><br /><br />';
-                }
-                umask($old_umask);
-            }
-            // Rename file here
-            if (get_by_key($_REQUEST, 'mode') == 'renameFile') {
-                $old_umask = umask(0);
-                $path = dirname($_REQUEST['path']);
-                $filename = $_REQUEST['path'];
-                $newFilename = str_replace(array(
-                    '..\\',
-                    '../',
-                    '\\',
-                    '/'
-                ), '', $_REQUEST['newFilename']);
-
-                if (!checkExtension($newFilename)) {
-                    echo '<span class="warning"><b>' . $_lang['files_filetype_notok'] . '</b></span><br /><br />';
-                } elseif (preg_match('@(\\\\|\/|\:|\;|\,|\*|\?|\"|\<|\>|\||\?)@', $newFilename) !== 0) {
-                    echo $_lang['files.dynamic.php3'];
-                } else {
-                    if (!rename($filename, $path . '/' . $newFilename)) {
-                        echo $_lang['files.dynamic.php5'];
-                    }
-                    umask($old_umask);
-                }
-            }
+        } catch (\EvolutionCMS\Services\ManagerFiles\FileException $error) {
+            echo '<p class="warning">' . htmlspecialchars($error->getMessage(), ENT_QUOTES, 'UTF-8') . '</p>';
         }
         // End New Folder - Raymond
 
@@ -498,7 +435,8 @@ if (get_by_key($_REQUEST, 'mode') == "edit" || get_by_key($_REQUEST, 'mode') == 
         <div class="navbar navbar-editor"><?= $_REQUEST['mode'] == "edit" ? $_lang['files_editfile'] : $_lang['files_viewfile'] ?></div>
         <?php
         $filename = $_REQUEST['path'];
-        $buffer = file_get_contents($filename);
+        $textFile = $filesApi->readText($filesApi->relative($filename));
+        $buffer = $textFile['content'];
         // Log the change
         logFileChange('view', $filename);
         if ($buffer === false) {
@@ -511,6 +449,7 @@ if (get_by_key($_REQUEST, 'mode') == "edit" || get_by_key($_REQUEST, 'mode') == 
             ?>
             <input type="hidden" name="a" value="31" />
             <input type="hidden" name="mode" value="save" />
+            <input type="hidden" name="file_version" value="<?= $textFile['version'] ?>" />
             <input type="hidden" name="path" value="<?= $_REQUEST['path'] ?>" />
             <table width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
