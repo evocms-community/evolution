@@ -320,7 +320,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         }
         $userId = $this->getLoginUserID($context);
         if (!empty($userId)) {
-            $result = $this->checkAccess($userId, $context);
+            $result = $this->checkAccess($userId);
             if ($result === false) {
                 \UserManager::logout();
                 if (IN_MANAGER_MODE) {
@@ -335,18 +335,12 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
      * @param string $context
      * @return bool
      */
-    public function checkAccess($userId, $context = ''): bool
+    public function checkAccess($userId): bool
     {
         if (is_cli()) {
             return true;
         }
-        if (empty($userId)) {
-            if (empty($context)) {
-                $context = $this->getContext();
-            }
-            $userId = $this->getLoginUserID($context);
-        }
-
+        $userId = (int) $userId;
         $user = User::query()->find($userId);
         if (is_null($user)) {
             return false;
@@ -360,6 +354,7 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         if ($user->attributes->blockedafter < time() && $user->attributes->blockedafter > 0) {
             return false;
         }
+        
         return true;
     }
 
