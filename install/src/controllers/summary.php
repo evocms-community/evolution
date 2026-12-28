@@ -181,9 +181,9 @@ if (!$isWriteable) {
 // connect to the database
 if ($installMode == 1) {
     if (is_file(EVO_CORE_PATH . 'custom/config/database/connections/default.php')) {
-        $db_config = include_once EVO_CORE_PATH . 'custom/config/database/connections/default.php';
+        $db_config = include EVO_CORE_PATH . 'custom/config/database/connections/default.php';
     } else {
-        $db_config = include_once EVO_CORE_PATH . 'config/database/connections/default.php';
+        $db_config = include EVO_CORE_PATH . 'config/database/connections/default.php';
     }
 
     $database_server = $db_config['host'];
@@ -191,7 +191,7 @@ if ($installMode == 1) {
     $database_user = $db_config['username'];
     $database_password = $db_config['password'];
     $database_collation = $db_config['collation'];
-    $database_charset = substr($database_collation, 0, strpos($database_collation, '_') - 1);
+    $database_charset = substr($database_collation, 0, strpos($database_collation, '_'));
     $database_connection_charset = $db_config['charset'];
     $database_connection_method = $db_config['method'];
     $dbase = '`' . $db_config['database'] . '`';
@@ -204,19 +204,15 @@ if ($installMode == 1) {
     $database_user = $_SESSION['databaseloginname'];
     $database_password = $_SESSION['databaseloginpassword'];
     $database_collation = $_POST['database_collation'];
-    $database_charset = substr($database_collation, 0, strpos($database_collation, '_') - 1);
+    $database_charset = substr($database_collation, 0, strpos($database_collation, '_'));
     $database_connection_charset = $_POST['database_connection_charset'];
     $database_connection_method = $_POST['database_connection_method'];
     $dbase = '`' . $_POST['database_name'] . '`';
     $table_prefix = $_POST['tableprefix'];
 }
 echo '<p>' . $_lang['creating_database_connection'];
-$host = explode(':', $database_server, 2);
-if (isset($host[1])) {
-    $host[0] .= ';port=' . $host[1];
-}
 try {
-    $dbh = new PDO($database_type . ':host=' . $host[0] . ';dbname=' . $_POST['database_name'], $database_user, $database_password);
+    $dbh = new PDO(installerDatabaseDsn($database_type, $database_server, trim($dbase, '`')), $database_user, $database_password);
     echo '<span class="ok">' . $_lang['ok'] . '</span></p>';
 
 } catch (PDOException $e) {
@@ -227,19 +223,8 @@ try {
 
 }
 
-// check the database collation if not specified in the configuration
-if (!isset($database_connection_charset) || empty($database_connection_charset)) {
-    if (!$rs = mysqli_query($conn, "show session variables like 'collation_database'")) {
-        $rs = mysqli_query($conn, "show session variables like 'collation_server'");
-    }
-    if ($rs && $collation = mysqli_fetch_row($rs)) {
-        $database_collation = $collation[1];
-    }
-    if (empty($database_collation)) {
-        $database_collation = 'utf8_unicode_ci';
-    }
-    $database_charset = substr($database_collation, 0, strpos($database_collation, '_') - 1);
-    $database_connection_charset = $database_charset;
+if (empty($database_connection_charset)) {
+    $database_connection_charset = explode('_', $database_collation ?: 'utf8mb4_general_ci')[0];
 }
 
 // determine the database connection method if not specified in the configuration
@@ -248,31 +233,18 @@ if (!isset($database_connection_method) || empty($database_connection_method)) {
 }
 
 // check table prefix
-if ($dbh->errorCode() == 0 && $installMode == 0) {
-    echo '<p>' . $_lang['checking_table_prefix'] . $table_prefix . '`: ';
+if (isset($dbh)) {
+    echo '<p>' . $_lang['checking_table_prefix'] . htmlspecialchars($table_prefix, ENT_QUOTES, 'UTF-8') . '`: ';
     try {
-        $result = $dbh->query("SELECT COUNT(*) FROM {$table_prefix}site_content");
-        if ($dbh->errorCode() == 0) {
-            echo '<span class="notok">' . $_lang['failed'] . '</span></b>' . $_lang['table_prefix_already_inuse'] . '</p>';
-            $errors++;
-            echo "<p>" . $_lang['table_prefix_already_inuse_note'] . '</p>';
-        } else {
+        if (installerSiteTableExists($dbh, $table_prefix) === ($installMode !== 0)) {
             echo '<span class="ok">' . $_lang['ok'] . '</span></p>';
+        } else {
+            $errors++;
+            echo '<span class="notok">' . $_lang[$installMode === 0 ? 'table_prefix_already_inuse' : 'table_prefix_not_exist'] . '</span></p>';
         }
-    } catch (\PDOException $exception) {
-        echo '<span class="ok">' . $_lang['ok'] . '</span></p>';
-
-    }
-} elseif ($dbh->errorCode() == 0 && $installMode == 2) {
-    echo '<p>' . $_lang['checking_table_prefix'] . $table_prefix . '`: ';
-    try {
-        $result = $dbh->query("SELECT COUNT(*) FROM {$table_prefix}site_content");
-        echo '<span class="ok">' . $_lang['ok'] . '</span></p>';
-    } catch (\PDOException $exception) {
-        echo '<span class="notok">' . $_lang['failed'] . '</span></b>' . $_lang['table_prefix_not_exist'] . '</p>';
+    } catch (Exception $e) {
         $errors++;
-        echo '<p>' . $_lang['table_prefix_not_exist_note'] . '</p>';
-
+        echo '<span class="notok">' . $_lang['database_connection_failed'] . '</span></p>';
     }
 }
 
