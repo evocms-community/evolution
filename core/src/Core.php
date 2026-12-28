@@ -318,12 +318,13 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
         if (empty($context)) {
             $context = $this->getContext();
         }
-        if (!empty(evo()->getLoginUserID($context))) {
-            $result = $this->checkAccess(evo()->getLoginUserID($context));
+        $userId = $this->getLoginUserID($context);
+        if (!empty($userId)) {
+            $result = $this->checkAccess($userId, $context);
             if ($result === false) {
                 \UserManager::logout();
                 if (IN_MANAGER_MODE) {
-                    evo()->sendRedirect('/' . MGR_DIR);
+                    $this->sendRedirect('/' . MGR_DIR);
                 }
             }
         }
@@ -331,14 +332,19 @@ class Core extends AbstractLaravel implements Interfaces\CoreInterface
 
     /**
      * @param $userId
+     * @param string $context
      * @return bool
      */
-    public function checkAccess($userId): bool
+    public function checkAccess($userId, $context = ''): bool
     {
-        if (empty($context)) {
-            $context = $this->getContext();
+        if (empty($userId)) {
+            if (empty($context)) {
+                $context = $this->getContext();
+            }
+            $userId = $this->getLoginUserID($context);
         }
-        $user = User::query()->find(evo()->getLoginUserID($context));
+
+        $user = User::query()->find($userId);
         if (is_null($user)) {
             return false;
         }
